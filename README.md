@@ -6,14 +6,15 @@ Appli Android pour gérer au même endroit le quotidien scolaire des enfants :
 - le **covoiturage** du retour, partagé entre plusieurs familles ;
 - l'**emploi du temps**.
 
-Elle existe en deux versions, publiées à chaque mise à jour :
+Elle existe en trois versions, publiées à chaque mise à jour :
 
 | Fichier | Nom sur le téléphone | Pour qui |
 |---|---|---|
 | `ResaSAD.apk` | Gestion administrative enfants | avec le lien vers l'appli Planning Commandes (planning professionnel) |
 | `GestionEnfants-sans-planning.apk` | Gestion enfants (sans planning) | tout le reste, sans aucun accès au planning professionnel |
+| `GestionEnfants-admin.apk` | Gestion enfants (admin) | tout, plus la page **Administration** pour préparer les utilisateurs |
 
-Les deux peuvent être installées sur le même téléphone.
+Elles peuvent être installées sur le même téléphone.
 
 ---
 
@@ -42,6 +43,23 @@ Tout se fait dans **⚙️ Réglages**. Chaque catégorie s'ouvre d'une touche. 
 6. Ajoute le **widget** sur l'écran d'accueil du téléphone.
 
 Les identifiants et mots de passe restent sur le téléphone, chiffrés par Android. Seul le fichier du covoiturage est partagé : il est chiffré avec le code commun et rangé sur ton propre Synology.
+
+## Administrateur : préparer les utilisateurs
+
+Avec la version **admin**, une personne prépare les réglages des autres, qui n'ont alors rien à saisir.
+
+1. **Réglages › 🛠️ Administration › Nouvel utilisateur.** « Préremplir avec mes réglages » reprend le Synology, le code du covoiturage, le trajet et les enfants. Il reste à compléter :
+   - le prénom affiché au covoiturage ;
+   - le mail et son mot de passe ;
+   - l'identifiant et le mot de passe du portail cantine ;
+   - le lien avec le planning, si besoin.
+2. **Mot de passe du fichier** : en choisir un, ou le générer.
+3. **📤 Générer le fichier** : l'appli enregistre un fichier `profil-….bin` chiffré avec ce mot de passe (AES-256).
+4. Envoyer le fichier à l'utilisateur, et lui donner le mot de passe **à part**.
+
+Côté utilisateur : **Réglages › 🔒 Sécurité et sauvegarde › 📥 Importer un profil**, saisir le mot de passe et choisir le fichier. Les réglages du profil remplacent ceux du téléphone, le reste ne change pas. Les certificats déjà acceptés par l'administrateur sont repris, donc pas de question « certificat ? » à la première connexion au Synology.
+
+La liste des utilisateurs, mots de passe compris, reste sur le téléphone de l'administrateur, chiffrée par Android, et dans sa sauvegarde des réglages.
 
 ## Ce que fait l'appli
 
@@ -86,6 +104,7 @@ Les identifiants et mots de passe restent sur le téléphone, chiffrés par Andr
 - **Verrouillage** par empreinte, visage ou code du téléphone, à l'ouverture et après une minute en arrière-plan.
 - **Sauvegarde chiffrée** de tous les réglages, avec un mot de passe que tu choisis, sur le Synology ou dans un fichier.
 - **Restauration** sur un nouveau téléphone avec le même mot de passe. Sans lui, personne ne peut relire la sauvegarde.
+- **Import d'un profil** préparé par l'administrateur (voir plus haut).
 
 ## Pour les développeurs
 

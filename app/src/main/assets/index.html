@@ -293,6 +293,7 @@
   .htab th{color:var(--muted);font-weight:650;font-size:12px}
   .htab td:first-child{font-weight:700;white-space:nowrap}
 
+  .adh{font:700 15px var(--disp);margin:18px 0 0;color:rgb(132,84,214)}
   .alrow{border-top:1px solid rgba(var(--cat),.25);margin-top:10px;padding-top:4px}
   .wdays{display:flex;gap:6px;flex-wrap:wrap}
   .wdays label{display:flex;align-items:center;gap:4px;padding:8px 10px;border-radius:12px;background:var(--soft);font-weight:600;font-size:14px;margin:0;cursor:pointer}
@@ -395,6 +396,7 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
 
 <main id="reglages" class="hidden">
   <button class="helpcta" type="button" data-go="aide"><span>❓</span><span><b>Aide</b><small>Comment tout régler, étape par étape</small></span><span>›</span></button>
+  <button class="helpcta hidden" id="adminCta" type="button" data-go="admin"><span>🛠️</span><span><b>Administration</b><small>Créer les utilisateurs et leurs fichiers de profil</small></span><span>›</span></button>
   <section class="card cat cat-violet">
     <h2>🎨 Couleurs de l'appli</h2>
     <div class="swatches" id="swatches"></div>
@@ -491,6 +493,12 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
   </section>
   <section class="card cat cat-ambre" id="secCard">
     <h2>🔒 Sécurité et sauvegarde</h2>
+    <div class="subbox">
+      <h3 class="sub3">📥 Importer un profil <small>fourni par l'administrateur</small></h3>
+      <p class="muted" style="margin:0 0 6px">L'administrateur t'a envoyé un fichier « profil-….bin » et un mot de passe : tous tes réglages (Synology, mail, cantine…) se remplissent d'un coup.</p>
+      <label for="prPwd">Mot de passe du fichier</label><input id="prPwd" type="text" autocapitalize="off" autocomplete="off">
+      <button class="btn btn-primary btn-small" id="prImport" type="button" style="margin-top:10px">📂 Choisir le fichier et importer</button>
+    </div>
     <div class="subbox">
       <h3 class="sub3">Verrouillage par empreinte</h3>
       <p class="muted" id="lkState" style="margin:0 0 10px"></p>
@@ -671,6 +679,45 @@ Mardi
   <p class="muted" style="margin:10px 0 0;font-size:12px">Gardé uniquement sur ce téléphone (et dans ta sauvegarde des réglages).</p>
 </div></div>
 
+<div class="overlay" id="adEdit"><div class="sheet">
+  <div class="shead"><button class="sback" type="button" data-back="adEdit">‹ Retour</button><h3 id="adTitle">Utilisateur</h3></div>
+  <button class="btn btn-ghost btn-small" id="adFill" type="button">↧ Préremplir avec mes réglages (Synology, code, trajet, enfants)</button>
+  <h4 class="adh">👤 Utilisateur</h4>
+  <label for="ad_nom">Nom (pour toi, et nom du fichier)</label><input id="ad_nom" type="text" placeholder="ex. Famille Durand">
+  <div class="row"><div><label for="ad_cov_nom">Prénom affiché au covoiturage</label><input id="ad_cov_nom" type="text"></div>
+    <div class="narrow"><label for="ad_cov_badge">Initiales</label><input id="ad_cov_badge" type="text" maxlength="4"></div></div>
+  <h4 class="adh">🧒 Enfants</h4>
+  <div class="row"><div><label for="ad_busKid">Enfant qui prend le bus</label><input id="ad_busKid" type="text"></div>
+    <div><label for="ad_covKids">Enfants du covoiturage</label><input id="ad_covKids" type="text"></div></div>
+  <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="ad_route" style="width:auto"> Même trajet de bus habituel que moi</label>
+  <h4 class="adh">🚗 Synology (covoiturage)</h4>
+  <label for="ad_cov_adresse">Adresse du Synology (IP ou nom, avec le port)</label><input id="ad_cov_adresse" type="text" autocapitalize="off" placeholder="https://192.168.1.10:5006">
+  <div class="row"><div><label for="ad_cov_identifiant">Identifiant</label><input id="ad_cov_identifiant" type="text" autocapitalize="off"></div>
+    <div><label for="ad_cov_motDePasse">Mot de passe</label><input id="ad_cov_motDePasse" type="text" autocapitalize="off"></div></div>
+  <div class="row"><div><label for="ad_cov_dossier">Dossier partagé</label><input id="ad_cov_dossier" type="text" placeholder="Covoiturage"></div>
+    <div><label for="ad_cov_code">Code du covoiturage</label><input id="ad_cov_code" type="text" autocapitalize="characters"></div></div>
+  <h4 class="adh">📬 Mail (réponses du bus)</h4>
+  <label for="ad_mail_adresse">Adresse mail</label><input id="ad_mail_adresse" type="email" autocapitalize="off">
+  <div class="row"><div><label for="ad_mail_motDePasse">Mot de passe (d'application)</label><input id="ad_mail_motDePasse" type="text" autocapitalize="off"></div>
+    <div><label for="ad_mail_serveur">Serveur IMAP (facultatif)</label><input id="ad_mail_serveur" type="text" autocapitalize="off" placeholder="automatique"></div></div>
+  <h4 class="adh">🍽️ Portail cantine</h4>
+  <div class="row"><div><label for="ad_portal_identifiant">Identifiant</label><input id="ad_portal_identifiant" type="text" autocapitalize="off"></div>
+    <div><label for="ad_portal_motDePasse">Mot de passe</label><input id="ad_portal_motDePasse" type="text" autocapitalize="off"></div></div>
+  <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">🗓️ Lien avec le planning (facultatif)</summary>
+    <label for="ad_plan_adresse">Adresse</label><input id="ad_plan_adresse" type="text" autocapitalize="off">
+    <div class="row"><div><label for="ad_plan_identifiant">Identifiant</label><input id="ad_plan_identifiant" type="text" autocapitalize="off"></div>
+      <div><label for="ad_plan_motDePasse">Mot de passe</label><input id="ad_plan_motDePasse" type="text" autocapitalize="off"></div></div>
+    <div class="row"><div><label for="ad_plan_dossier">Dossier</label><input id="ad_plan_dossier" type="text"></div>
+      <div><label for="ad_plan_code">Code de partage</label><input id="ad_plan_code" type="text" autocapitalize="characters"></div></div>
+  </details>
+  <h4 class="adh">🔑 Mot de passe du fichier</h4>
+  <div class="row" style="align-items:center"><input id="ad_filePwd" type="text" autocapitalize="off" placeholder="6 caractères minimum"><button class="btn btn-ghost btn-small narrow" id="adGen" type="button" style="flex:0 0 auto">Générer</button></div>
+  <p class="muted" style="margin:4px 0 0;font-size:12px">À donner à l'utilisateur séparément (de vive voix, SMS…), pas avec le fichier.</p>
+  <div class="row" style="margin-top:14px"><button class="btn btn-primary" id="adSave" type="button">Enregistrer</button>
+    <button class="btn btn-ghost" id="adExport" type="button">📤 Générer le fichier</button></div>
+  <button class="btn btn-cancel btn-small hidden" id="adDel" type="button" style="margin-top:10px">Supprimer cet utilisateur</button>
+</div></div>
+
 <div class="overlay" id="codeBox"><div class="sheet">
   <div class="shead"><button class="sback" type="button" data-back="codeBox">‹ Retour</button><h3 id="codeTitle"></h3></div>
   <p id="codeValue" style="font:700 26px/1.2 var(--disp);letter-spacing:.06em;text-align:center;margin:18px 0;user-select:all"></p>
@@ -728,6 +775,16 @@ Mardi
     </div>
     <button class="btn btn-ghost" id="edtEditBtn" type="button" style="margin-bottom:18px">✏️ Modifier l'emploi du temps</button>
   </section>
+</main>
+
+<main id="admin" class="hidden">
+  <section class="card cat cat-violet">
+    <h2>🛠️ Utilisateurs</h2>
+    <p class="muted" style="margin:0 0 10px">Prépare les réglages de chaque utilisateur, puis génère son <b>fichier de profil</b> chiffré. L'utilisateur l'importe dans son appli (Réglages › Sécurité et sauvegarde › Importer un profil) avec le mot de passe du fichier : il n'a rien d'autre à saisir.</p>
+    <div id="adList"></div>
+    <button class="btn btn-primary" id="adNew" type="button" style="margin-top:10px">➕ Nouvel utilisateur</button>
+  </section>
+  <p class="muted" style="font-size:12px;margin:0 6px 18px">La liste des utilisateurs (mots de passe compris) reste sur ce téléphone, chiffrée par Android, et dans ta sauvegarde des réglages.</p>
 </main>
 
 <main id="aide" class="hidden">
@@ -838,6 +895,11 @@ Mardi
       <p><b>Verrouillage par empreinte</b> : Réglages › Sécurité et sauvegarde › « Activer le verrouillage ». L'appli demande alors ton empreinte, ton visage ou le code du téléphone à l'ouverture, et après une minute en arrière-plan. Il faut qu'un verrouillage soit déjà réglé sur le téléphone.</p>
       <p><b>Sauvegarde des réglages</b> : choisis un mot de passe de sauvegarde, puis « 💾 Sur le Synology » (dans le dossier du covoiturage) ou « 📁 Dans un fichier ». Tout est chiffré avec ce mot de passe : ne l'oublie pas.</p>
       <p><b>Nouveau téléphone</b> : installe l'appli, puis Réglages › Sécurité et sauvegarde › « ♻️ Depuis le Synology » (après avoir réglé le covoiturage) ou « 📂 Depuis un fichier », avec le même mot de passe. Tous les réglages reviennent : trajet, identité, portail, mail, covoiturage, planning, thème.</p>
+    </details>
+    <details class="hlp"><summary>📥 Profil fourni par l'administrateur</summary>
+      <p>Si quelqu'un gère l'appli pour toi, il peut t'envoyer un <b>fichier de profil</b> (« profil-….bin ») et, à part, son <b>mot de passe</b>.</p>
+      <ol><li>Enregistre le fichier sur ton téléphone.</li><li>Réglages › Sécurité et sauvegarde › <b>Importer un profil</b> : saisis le mot de passe, puis choisis le fichier.</li><li>Tes accès (Synology du covoiturage, mail, portail cantine, planning) et les prénoms des enfants sont remplis : il n'y a rien d'autre à saisir.</li></ol>
+      <p>L'administrateur utilise la version « Gestion enfants (admin) » de l'appli : Réglages › Administration › Nouvel utilisateur, puis « Générer le fichier ».</p>
     </details>
     <details class="hlp"><summary>🔄 Mises à jour</summary>
       <p>Au démarrage, l'appli cherche toute seule une nouvelle version et propose de l'installer. La première fois, Android demande d'autoriser l'installation depuis cette appli. Tes réglages sont conservés.</p>
@@ -1373,12 +1435,13 @@ var VIEWS = {
   "covoit": {title: "Covoiturage", sub: "Qui va les chercher ?", show: ["covoit"]},
   "reglages": {title: "Réglages", sub: "Tous les réglages de l'appli", show: ["reglages"]},
   "aide": {title: "Aide", sub: "Comment régler l'appli", show: ["aide"]},
-  "edt": {title: "Emploi du temps", sub: "Les cours, jour par jour", show: ["edt"]}
+  "edt": {title: "Emploi du temps", sub: "Les cours, jour par jour", show: ["edt"]},
+  "admin": {title: "Administration", sub: "Utilisateurs et fichiers de profil", show: ["admin"]}
 };
 function route_(){
   var key = location.hash.replace("#", "");
   var v = VIEWS[key] || VIEWS[""];
-  ["home", "form", "footer", "doneView", "cantine", "covoit", "reglages", "aide", "edt"].forEach(function(id){ $(id).classList.toggle("hidden", v.show.indexOf(id) < 0); });
+  ["home", "form", "footer", "doneView", "cantine", "covoit", "reglages", "aide", "edt", "admin"].forEach(function(id){ $(id).classList.toggle("hidden", v.show.indexOf(id) < 0); });
   var sub = v.sub, P = window.perso();
   if(key === "bus" && P.route.label) sub = window.prettyLine(P.route.label);
   if(key === "covoit" && P.covKids) sub = "Récupérer " + P.covKids;
@@ -1399,7 +1462,7 @@ document.querySelectorAll("[data-go]").forEach(function(b){
 (function(){
   var DESC = {"Couleurs": "Thème de l'appli", "Bus": "Enfant, trajet, identité, réponses par mail", "Portail": "Adresse et identifiants du portail famille",
     "Lien": "Conseils cantine et covoiturage", "Covoiturage": "Synology, enfants, code", "Widget": "Écran d'accueil du téléphone", "Application": "Version, mises à jour, nouveautés",
-    "Sécurité": "Empreinte, sauvegarde et restauration"};
+    "Sécurité": "Importer un profil, empreinte, sauvegarde"};
   var cards = document.querySelectorAll("#reglages > section.card.cat");
   cards.forEach(function(card){
     var h2 = card.querySelector(":scope > h2"); if(!h2) return;
@@ -1505,9 +1568,12 @@ window.__backupDone = function(json){
   busyMsg(false);
   var r = {}; try{ r = JSON.parse(json); }catch(e){}
   if(r.annule) return;
-  if(!r.ok){ alert("Sauvegarde : " + (r.erreur || "échec")); return; }
+  if(!r.ok){ alert((profMode ? "Profil : " : "Sauvegarde : ") + (r.erreur || "échec").replace("mot de passe de sauvegarde incorrect", "mot de passe incorrect")); profMode = false; return; }
   $("bkPwd").value = "";
-  if(r.n !== undefined){ alert("Réglages restaurés (" + r.n + " éléments). L'appli va se recharger."); setTimeout(function(){ window.Android.reloadApp(); }, 400); return; }
+  if(r.n !== undefined){
+    alert(profMode ? "Profil importé (" + r.n + " réglages). L'appli va se recharger : tout est prêt." : "Réglages restaurés (" + r.n + " éléments). L'appli va se recharger.");
+    profMode = false; $("prPwd").value = ""; setTimeout(function(){ window.Android.reloadApp(); }, 400); return;
+  }
   secRender(); alert(r.fichier ? "Sauvegarde enregistrée dans le fichier choisi." : "Sauvegarde enregistrée sur le Synology.");
 };
 $("bkSyn").addEventListener("click", function(){ bkGo("syn", "save"); });
@@ -1619,6 +1685,104 @@ window.__textFileDone = function(t){
 $("edtAB").querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){ edtL = b.dataset.w; edtRender(); }); });
 window.addEventListener("hashchange", function(){ if(location.hash === "#edt"){ edtSel = null; edtRender(); } });
 if(location.hash === "#edt") edtRender();
+/* --- Version administrateur : utilisateurs et fichiers de profil --- */
+var AD_FIELDS = ["nom", "cov_nom", "cov_badge", "busKid", "covKids", "cov_adresse", "cov_identifiant", "cov_motDePasse", "cov_dossier", "cov_code",
+  "mail_adresse", "mail_motDePasse", "mail_serveur", "portal_identifiant", "portal_motDePasse",
+  "plan_adresse", "plan_identifiant", "plan_motDePasse", "plan_dossier", "plan_code", "filePwd"];
+var adUsers = [], adCur = -1;
+function isAdmin(){ return !!(window.Android && window.Android.isAdmin && window.Android.isAdmin()); }
+function adLoad(){ try{ adUsers = JSON.parse(window.Android.adminUsers() || "[]"); }catch(e){ adUsers = []; } }
+function adStore(){ window.Android.adminSaveUsers(JSON.stringify(adUsers)); }
+function adRender(){
+  adLoad();
+  $("adList").innerHTML = adUsers.length ? adUsers.map(function(u, i){
+    var parts = [];
+    if(u.cov_adresse) parts.push("covoiturage"); if(u.mail_adresse) parts.push("mail"); if(u.portal_identifiant) parts.push("cantine"); if(u.plan_adresse) parts.push("planning");
+    return '<div class="prow"><span class="av" style="width:40px;height:40px;background:#8454d6">' + esc((u.nom || "?").charAt(0).toUpperCase()) + '</span>' +
+      '<span class="pn">' + esc(u.nom || "Sans nom") + '<small>' + esc(parts.length ? parts.join(", ") : "rien de réglé") + (u.exportAt ? " · fichier du " + new Date(u.exportAt).toLocaleDateString("fr-FR") : "") + '</small></span>' +
+      '<button class="btn btn-ghost" data-ae="' + i + '" type="button">Modifier</button></div>';
+  }).join("") : '<p class="muted">Aucun utilisateur pour l\'instant.</p>';
+  $("adList").querySelectorAll("[data-ae]").forEach(function(b){ b.addEventListener("click", function(){ adOpen(+b.dataset.ae); }); });
+}
+function adOpen(i){
+  adCur = i; var u = i >= 0 ? adUsers[i] : {};
+  $("adTitle").textContent = i >= 0 ? (u.nom || "Utilisateur") : "Nouvel utilisateur";
+  AD_FIELDS.forEach(function(k){ $("ad_" + k).value = u[k] || ""; });
+  $("ad_route").checked = !!u.route;
+  $("adDel").classList.toggle("hidden", i < 0);
+  $("adEdit").classList.add("show");
+}
+function adRead(){
+  var u = adCur >= 0 ? JSON.parse(JSON.stringify(adUsers[adCur])) : {};
+  AD_FIELDS.forEach(function(k){ u[k] = $("ad_" + k).value.trim(); });
+  if($("ad_route").checked){ if(!u.route){ var r = window.perso().route; if(r && r.routeId) u.route = r; } } else delete u.route;
+  return u;
+}
+function adCheck(u, forFile){
+  if(!u.nom){ alert("Donne un nom à cet utilisateur."); return false; }
+  if(u.cov_adresse && !/^https:\/\//i.test(u.cov_adresse)){ alert("L'adresse du Synology doit commencer par https:// (ex. https://192.168.1.10:5006)."); return false; }
+  if(u.cov_adresse && (!u.cov_identifiant || !u.cov_motDePasse || !u.cov_code)){ alert("Pour le covoiturage, il faut l'identifiant, le mot de passe et le code."); return false; }
+  if(u.mail_adresse && /@(outlook|hotmail|live|msn)\./i.test(u.mail_adresse)){ alert("Les boîtes Microsoft (Outlook, Hotmail, Live, MSN) ne sont pas compatibles."); return false; }
+  if(forFile && (u.filePwd || "").length < 6){ alert("Choisis un mot de passe de fichier d'au moins 6 caractères (bouton « Générer »)."); return false; }
+  return true;
+}
+function adSave(quiet){
+  var u = adRead(); if(!adCheck(u, false)) return null;
+  if(!u.id){ var r = new Uint32Array(2); (window.crypto || {}).getRandomValues ? window.crypto.getRandomValues(r) : (r[0] = Math.random() * 4e9, r[1] = Math.random() * 4e9);
+    u.id = "u" + r[0].toString(16) + r[1].toString(16); }   // même identifiant au covoiturage à chaque nouveau fichier
+  if(adCur >= 0) adUsers[adCur] = u; else { adUsers.push(u); adCur = adUsers.length - 1; }
+  adStore(); adRender(); $("adTitle").textContent = u.nom;
+  $("adDel").classList.remove("hidden");
+  if(!quiet) alert("Utilisateur enregistré.");
+  return u;
+}
+$("adNew").addEventListener("click", function(){ adOpen(-1); });
+$("adSave").addEventListener("click", function(){ adSave(false); });
+$("adDel").addEventListener("click", function(){
+  if(adCur < 0 || !confirm("Supprimer « " + (adUsers[adCur].nom || "") + " » de la liste ? (Les fichiers déjà envoyés restent valables.)")) return;
+  adUsers.splice(adCur, 1); adStore(); adRender(); $("adEdit").classList.remove("show");
+});
+$("adGen").addEventListener("click", function(){
+  var a = "abcdefghjkmnpqrstuvwxyz23456789", s = "", rnd = new Uint32Array(10);
+  (window.crypto || {}).getRandomValues ? window.crypto.getRandomValues(rnd) : rnd.forEach(function(_, i){ rnd[i] = Math.random() * 1e9; });
+  for(var i = 0; i < 10; i++){ s += a.charAt(rnd[i] % a.length); if(i === 4) s += "-"; }
+  $("ad_filePwd").value = s;
+});
+$("adFill").addEventListener("click", function(){
+  var d = {}; try{ d = JSON.parse(window.Android.adminDefaults()); }catch(e){}
+  var n = 0;
+  ["adresse", "identifiant", "motDePasse", "dossier", "code"].forEach(function(k){ if(d["cov_" + k] && !$("ad_cov_" + k).value){ $("ad_cov_" + k).value = d["cov_" + k]; n++; } });
+  if(d.busKid && !$("ad_busKid").value){ $("ad_busKid").value = d.busKid; n++; }
+  if(d.covKids && !$("ad_covKids").value){ $("ad_covKids").value = d.covKids; n++; }
+  if(d.route && d.route.routeId){ $("ad_route").checked = true; n++; }
+  alert(n ? n + " champ(s) prérempli(s) avec tes réglages. Complète le reste." : "Rien à préremplir : règle d'abord ton covoiturage et ton trajet, ou les champs sont déjà remplis.");
+});
+$("adExport").addEventListener("click", function(){
+  var u = adSave(true); if(!u || !adCheck(u, true)) return;
+  var payload = JSON.parse(JSON.stringify(u)); delete payload.filePwd; delete payload.exportAt;
+  var fname = "profil-" + (u.nom || "utilisateur").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() + ".bin";
+  window.Android.adminExport(JSON.stringify(payload), u.filePwd, fname);
+});
+window.__adminDone = function(json){
+  var r = {}; try{ r = JSON.parse(json); }catch(e){}
+  if(r.annule) return;
+  if(!r.ok){ alert("Fichier non créé : " + (r.erreur || "erreur")); return; }
+  if(adCur >= 0){ adUsers[adCur].exportAt = Date.now(); adStore(); adRender(); }
+  alert("Fichier de profil enregistré. Envoie-le à l'utilisateur, et donne-lui à part le mot de passe du fichier : " + $("ad_filePwd").value);
+};
+if(isAdmin()){
+  $("adminCta").classList.remove("hidden");
+  window.addEventListener("hashchange", function(){ if(location.hash === "#admin") adRender(); });
+  if(location.hash === "#admin") adRender();
+}
+/* --- Côté utilisateur : importer le profil donné par l'administrateur --- */
+var profMode = false;
+$("prImport").addEventListener("click", function(){
+  var p = $("prPwd").value;
+  if(p.length < 6){ alert("Saisis le mot de passe du fichier, donné par l'administrateur."); return; }
+  if(!confirm("Importer le profil ? Les réglages qu'il contient remplaceront ceux de ce téléphone (le reste ne change pas).")) return;
+  profMode = true; window.Android.backupFile("load", p);
+});
 /* Aide : état de la configuration */
 function helpRender(){
   var A = window.Android || {}, P = window.perso();

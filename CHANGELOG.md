@@ -10,6 +10,14 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.5.0 — 01/12/2026
+- Nouvelle version « Gestion enfants (admin) » (GestionEnfants-admin.apk), avec une page 🛠️ Administration :
+  - créer et modifier les utilisateurs, avec leurs accès : Synology du covoiturage, mail, portail cantine, planning, prénoms des enfants, trajet ;
+  - préremplir avec ses propres réglages ;
+  - générer pour chacun un fichier de profil chiffré, protégé par un mot de passe à lui donner à part.
+- Toutes les versions : Réglages › Sécurité et sauvegarde › « 📥 Importer un profil » remplit d'un coup les réglages fournis par l'administrateur. Les certificats déjà acceptés par l'administrateur sont repris.
+- Aide et README mis à jour.
+
 ## 3.4.1 — 01/12/2026
 - Aide : l'import de l'emploi du temps depuis un fichier est expliqué.
 - Documentation GitHub (README) entièrement réécrite pour l'appli actuelle : les deux versions, l'installation, le premier réglage, toutes les fonctions et les notes techniques.

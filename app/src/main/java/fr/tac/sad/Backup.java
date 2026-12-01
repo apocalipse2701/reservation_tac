@@ -79,6 +79,20 @@ final class Backup {
             String k = it.next();
             JSONArray tv = prefs.optJSONArray(k);
             if (tv == null || tv.length() < 2) continue;
+            if (k.equals("tls_pins")) {   // empreintes de certificats : on ajoute sans effacer celles du téléphone
+                try {
+                    JSONObject mine = new JSONObject(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("tls_pins", "{}"));
+                    JSONObject add = new JSONObject(tv.optString(1));
+                    for (Iterator<String> i2 = add.keys(); i2.hasNext(); ) {
+                        String h = i2.next();
+                        if (!mine.has(h)) mine.put(h, add.get(h));
+                    }
+                    ed.putString(k, mine.toString());
+                    n++;
+                } catch (Exception ignored) {
+                }
+                continue;
+            }
             switch (tv.optString(0)) {
                 case "s": ed.putString(k, tv.optString(1)); break;
                 case "l": ed.putLong(k, tv.optLong(1)); break;
