@@ -687,7 +687,8 @@ Mardi
   <div class="row"><div><label for="as_compte">Nom du compte</label><input id="as_compte" type="text" autocapitalize="off"></div>
     <div><label for="as_compteMdp">Son mot de passe</label><input id="as_compteMdp" type="text" autocapitalize="off"></div></div>
   <h4 class="adh">Connexion administrateur à DSM</h4>
-  <label for="as_dsm">Adresse de DSM (IP ou nom, port HTTPS de DSM)</label><input id="as_dsm" type="text" autocapitalize="off" placeholder="https://192.168.1.10:5001">
+  <label for="as_dsm">Adresse de DSM (IP locale du Synology, port HTTPS)</label><input id="as_dsm" type="text" autocapitalize="off" placeholder="https://192.168.1.10:5001">
+  <p class="muted" style="margin:4px 0 0;font-size:12px">Si tu ouvres DSM dans ton navigateur avec <i>http://192.168.1.10:5000</i>, tape la même adresse : l'appli utilisera <i>https://192.168.1.10:5001</i>, pour que le mot de passe ne circule pas en clair. Sois sur le Wi-Fi de la maison.</p>
   <div class="row"><div><label for="as_admin">Compte administrateur</label><input id="as_admin" type="text" autocapitalize="off"></div>
     <div><label for="as_mdp">Mot de passe</label><input id="as_mdp" type="password" autocomplete="off"></div></div>
   <div class="row"><div><label for="as_otp">Code 2 étapes (si activé)</label><input id="as_otp" type="text" inputmode="numeric" autocomplete="one-time-code"></div>
@@ -1811,7 +1812,10 @@ function strongPwd(){ var a = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23
   for(var i = 0; i < 16; i++) s += a.charAt(r[i] % a.length); return s + "-7"; }
 function dsmUrl(v){
   v = (v || "").trim(); if(!v) return "";
-  if(!/^https:\/\//i.test(v)){ if(/^http:/i.test(v)) return ""; v = "https://" + v; }
+  // adresse en http:// (comme dans le navigateur) : on passe en HTTPS sur le port correspondant (5000 → 5001)
+  var http = v.match(/^http:\/\/([^\/:]+)(?::(\d+))?/i);
+  if(http) return "https://" + http[1] + ":" + (!http[2] || http[2] === "5000" || http[2] === "80" ? "5001" : http[2]) + "/";
+  if(!/^https:\/\//i.test(v)) v = "https://" + v;
   var m = v.match(/^(https:\/\/[^\/:]+)(:\d+)?/i); if(!m) return "";
   return m[1] + (m[2] || ":5001") + "/";
 }
@@ -1831,7 +1835,8 @@ function asOpen(mode){
   $("as_compteMdp").value = mode === "delete" ? "" : strongPwd();
   $("as_compte").disabled = mode === "delete"; $("as_compteMdp").parentNode.classList.toggle("hidden", mode === "delete");
   var host = (u.cov_adresse || "").replace(/^https:\/\//i, "").replace(/[:\/].*$/, "");
-  $("as_dsm").value = P.dsm || (host ? "https://" + host + ":5001" : "");
+  var local = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)|\.local$/i.test(host);   // seulement une adresse du réseau de la maison
+  $("as_dsm").value = P.dsm || (host && local ? "https://" + host + ":5001" : "");
   $("as_admin").value = P.admin || ""; $("as_mdp").value = ""; $("as_otp").value = "";
   $("as_groupe").value = P.groupe || "covoiturage";
   $("asCheck").classList.toggle("hidden", mode === "delete");
@@ -1843,6 +1848,7 @@ function asArgs(){
     groupe: $("as_groupe").value.trim() || "covoiturage", compte: $("as_compte").value.trim(), compteMdp: $("as_compteMdp").value,
     description: "Covoiturage : " + (adRead().nom || "")};
   if(!a.dsm){ alert("Adresse de DSM incorrecte (ex. https://192.168.1.10:5001)."); return null; }
+  if(/^http:/i.test($("as_dsm").value.trim())) $("as_dsm").value = a.dsm.replace(/\/$/, "");   // affiché en HTTPS
   if(!a.admin || !a.motDePasse){ alert("Indique le compte administrateur et son mot de passe."); return null; }
   try{ window.Android.setPref("syno_admin", JSON.stringify({dsm: $("as_dsm").value.trim(), admin: a.admin, groupe: a.groupe})); }catch(e){}
   return a;

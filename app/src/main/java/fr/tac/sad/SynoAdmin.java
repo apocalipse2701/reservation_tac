@@ -205,13 +205,32 @@ final class SynoAdmin {
         return res.toString();
     }
 
+    /** Le port répond-il ? (simple test de connexion, rien n'est envoyé) */
+    private static boolean open(String host, int port) {
+        try (java.net.Socket so = new java.net.Socket()) {
+            so.connect(new java.net.InetSocketAddress(host, port), 2500);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private static void fail(Context c, JSONObject r, Exception e, String dsm) {
         try {
             String msg = Tls.explain(e);
             if (msg == null) msg = e.getMessage();
             if (e instanceof java.net.UnknownHostException) msg = "Synology introuvable : vérifie l'adresse (et la connexion internet)";
-            if (e instanceof java.net.ConnectException || e instanceof java.net.SocketTimeoutException)
-                msg = "pas de réponse du Synology à cette adresse : vérifie l'IP et le port de DSM (souvent 5001 en HTTPS)";
+            if (e instanceof java.net.ConnectException || e instanceof java.net.SocketTimeoutException || e instanceof java.net.NoRouteToHostException) {
+                msg = "pas de réponse du Synology en HTTPS à cette adresse.";
+                try {
+                    URL u = new URL(dsm);
+                    if (open(u.getHost(), 5000)) msg += "\n\nLe Synology répond en HTTP (port 5000) mais pas en HTTPS sur le port " + (u.getPort() > 0 ? u.getPort() : 443)
+                            + ". Pour ne pas envoyer le mot de passe administrateur en clair, l'appli utilise uniquement HTTPS : dans DSM, Panneau de configuration › Portail de connexion › DSM, vérifie le port HTTPS (5001 par défaut), puis indique-le ici.";
+                    else msg += "\n\nVérifie l'adresse : il faut l'adresse IP LOCALE du Synology (ex. https://192.168.1.10:5001), en étant sur le Wi-Fi de la maison. "
+                            + "L'adresse du covoiturage (accès depuis l'extérieur) n'ouvre souvent que le port WebDAV.";
+                } catch (Exception ignored) {
+                }
+            }
             r.put("ok", false).put("erreur", msg == null ? e.getClass().getSimpleName() : msg);
             if (e instanceof javax.net.ssl.SSLException && Tls.isCertProblem(e)) {
                 String root = dsm.endsWith("/") ? dsm : dsm + "/";

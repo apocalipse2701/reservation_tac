@@ -10,6 +10,11 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.6.1 — 01/12/2026
+- Administration › Créer le compte : une adresse de DSM en http:// (comme dans le navigateur, port 5000) est acceptée. L'appli passe automatiquement en https:// sur le port 5001, pour que le mot de passe administrateur ne circule jamais en clair.
+- L'adresse de DSM n'est plus préremplie avec l'adresse extérieure du covoiturage, seulement avec une adresse du réseau local.
+- Message d'erreur plus utile quand le Synology ne répond pas : l'appli dit s'il répond en HTTP mais pas en HTTPS, ou s'il faut utiliser son adresse IP locale.
+
 ## 3.6.0 — 01/12/2026
 - Administration : « 🔐 Créer son compte sur le Synology » crée pour chaque utilisateur son propre compte DSM, ajouté au groupe du covoiturage, avec un mot de passe fort généré. Ce compte n'a accès qu'au dossier du covoiturage, et ses identifiants sont repris automatiquement dans le profil.
   - Connexion administrateur à DSM en HTTPS, avec la validation en 2 étapes si elle est activée. Le mot de passe administrateur n'est jamais enregistré, et l'appli se déconnecte de DSM après chaque opération.
