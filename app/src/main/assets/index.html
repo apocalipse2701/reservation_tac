@@ -460,6 +460,15 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
     <div class="row" style="align-items:center"><input id="psCovKids" type="text" placeholder="ex. Lucie &amp; Emma"><button class="btn btn-ghost btn-small narrow" id="psCovSave" type="button" style="flex:0 0 auto">Enregistrer</button></div>
     <div class="row"><button class="btn btn-ghost btn-small" id="rgCovBtn" type="button">Modifier</button>
     <button class="btn btn-ghost btn-small" id="rgCovCode" type="button">Afficher le code</button></div>
+    <div class="subbox" id="alBox" style="margin-top:14px">
+      <h3 class="sub3">⏰ Réveil avant d'aller les chercher</h3>
+      <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="alOn" style="width:auto"> Faire sonner le téléphone avant chacun de mes jours</label>
+      <label for="alMin">Combien de temps avant l'heure de sortie ?</label>
+      <select id="alMin"><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 heure</option></select>
+      <p class="muted" id="alNext" style="margin:8px 0 0;font-size:13px"></p>
+      <div class="row" style="margin-top:10px"><button class="btn btn-ghost btn-small" id="alSave" type="button">Enregistrer</button>
+      <button class="btn btn-ghost btn-small" id="alTest" type="button">🔔 Tester</button></div>
+    </div>
   </section>
   <section class="card cat cat-turquoise">
     <h2>🧩 Widget</h2>
@@ -780,6 +789,7 @@ Mardi
         <li>Dans <b>Covoiturage</b>, touche « Je les récupère », « Je ne peux pas », « 👤 Quelqu'un d'autre » ou « 🏫 Pas d'école ». Tout le monde est prévenu.</li>
         <li><b>🎒 Heures de sortie</b> (en bas de la page Covoiturage) : saisis une seule fois les heures de fin des cours, semaine A et semaine B. Les vacances et les jours fériés sont reconnus tout seuls : les dates des vacances (zone B) sont mises à jour automatiquement chaque semaine depuis le site officiel de l'Éducation nationale.</li>
         <li><b>👥 Personnes du covoiturage</b> : ajoute quelqu'un qui n'a pas l'appli (grand-parent, voisin…).</li>
+        <li><b>⏰ Réveil</b> : le téléphone sonne 30 minutes (réglable) avant l'heure de sortie, pour chacun de tes jours. Réglages › Covoiturage › Réveil, avec un bouton pour tester. Si le jour est échangé ou annulé, le réveil disparaît tout seul.</li>
         <li><b>🔁 Échanger</b> : sur un de tes jours, propose de l'échanger contre le jour d'une autre personne. Elle voit la proposition en haut de sa page Covoiturage et accepte ou refuse d'une touche ; tout le monde est prévenu.</li>
       </ol>
       <p>Quand le bus est confirmé pour un jour, ce jour passe automatiquement en « 🚌 prend le bus ».</p>
@@ -1417,6 +1427,21 @@ document.querySelectorAll("[data-go]").forEach(function(b){
   // revenir aux réglages = tout replié
   window.addEventListener("hashchange", function(){ if(location.hash !== "#reglages") cards.forEach(function(c){ c.classList.remove("open"); }); });
 })();
+/* Réveil covoiturage */
+function alRender(){
+  var A = window.Android || {}, a = {};
+  try{ a = JSON.parse(A.alarmSettings ? A.alarmSettings() : "{}"); }catch(e){}
+  $("alOn").checked = a.on !== false;
+  $("alMin").value = String(a.min || 30);
+  var txt = !a.on ? "Réveil désactivé." : a.next ? "Prochain réveil : " + new Date(a.next).toLocaleString("fr-FR", {weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"}) + "."
+    : "Aucun réveil prévu : tu n'as pas de jour de covoiturage dans les 15 prochains jours (ou l'heure de sortie n'est pas connue).";
+  if(a.on && a.exact === false) txt += " ⚠️ Android n'autorise pas l'heure exacte : le réveil peut sonner avec quelques minutes de retard.";
+  $("alNext").textContent = txt;
+}
+$("alSave").addEventListener("click", function(){ window.Android.alarmSave($("alOn").checked, +$("alMin").value); alRender(); alert("Enregistré sur le téléphone."); });
+$("alTest").addEventListener("click", function(){ window.Android.alarmTest(); alert("Le réveil d'essai va sonner dans 10 secondes. Tu peux verrouiller le téléphone pour voir."); });
+window.addEventListener("hashchange", function(){ if(location.hash === "#reglages") alRender(); });
+if(location.hash === "#reglages") alRender();
 /* Sécurité : verrouillage et sauvegarde */
 function secRender(){
   var A = window.Android || {}, st = {};

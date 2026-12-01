@@ -617,6 +617,36 @@ public class MainActivity extends Activity {
             });
         }
 
+        // ---- réveil avant d'aller chercher les enfants
+        @JavascriptInterface
+        public String alarmSettings() {
+            try {
+                long next = 0;
+                JSONObject a = new JSONObject(prefs.getString("alarms", "{}"));
+                for (java.util.Iterator<String> it = a.keys(); it.hasNext(); ) {
+                    long t = a.optLong(it.next());
+                    if (t > System.currentTimeMillis() && (next == 0 || t < next)) next = t;
+                }
+                boolean exact = android.os.Build.VERSION.SDK_INT < 31
+                        || ((android.app.AlarmManager) getSystemService(ALARM_SERVICE)).canScheduleExactAlarms();
+                return new JSONObject().put("on", PickupAlarm.on(MainActivity.this)).put("min", PickupAlarm.minutes(MainActivity.this))
+                        .put("next", next).put("exact", exact).toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public void alarmSave(boolean on, int min) {
+            prefs.edit().putString("alarm_on", on ? "true" : "false").putString("alarm_min", String.valueOf(min)).apply();
+            PickupAlarm.syncFromCache(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void alarmTest() {
+            PickupAlarm.test(MainActivity.this);
+        }
+
         /** Choisir un fichier texte sur le téléphone (ex. emploi du temps) ; résultat dans window.__textFileDone(texte). */
         @JavascriptInterface
         public void openTextFile() {

@@ -10,6 +10,11 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.2.0 — 01/12/2026
+- Covoiturage : réveil avant d'aller chercher les enfants. Pour chacun de mes jours, le téléphone sonne 30 minutes avant l'heure de sortie (durée réglable : 15, 20, 30 ou 45 minutes, ou 1 heure). Le réveil s'affiche en plein écran, même verrouillé, avec un bouton « Arrêter ».
+  - Les réveils se recalculent tout seuls quand un jour est pris, échangé ou annulé, quand l'heure change, et après un redémarrage du téléphone.
+  - Réglages › Covoiturage › ⏰ Réveil, avec un bouton pour tester.
+
 ## 3.1.1 — 24/11/2026
 - Emploi du temps : bouton « 📂 Importer un fichier texte (.txt) » pour charger un emploi du temps gardé sur le téléphone. La semaine A/B est déduite de la ligne de référence du fichier. L'emploi du temps n'a donc jamais besoin d'être dans l'appli publiée.
 

@@ -174,6 +174,7 @@ public class Carpool extends JobService {
             h.disconnect();
             String json = new String(decrypt(d, o.optString("code")), StandardCharsets.UTF_8);
             c.getSharedPreferences("tac_sad", MODE_PRIVATE).edit().putString("carpool_cache", json).apply();
+            try { PickupAlarm.sync(c, json); } catch (Exception ignored) { }
             r.put("ok", true).put("status", 200).put("data", json).put("etag", etag == null ? "" : etag);
         } catch (Exception e) {
             error(r, e);
@@ -389,6 +390,7 @@ public class Carpool extends JobService {
             w.put("covoitNoms", noms);
             p.edit().putString("widget_cal", w.toString()).apply();
             CalendarWidget.refreshAll(c);
+            PickupAlarm.sync(c, json);
         } catch (Exception ignored) {
         }
     }
