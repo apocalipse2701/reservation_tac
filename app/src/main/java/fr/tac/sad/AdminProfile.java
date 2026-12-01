@@ -82,13 +82,7 @@ final class AdminProfile {
             if (cov.optString("dossier").isEmpty()) cov.put("dossier", "Covoiturage");
             secrets.put("carpool", cov.toString());
         }
-        if (has(u, "mail_adresse") && has(u, "mail_motDePasse")) {
-            String adr = u.optString("mail_adresse").trim();
-            JSONObject m = new JSONObject().put("adresse", adr).put("motDePasse", u.optString("mail_motDePasse"))
-                    .put("serveur", has(u, "mail_serveur") ? u.optString("mail_serveur").trim() : BusMail.serverFor(adr))
-                    .put("expediteur", has(u, "mail_expediteur") ? u.optString("mail_expediteur").trim() : BusMail.DEFAULT_SENDER);
-            secrets.put(BusMail.SECRET, m.toString());
-        }
+        // mail : chaque utilisateur saisit le sien (l'expéditeur de la compagnie est prérempli dans l'appli)
         // portail cantine : seulement l'adresse (la même pour tous) ; les identifiants sont propres à chaque utilisateur
         String portal = Perso.get(c).optString("portal", "");
         if (!portal.isEmpty()) perso.put("portal", portal);

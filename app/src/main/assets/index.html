@@ -495,7 +495,7 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
     <h2>🔒 Sécurité et sauvegarde</h2>
     <div class="subbox">
       <h3 class="sub3">📥 Importer un profil <small>fourni par l'administrateur</small></h3>
-      <p class="muted" style="margin:0 0 6px">L'administrateur t'a envoyé un fichier « profil-….bin » et un mot de passe : tes réglages (Synology, mail, planning…) se remplissent d'un coup. Tes identifiants du portail cantine restent à saisir toi-même.</p>
+      <p class="muted" style="margin:0 0 6px">L'administrateur t'a envoyé un fichier « profil-….bin » et un mot de passe : tes réglages (Synology, planning, enfants…) se remplissent d'un coup. Tes identifiants du portail cantine et ton adresse mail restent à saisir toi-même.</p>
       <label for="prPwd">Mot de passe du fichier</label><input id="prPwd" type="text" autocapitalize="off" autocomplete="off">
       <button class="btn btn-primary btn-small" id="prImport" type="button" style="margin-top:10px">📂 Choisir le fichier et importer</button>
     </div>
@@ -697,11 +697,7 @@ Mardi
   <div class="row"><div><label for="ad_cov_dossier">Dossier partagé</label><input id="ad_cov_dossier" type="text" placeholder="Covoiturage"></div>
     <div><label for="ad_cov_code">Code du covoiturage</label><input id="ad_cov_code" type="text" autocapitalize="characters"></div></div>
   <h4 class="adh">📬 Mail (réponses du bus)</h4>
-  <label for="ad_mail_adresse">Adresse mail</label><input id="ad_mail_adresse" type="email" autocapitalize="off">
-  <div class="row"><div><label for="ad_mail_motDePasse">Mot de passe (d'application)</label><input id="ad_mail_motDePasse" type="text" autocapitalize="off"></div>
-    <div><label for="ad_mail_serveur">Serveur IMAP (facultatif)</label><input id="ad_mail_serveur" type="text" autocapitalize="off" placeholder="automatique"></div></div>
-  <label for="ad_mail_expediteur">Expéditeur des réponses du bus</label><input id="ad_mail_expediteur" type="email" autocapitalize="off">
-  <p class="muted" style="margin:4px 0 0;font-size:12px">Déjà rempli avec l'adresse de la compagnie de bus.</p>
+  <p class="muted" style="margin:4px 0 0;font-size:13px">Chaque utilisateur saisit <b>sa propre adresse mail</b> dans son appli (Réglages › Bus › Réponses de la compagnie). L'expéditeur de la compagnie de bus y est déjà prérempli.</p>
   <h4 class="adh">🍽️ Portail cantine</h4>
   <p class="muted" style="margin:4px 0 0;font-size:13px">Seule l'adresse du portail est reprise (la même pour tous). Chaque utilisateur saisit <b>ses propres identifiants</b> dans son appli : Réglages › Portail cantine.</p>
   <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">🗓️ Lien avec le planning (facultatif)</summary>
@@ -899,7 +895,7 @@ Mardi
     </details>
     <details class="hlp"><summary>📥 Profil fourni par l'administrateur</summary>
       <p>Si quelqu'un gère l'appli pour toi, il peut t'envoyer un <b>fichier de profil</b> (« profil-….bin ») et, à part, son <b>mot de passe</b>.</p>
-      <ol><li>Enregistre le fichier sur ton téléphone.</li><li>Réglages › Sécurité et sauvegarde › <b>Importer un profil</b> : saisis le mot de passe, puis choisis le fichier.</li><li>Tes accès (Synology du covoiturage, mail, planning), l'adresse du portail cantine et les prénoms des enfants sont remplis. Il ne te reste qu'à saisir <b>tes propres identifiants du portail cantine</b> (Réglages › Portail cantine).</li></ol>
+      <ol><li>Enregistre le fichier sur ton téléphone.</li><li>Réglages › Sécurité et sauvegarde › <b>Importer un profil</b> : saisis le mot de passe, puis choisis le fichier.</li><li>Tes accès (Synology du covoiturage, planning), l'adresse du portail cantine et les prénoms des enfants sont remplis. Il ne te reste qu'à saisir <b>tes identifiants du portail cantine</b> (Réglages › Portail cantine) et, si tu veux suivre les réponses du bus, <b>ton adresse mail</b> (Réglages › Bus › 3).</li></ol>
       <p>L'administrateur utilise la version « Gestion enfants (admin) » de l'appli : Réglages › Administration › Nouvel utilisateur, puis « Générer le fichier ».</p>
     </details>
     <details class="hlp"><summary>🔄 Mises à jour</summary>
@@ -1573,7 +1569,7 @@ window.__backupDone = function(json){
   $("bkPwd").value = "";
   if(r.n !== undefined){
     alert(profMode ? "Profil importé (" + r.n + " réglages). L'appli va se recharger : tout est prêt." : "Réglages restaurés (" + r.n + " éléments). L'appli va se recharger.");
-    if(profMode && !(window.Android.hasSavedLogin && window.Android.hasSavedLogin())) alert("Dernière étape : saisis tes identifiants du portail cantine dans Réglages › Portail cantine.");
+    if(profMode) alert("Dernière étape : saisis toi-même tes identifiants du portail cantine (Réglages › Portail cantine) et, pour suivre les réponses du bus, ton adresse mail (Réglages › Bus › 3).");
     profMode = false; $("prPwd").value = ""; setTimeout(function(){ window.Android.reloadApp(); }, 400); return;
   }
   secRender(); alert(r.fichier ? "Sauvegarde enregistrée dans le fichier choisi." : "Sauvegarde enregistrée sur le Synology.");
@@ -1689,7 +1685,7 @@ window.addEventListener("hashchange", function(){ if(location.hash === "#edt"){ 
 if(location.hash === "#edt") edtRender();
 /* --- Version administrateur : utilisateurs et fichiers de profil --- */
 var AD_FIELDS = ["nom", "cov_nom", "cov_badge", "busKid", "covKids", "cov_adresse", "cov_identifiant", "cov_motDePasse", "cov_dossier", "cov_code",
-  "mail_adresse", "mail_motDePasse", "mail_serveur", "mail_expediteur",
+
   "plan_adresse", "plan_identifiant", "plan_motDePasse", "plan_dossier", "plan_code", "filePwd"];
 var adUsers = [], adCur = -1;
 function isAdmin(){ return !!(window.Android && window.Android.isAdmin && window.Android.isAdmin()); }
@@ -1699,7 +1695,7 @@ function adRender(){
   adLoad();
   $("adList").innerHTML = adUsers.length ? adUsers.map(function(u, i){
     var parts = [];
-    if(u.cov_adresse) parts.push("covoiturage"); if(u.mail_adresse) parts.push("mail"); if(u.plan_adresse) parts.push("planning");
+    if(u.cov_adresse) parts.push("covoiturage");  if(u.plan_adresse) parts.push("planning");
     return '<div class="prow"><span class="av" style="width:40px;height:40px;background:#8454d6">' + esc((u.nom || "?").charAt(0).toUpperCase()) + '</span>' +
       '<span class="pn">' + esc(u.nom || "Sans nom") + '<small>' + esc(parts.length ? parts.join(", ") : "rien de réglé") + (u.exportAt ? " · fichier du " + new Date(u.exportAt).toLocaleDateString("fr-FR") : "") + '</small></span>' +
       '<button class="btn btn-ghost" data-ae="' + i + '" type="button">Modifier</button></div>';
@@ -1710,14 +1706,14 @@ function adOpen(i){
   adCur = i; var u = i >= 0 ? adUsers[i] : {};
   $("adTitle").textContent = i >= 0 ? (u.nom || "Utilisateur") : "Nouvel utilisateur";
   AD_FIELDS.forEach(function(k){ $("ad_" + k).value = u[k] || ""; });
-  if(!$("ad_mail_expediteur").value) $("ad_mail_expediteur").value = DEFAULT_SENDER;
   $("ad_route").checked = !!u.route;
   $("adDel").classList.toggle("hidden", i < 0);
   $("adEdit").classList.add("show");
 }
 function adRead(){
   var u = adCur >= 0 ? JSON.parse(JSON.stringify(adUsers[adCur])) : {};
-  delete u.portal_identifiant; delete u.portal_motDePasse;   // identifiants de la cantine : propres à chaque utilisateur
+  // identifiants de la cantine et mail : propres à chaque utilisateur
+  ["portal_identifiant", "portal_motDePasse", "mail_adresse", "mail_motDePasse", "mail_serveur", "mail_expediteur"].forEach(function(k){ delete u[k]; });
   AD_FIELDS.forEach(function(k){ u[k] = $("ad_" + k).value.trim(); });
   if($("ad_route").checked){ if(!u.route){ var r = window.perso().route; if(r && r.routeId) u.route = r; } } else delete u.route;
   return u;
@@ -1726,7 +1722,6 @@ function adCheck(u, forFile){
   if(!u.nom){ alert("Donne un nom à cet utilisateur."); return false; }
   if(u.cov_adresse && !/^https:\/\//i.test(u.cov_adresse)){ alert("L'adresse du Synology doit commencer par https:// (ex. https://192.168.1.10:5006)."); return false; }
   if(u.cov_adresse && (!u.cov_identifiant || !u.cov_motDePasse || !u.cov_code)){ alert("Pour le covoiturage, il faut l'identifiant, le mot de passe et le code."); return false; }
-  if(u.mail_adresse && /@(outlook|hotmail|live|msn)\./i.test(u.mail_adresse)){ alert("Les boîtes Microsoft (Outlook, Hotmail, Live, MSN) ne sont pas compatibles."); return false; }
   if(forFile && (u.filePwd || "").length < 6){ alert("Choisis un mot de passe de fichier d'au moins 6 caractères (bouton « Générer »)."); return false; }
   return true;
 }
@@ -1763,7 +1758,7 @@ $("adFill").addEventListener("click", function(){
 });
 $("adExport").addEventListener("click", function(){
   var u = adSave(true); if(!u || !adCheck(u, true)) return;
-  var payload = JSON.parse(JSON.stringify(u)); delete payload.filePwd; delete payload.exportAt; delete payload.portal_identifiant; delete payload.portal_motDePasse;
+  var payload = JSON.parse(JSON.stringify(u)); delete payload.filePwd; delete payload.exportAt; ["portal_identifiant", "portal_motDePasse", "mail_adresse", "mail_motDePasse", "mail_serveur", "mail_expediteur"].forEach(function(k){ delete payload[k]; });
   var fname = "profil-" + (u.nom || "utilisateur").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() + ".bin";
   window.Android.adminExport(JSON.stringify(payload), u.filePwd, fname);
 });
