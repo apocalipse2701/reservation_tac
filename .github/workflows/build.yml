@@ -39,8 +39,24 @@ jobs:
           unzip -q /tmp/gradle.zip -d /tmp
           echo "/tmp/gradle-8.9/bin" >> "$GITHUB_PATH"
 
+      - name: Cache Gradle (moins de téléchargements, évite les refus « 429 » de Maven)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('**/*.gradle', 'gradle.properties') }}
+          restore-keys: gradle-
+
       - name: Compiler
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: |
+          # plusieurs essais : les dépôts Maven refusent parfois un moment (« 429 Too Many Requests »)
+          for i in 1 2 3; do
+            gradle assembleDebug --no-daemon --stacktrace && exit 0
+            echo "Échec de la compilation (essai $i), nouvel essai dans $((i * 60)) s"
+            sleep $((i * 60))
+          done
+          exit 1
 
       - name: Renommer
         run: |
