@@ -51,13 +51,14 @@ Avec la version **admin**, une personne prépare les réglages des autres, qui n
 1. **Réglages › 🛠️ Administration › Nouvel utilisateur.** « Préremplir avec mes réglages » reprend le Synology, le code du covoiturage, le trajet et les enfants. Il reste à compléter :
    - le prénom affiché au covoiturage ;
    - le mail et son mot de passe ;
-   - l'identifiant et le mot de passe du portail cantine ;
    - le lien avec le planning, si besoin.
+
+   Pour le portail cantine, seule l'adresse est reprise : chaque utilisateur saisit ses propres identifiants dans son appli.
 2. **Mot de passe du fichier** : en choisir un, ou le générer.
 3. **📤 Générer le fichier** : l'appli enregistre un fichier `profil-….bin` chiffré avec ce mot de passe (AES-256).
 4. Envoyer le fichier à l'utilisateur, et lui donner le mot de passe **à part**.
 
-Côté utilisateur : **Réglages › 🔒 Sécurité et sauvegarde › 📥 Importer un profil**, saisir le mot de passe et choisir le fichier. Les réglages du profil remplacent ceux du téléphone, le reste ne change pas. Les certificats déjà acceptés par l'administrateur sont repris, donc pas de question « certificat ? » à la première connexion au Synology.
+Côté utilisateur : **Réglages › 🔒 Sécurité et sauvegarde › 📥 Importer un profil**, saisir le mot de passe et choisir le fichier. Les réglages du profil remplacent ceux du téléphone, le reste ne change pas. Il ne reste qu'à saisir ses identifiants du portail cantine. Les certificats déjà acceptés par l'administrateur sont repris, donc pas de question « certificat ? » à la première connexion au Synology.
 
 La liste des utilisateurs, mots de passe compris, reste sur le téléphone de l'administrateur, chiffrée par Android, et dans sa sauvegarde des réglages.
 

@@ -68,7 +68,6 @@ final class AdminProfile {
         if (has(u, "busKid")) perso.put("busKid", u.optString("busKid").trim());
         if (has(u, "covKids")) perso.put("covKids", u.optString("covKids").trim());
         if (u.optJSONObject("route") != null) perso.put("route", u.optJSONObject("route"));
-        if (perso.length() > 0) prefs.put("perso", new JSONArray().put("s").put(perso.toString()));
 
         // empreintes des certificats déjà acceptés par l'administrateur (évite la question « certificat ? » chez l'utilisateur)
         String pins = c.getSharedPreferences("tac_sad", Context.MODE_PRIVATE).getString("tls_pins", null);
@@ -90,14 +89,16 @@ final class AdminProfile {
                     .put("expediteur", has(u, "mail_expediteur") ? u.optString("mail_expediteur").trim() : BusMail.DEFAULT_SENDER);
             secrets.put(BusMail.SECRET, m.toString());
         }
-        if (has(u, "portal_identifiant") && has(u, "portal_motDePasse"))
-            secrets.put("__portal", new JSONArray().put(u.optString("portal_identifiant").trim()).put(u.optString("portal_motDePasse")));
+        // portail cantine : seulement l'adresse (la même pour tous) ; les identifiants sont propres à chaque utilisateur
+        String portal = Perso.get(c).optString("portal", "");
+        if (!portal.isEmpty()) perso.put("portal", portal);
         if (has(u, "plan_adresse") && has(u, "plan_identifiant")) {
             JSONObject pl = new JSONObject();
             for (String k : new String[]{"adresse", "identifiant", "motDePasse", "dossier", "code"}) pl.put(k, u.optString("plan_" + k, "").trim());
             secrets.put("planning_link", pl.toString());
         }
 
+        if (perso.length() > 0) prefs.put("perso", new JSONArray().put("s").put(perso.toString()));
         JSONObject all = new JSONObject().put("v", 1).put("type", "profil").put("at", System.currentTimeMillis())
                 .put("pour", u.optString("nom")).put("prefs", prefs).put("secrets", secrets);
         return Backup.encrypt(all.toString().getBytes(StandardCharsets.UTF_8), password);

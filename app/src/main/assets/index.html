@@ -495,7 +495,7 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
     <h2>🔒 Sécurité et sauvegarde</h2>
     <div class="subbox">
       <h3 class="sub3">📥 Importer un profil <small>fourni par l'administrateur</small></h3>
-      <p class="muted" style="margin:0 0 6px">L'administrateur t'a envoyé un fichier « profil-….bin » et un mot de passe : tous tes réglages (Synology, mail, cantine…) se remplissent d'un coup.</p>
+      <p class="muted" style="margin:0 0 6px">L'administrateur t'a envoyé un fichier « profil-….bin » et un mot de passe : tes réglages (Synology, mail, planning…) se remplissent d'un coup. Tes identifiants du portail cantine restent à saisir toi-même.</p>
       <label for="prPwd">Mot de passe du fichier</label><input id="prPwd" type="text" autocapitalize="off" autocomplete="off">
       <button class="btn btn-primary btn-small" id="prImport" type="button" style="margin-top:10px">📂 Choisir le fichier et importer</button>
     </div>
@@ -701,8 +701,7 @@ Mardi
   <div class="row"><div><label for="ad_mail_motDePasse">Mot de passe (d'application)</label><input id="ad_mail_motDePasse" type="text" autocapitalize="off"></div>
     <div><label for="ad_mail_serveur">Serveur IMAP (facultatif)</label><input id="ad_mail_serveur" type="text" autocapitalize="off" placeholder="automatique"></div></div>
   <h4 class="adh">🍽️ Portail cantine</h4>
-  <div class="row"><div><label for="ad_portal_identifiant">Identifiant</label><input id="ad_portal_identifiant" type="text" autocapitalize="off"></div>
-    <div><label for="ad_portal_motDePasse">Mot de passe</label><input id="ad_portal_motDePasse" type="text" autocapitalize="off"></div></div>
+  <p class="muted" style="margin:4px 0 0;font-size:13px">Seule l'adresse du portail est reprise (la même pour tous). Chaque utilisateur saisit <b>ses propres identifiants</b> dans son appli : Réglages › Portail cantine.</p>
   <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">🗓️ Lien avec le planning (facultatif)</summary>
     <label for="ad_plan_adresse">Adresse</label><input id="ad_plan_adresse" type="text" autocapitalize="off">
     <div class="row"><div><label for="ad_plan_identifiant">Identifiant</label><input id="ad_plan_identifiant" type="text" autocapitalize="off"></div>
@@ -898,7 +897,7 @@ Mardi
     </details>
     <details class="hlp"><summary>📥 Profil fourni par l'administrateur</summary>
       <p>Si quelqu'un gère l'appli pour toi, il peut t'envoyer un <b>fichier de profil</b> (« profil-….bin ») et, à part, son <b>mot de passe</b>.</p>
-      <ol><li>Enregistre le fichier sur ton téléphone.</li><li>Réglages › Sécurité et sauvegarde › <b>Importer un profil</b> : saisis le mot de passe, puis choisis le fichier.</li><li>Tes accès (Synology du covoiturage, mail, portail cantine, planning) et les prénoms des enfants sont remplis : il n'y a rien d'autre à saisir.</li></ol>
+      <ol><li>Enregistre le fichier sur ton téléphone.</li><li>Réglages › Sécurité et sauvegarde › <b>Importer un profil</b> : saisis le mot de passe, puis choisis le fichier.</li><li>Tes accès (Synology du covoiturage, mail, planning), l'adresse du portail cantine et les prénoms des enfants sont remplis. Il ne te reste qu'à saisir <b>tes propres identifiants du portail cantine</b> (Réglages › Portail cantine).</li></ol>
       <p>L'administrateur utilise la version « Gestion enfants (admin) » de l'appli : Réglages › Administration › Nouvel utilisateur, puis « Générer le fichier ».</p>
     </details>
     <details class="hlp"><summary>🔄 Mises à jour</summary>
@@ -1572,6 +1571,7 @@ window.__backupDone = function(json){
   $("bkPwd").value = "";
   if(r.n !== undefined){
     alert(profMode ? "Profil importé (" + r.n + " réglages). L'appli va se recharger : tout est prêt." : "Réglages restaurés (" + r.n + " éléments). L'appli va se recharger.");
+    if(profMode && !(window.Android.hasSavedLogin && window.Android.hasSavedLogin())) alert("Dernière étape : saisis tes identifiants du portail cantine dans Réglages › Portail cantine.");
     profMode = false; $("prPwd").value = ""; setTimeout(function(){ window.Android.reloadApp(); }, 400); return;
   }
   secRender(); alert(r.fichier ? "Sauvegarde enregistrée dans le fichier choisi." : "Sauvegarde enregistrée sur le Synology.");
@@ -1687,7 +1687,7 @@ window.addEventListener("hashchange", function(){ if(location.hash === "#edt"){ 
 if(location.hash === "#edt") edtRender();
 /* --- Version administrateur : utilisateurs et fichiers de profil --- */
 var AD_FIELDS = ["nom", "cov_nom", "cov_badge", "busKid", "covKids", "cov_adresse", "cov_identifiant", "cov_motDePasse", "cov_dossier", "cov_code",
-  "mail_adresse", "mail_motDePasse", "mail_serveur", "portal_identifiant", "portal_motDePasse",
+  "mail_adresse", "mail_motDePasse", "mail_serveur",
   "plan_adresse", "plan_identifiant", "plan_motDePasse", "plan_dossier", "plan_code", "filePwd"];
 var adUsers = [], adCur = -1;
 function isAdmin(){ return !!(window.Android && window.Android.isAdmin && window.Android.isAdmin()); }
@@ -1697,7 +1697,7 @@ function adRender(){
   adLoad();
   $("adList").innerHTML = adUsers.length ? adUsers.map(function(u, i){
     var parts = [];
-    if(u.cov_adresse) parts.push("covoiturage"); if(u.mail_adresse) parts.push("mail"); if(u.portal_identifiant) parts.push("cantine"); if(u.plan_adresse) parts.push("planning");
+    if(u.cov_adresse) parts.push("covoiturage"); if(u.mail_adresse) parts.push("mail"); if(u.plan_adresse) parts.push("planning");
     return '<div class="prow"><span class="av" style="width:40px;height:40px;background:#8454d6">' + esc((u.nom || "?").charAt(0).toUpperCase()) + '</span>' +
       '<span class="pn">' + esc(u.nom || "Sans nom") + '<small>' + esc(parts.length ? parts.join(", ") : "rien de réglé") + (u.exportAt ? " · fichier du " + new Date(u.exportAt).toLocaleDateString("fr-FR") : "") + '</small></span>' +
       '<button class="btn btn-ghost" data-ae="' + i + '" type="button">Modifier</button></div>';
@@ -1714,6 +1714,7 @@ function adOpen(i){
 }
 function adRead(){
   var u = adCur >= 0 ? JSON.parse(JSON.stringify(adUsers[adCur])) : {};
+  delete u.portal_identifiant; delete u.portal_motDePasse;   // identifiants de la cantine : propres à chaque utilisateur
   AD_FIELDS.forEach(function(k){ u[k] = $("ad_" + k).value.trim(); });
   if($("ad_route").checked){ if(!u.route){ var r = window.perso().route; if(r && r.routeId) u.route = r; } } else delete u.route;
   return u;
@@ -1759,7 +1760,7 @@ $("adFill").addEventListener("click", function(){
 });
 $("adExport").addEventListener("click", function(){
   var u = adSave(true); if(!u || !adCheck(u, true)) return;
-  var payload = JSON.parse(JSON.stringify(u)); delete payload.filePwd; delete payload.exportAt;
+  var payload = JSON.parse(JSON.stringify(u)); delete payload.filePwd; delete payload.exportAt; delete payload.portal_identifiant; delete payload.portal_motDePasse;
   var fname = "profil-" + (u.nom || "utilisateur").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() + ".bin";
   window.Android.adminExport(JSON.stringify(payload), u.filePwd, fname);
 });

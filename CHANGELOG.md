@@ -10,6 +10,10 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.5.1 — 01/12/2026
+- Administration : les identifiants du portail cantine ne font plus partie des profils. Ils sont propres à chaque utilisateur, qui les saisit dans son appli. Seule l'adresse du portail est reprise.
+- Après l'import d'un profil, l'appli rappelle de saisir ses identifiants du portail cantine.
+
 ## 3.5.0 — 01/12/2026
 - Nouvelle version « Gestion enfants (admin) » (GestionEnfants-admin.apk), avec une page 🛠️ Administration :
   - créer et modifier les utilisateurs, avec leurs accès : Synology du covoiturage, mail, portail cantine, planning, prénoms des enfants, trajet ;
