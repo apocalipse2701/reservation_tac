@@ -293,6 +293,7 @@
   .htab th{color:var(--muted);font-weight:650;font-size:12px}
   .htab td:first-child{font-weight:700;white-space:nowrap}
 
+  .alrow{border-top:1px solid rgba(var(--cat),.25);margin-top:10px;padding-top:4px}
   .wdays{display:flex;gap:6px;flex-wrap:wrap}
   .wdays label{display:flex;align-items:center;gap:4px;padding:8px 10px;border-radius:12px;background:var(--soft);font-weight:600;font-size:14px;margin:0;cursor:pointer}
   .wdays input{width:auto;margin:0}
@@ -461,13 +462,26 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
     <div class="row"><button class="btn btn-ghost btn-small" id="rgCovBtn" type="button">Modifier</button>
     <button class="btn btn-ghost btn-small" id="rgCovCode" type="button">Afficher le code</button></div>
     <div class="subbox" id="alBox" style="margin-top:14px">
-      <h3 class="sub3">⏰ Réveil avant d'aller les chercher</h3>
-      <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="alOn" style="width:auto"> Faire sonner le téléphone avant chacun de mes jours</label>
-      <label for="alMin">Combien de temps avant l'heure de sortie ?</label>
-      <select id="alMin"><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 heure</option></select>
-      <p class="muted" id="alNext" style="margin:8px 0 0;font-size:13px"></p>
-      <div class="row" style="margin-top:10px"><button class="btn btn-ghost btn-small" id="alSave" type="button">Enregistrer</button>
-      <button class="btn btn-ghost btn-small" id="alTest" type="button">🔔 Tester</button></div>
+      <h3 class="sub3">⏰ Réveils avant d'aller les chercher</h3>
+      <p class="muted" style="margin:4px 0 0;font-size:13px">Pour chacun de mes jours. <b>Doux</b> : une sonnerie de notification. <b>Normal</b> : sonnerie d'alarme qui se répète, en plein écran. <b>Fort</b> : pareil, volume d'alarme au maximum.</p>
+      <div class="alrow" data-n="0">
+        <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:700"><input type="checkbox" class="alOn" style="width:auto"> 1er réveil : avant de partir</label>
+        <div class="row" style="margin-top:6px">
+          <div><label>Avant la sortie</label><select class="alMin"><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 heure</option></select></div>
+          <div><label>Puissance</label><select class="alLvl"><option value="doux">🔉 Doux</option><option value="normal">🔊 Normal</option><option value="fort">📢 Fort</option></select></div>
+        </div>
+        <button class="btn btn-ghost btn-small alTest" type="button" style="margin-top:8px">🔔 Tester ce réveil</button>
+      </div>
+      <div class="alrow" data-n="1">
+        <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:700"><input type="checkbox" class="alOn" style="width:auto"> 2e réveil : avant la sortie du collège</label>
+        <div class="row" style="margin-top:6px">
+          <div><label>Avant la sortie</label><select class="alMin"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option></select></div>
+          <div><label>Puissance</label><select class="alLvl"><option value="doux">🔉 Doux</option><option value="normal">🔊 Normal</option><option value="fort">📢 Fort</option></select></div>
+        </div>
+        <button class="btn btn-ghost btn-small alTest" type="button" style="margin-top:8px">🔔 Tester ce réveil</button>
+      </div>
+      <p class="muted" id="alNext" style="margin:10px 0 0;font-size:13px"></p>
+      <button class="btn btn-primary btn-small" id="alSave" type="button" style="margin-top:10px">Enregistrer les réveils</button>
     </div>
   </section>
   <section class="card cat cat-turquoise">
@@ -789,7 +803,7 @@ Mardi
         <li>Dans <b>Covoiturage</b>, touche « Je les récupère », « Je ne peux pas », « 👤 Quelqu'un d'autre » ou « 🏫 Pas d'école ». Tout le monde est prévenu.</li>
         <li><b>🎒 Heures de sortie</b> (en bas de la page Covoiturage) : saisis une seule fois les heures de fin des cours, semaine A et semaine B. Les vacances et les jours fériés sont reconnus tout seuls : les dates des vacances (zone B) sont mises à jour automatiquement chaque semaine depuis le site officiel de l'Éducation nationale.</li>
         <li><b>👥 Personnes du covoiturage</b> : ajoute quelqu'un qui n'a pas l'appli (grand-parent, voisin…).</li>
-        <li><b>⏰ Réveil</b> : le téléphone sonne 30 minutes (réglable) avant l'heure de sortie, pour chacun de tes jours. Réglages › Covoiturage › Réveil, avec un bouton pour tester. Si le jour est échangé ou annulé, le réveil disparaît tout seul.</li>
+        <li><b>⏰ Réveils</b> : pour chacun de tes jours, deux réveils possibles, par exemple 30 minutes avant la sortie pour partir, puis 10 minutes avant. Pour chacun, tu choisis le délai et la puissance (Doux, Normal, Fort). Réglages › Covoiturage › Réveils, avec un bouton pour tester. Si le jour est échangé ou annulé, les réveils disparaissent tout seuls.</li>
         <li><b>🔁 Échanger</b> : sur un de tes jours, propose de l'échanger contre le jour d'une autre personne. Elle voit la proposition en haut de sa page Covoiturage et accepte ou refuse d'une touche ; tout le monde est prévenu.</li>
       </ol>
       <p>Quand le bus est confirmé pour un jour, ce jour passe automatiquement en « 🚌 prend le bus ».</p>
@@ -1427,19 +1441,32 @@ document.querySelectorAll("[data-go]").forEach(function(b){
   // revenir aux réglages = tout replié
   window.addEventListener("hashchange", function(){ if(location.hash !== "#reglages") cards.forEach(function(c){ c.classList.remove("open"); }); });
 })();
-/* Réveil covoiturage */
+/* Réveils covoiturage (2) */
 function alRender(){
   var A = window.Android || {}, a = {};
   try{ a = JSON.parse(A.alarmSettings ? A.alarmSettings() : "{}"); }catch(e){}
-  $("alOn").checked = a.on !== false;
-  $("alMin").value = String(a.min || 30);
-  var txt = !a.on ? "Réveil désactivé." : a.next ? "Prochain réveil : " + new Date(a.next).toLocaleString("fr-FR", {weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"}) + "."
+  var list = a.list || [{on: true, min: 30, lvl: "normal"}, {on: true, min: 10, lvl: "fort"}];
+  document.querySelectorAll("#alBox .alrow").forEach(function(r){
+    var c = list[+r.dataset.n] || {};
+    r.querySelector(".alOn").checked = c.on !== false;
+    r.querySelector(".alMin").value = String(c.min || (r.dataset.n === "1" ? 10 : 30));
+    r.querySelector(".alLvl").value = c.lvl || "normal";
+  });
+  var any = list.some(function(c){ return c.on; });
+  var txt = !any ? "Réveils désactivés." : a.next ? "Prochain réveil : " + new Date(a.next).toLocaleString("fr-FR", {weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"}) + "."
     : "Aucun réveil prévu : tu n'as pas de jour de covoiturage dans les 15 prochains jours (ou l'heure de sortie n'est pas connue).";
-  if(a.on && a.exact === false) txt += " ⚠️ Android n'autorise pas l'heure exacte : le réveil peut sonner avec quelques minutes de retard.";
+  if(any && a.exact === false) txt += " ⚠️ Android n'autorise pas l'heure exacte : le réveil peut sonner avec quelques minutes de retard.";
   $("alNext").textContent = txt;
 }
-$("alSave").addEventListener("click", function(){ window.Android.alarmSave($("alOn").checked, +$("alMin").value); alRender(); alert("Enregistré sur le téléphone."); });
-$("alTest").addEventListener("click", function(){ window.Android.alarmTest(); alert("Le réveil d'essai va sonner dans 10 secondes. Tu peux verrouiller le téléphone pour voir."); });
+function alSaveAll(){
+  document.querySelectorAll("#alBox .alrow").forEach(function(r){
+    window.Android.alarmSave(+r.dataset.n, r.querySelector(".alOn").checked, +r.querySelector(".alMin").value, r.querySelector(".alLvl").value);
+  });
+}
+$("alSave").addEventListener("click", function(){ alSaveAll(); alRender(); alert("Réveils enregistrés."); });
+document.querySelectorAll("#alBox .alTest").forEach(function(b){
+  b.addEventListener("click", function(){ alSaveAll(); window.Android.alarmTest(+b.closest(".alrow").dataset.n); alert("Le réveil d'essai va sonner dans 10 secondes. Tu peux verrouiller le téléphone pour voir."); });
+});
 window.addEventListener("hashchange", function(){ if(location.hash === "#reglages") alRender(); });
 if(location.hash === "#reglages") alRender();
 /* Sécurité : verrouillage et sauvegarde */

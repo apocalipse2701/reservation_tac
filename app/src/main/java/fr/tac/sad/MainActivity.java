@@ -629,22 +629,27 @@ public class MainActivity extends Activity {
                 }
                 boolean exact = android.os.Build.VERSION.SDK_INT < 31
                         || ((android.app.AlarmManager) getSystemService(ALARM_SERVICE)).canScheduleExactAlarms();
-                return new JSONObject().put("on", PickupAlarm.on(MainActivity.this)).put("min", PickupAlarm.minutes(MainActivity.this))
-                        .put("next", next).put("exact", exact).toString();
+                org.json.JSONArray list = new org.json.JSONArray();
+                for (int n = 0; n < 2; n++)
+                    list.put(new JSONObject().put("on", PickupAlarm.on(MainActivity.this, n)).put("min", PickupAlarm.minutes(MainActivity.this, n))
+                            .put("lvl", PickupAlarm.level(MainActivity.this, n)));
+                return new JSONObject().put("list", list).put("next", next).put("exact", exact).toString();
             } catch (Exception e) {
                 return "{}";
             }
         }
 
         @JavascriptInterface
-        public void alarmSave(boolean on, int min) {
-            prefs.edit().putString("alarm_on", on ? "true" : "false").putString("alarm_min", String.valueOf(min)).apply();
+        public void alarmSave(int n, boolean on, int min, String lvl) {
+            if (n < 0 || n > 1) return;
+            prefs.edit().putString(PickupAlarm.P[n] + "_on", on ? "true" : "false").putString(PickupAlarm.P[n] + "_min", String.valueOf(min))
+                    .putString(PickupAlarm.P[n] + "_lvl", lvl).apply();
             PickupAlarm.syncFromCache(MainActivity.this);
         }
 
         @JavascriptInterface
-        public void alarmTest() {
-            PickupAlarm.test(MainActivity.this);
+        public void alarmTest(int n) {
+            PickupAlarm.test(MainActivity.this, n < 0 || n > 1 ? 0 : n);
         }
 
         /** Choisir un fichier texte sur le téléphone (ex. emploi du temps) ; résultat dans window.__textFileDone(texte). */

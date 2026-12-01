@@ -10,6 +10,14 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.3.0 — 01/12/2026
+- Covoiturage : deux réveils pour chacun de mes jours, par défaut 30 minutes puis 10 minutes avant la sortie du collège. Chacun s'active à part.
+- Puissance au choix pour chaque réveil :
+  - 🔉 Doux : une sonnerie de notification ;
+  - 🔊 Normal : sonnerie d'alarme répétée, en plein écran ;
+  - 📢 Fort : pareil, avec le volume d'alarme poussé au maximum, puis remis comme avant.
+- Un bouton « Tester » pour chaque réveil.
+
 ## 3.2.0 — 01/12/2026
 - Covoiturage : réveil avant d'aller chercher les enfants. Pour chacun de mes jours, le téléphone sonne 30 minutes avant l'heure de sortie (durée réglable : 15, 20, 30 ou 45 minutes, ou 1 heure). Le réveil s'affiche en plein écran, même verrouillé, avec un bouton « Arrêter ».
   - Les réveils se recalculent tout seuls quand un jour est pris, échangé ou annulé, quand l'heure change, et après un redémarrage du téléphone.
