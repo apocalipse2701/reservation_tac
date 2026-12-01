@@ -701,6 +701,28 @@ public class MainActivity extends Activity {
             return BuildConfig.ADMIN ? AdminProfile.defaults(MainActivity.this) : "{}";
         }
 
+        /** Compte Synology d'un utilisateur : op = check / create / delete ; résultat dans window.__synoDone(json). */
+        @JavascriptInterface
+        public void synoAdmin(final String op, final String argsJson) {
+            if (!BuildConfig.ADMIN) return;
+            new Thread(() -> {
+                String r;
+                try {
+                    JSONObject a = new JSONObject(argsJson);
+                    String dsm = a.optString("dsm"), adm = a.optString("admin"), pw = a.optString("motDePasse"), otp = a.optString("otp");
+                    if ("check".equals(op)) r = SynoAdmin.check(MainActivity.this, dsm, adm, pw, otp, a.optString("groupe"));
+                    else if ("create".equals(op)) r = SynoAdmin.createUser(MainActivity.this, dsm, adm, pw, otp, a.optString("compte"),
+                            a.optString("compteMdp"), a.optString("groupe"), a.optString("description"));
+                    else if ("delete".equals(op)) r = SynoAdmin.deleteUser(MainActivity.this, dsm, adm, pw, otp, a.optString("compte"));
+                    else r = "{\"ok\":false,\"erreur\":\"opération inconnue\"}";
+                } catch (Exception e) {
+                    r = "{\"ok\":false,\"erreur\":\"paramètres incorrects\"}";
+                }
+                final String js = "window.__synoDone && window.__synoDone(" + JSONObject.quote(op) + "," + JSONObject.quote(r) + ")";
+                web.post(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
         /** Enregistre le fichier de profil chiffré d'un utilisateur (l'administrateur choisit où). */
         @JavascriptInterface
         public void adminExport(final String userJson, final String password, final String fileName) {

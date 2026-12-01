@@ -59,6 +59,15 @@ Avec la version **admin**, une personne prépare les réglages des autres, qui n
 
 Côté utilisateur : **Réglages › 🔒 Sécurité et sauvegarde › 📥 Importer un profil**, saisir le mot de passe et choisir le fichier. Les réglages du profil remplacent ceux du téléphone, le reste ne change pas. Il ne reste qu'à saisir ses identifiants du portail cantine et, si besoin, son adresse mail. Les certificats déjà acceptés par l'administrateur sont repris, donc pas de question « certificat ? » à la première connexion au Synology.
 
+### Compte Synology personnel pour chaque utilisateur
+
+Depuis la fiche d'un utilisateur, **🔐 Créer son compte sur le Synology** crée son propre compte DSM et l'ajoute au groupe du covoiturage. Il n'a donc accès qu'au dossier du covoiturage, et ses identifiants sont repris dans son profil.
+
+- **À faire une seule fois dans DSM** : créer un groupe `covoiturage` (Panneau de configuration › Groupe). Lui donner Lecture/Écriture sur le dossier partagé du covoiturage et aucun accès aux autres dossiers. Dans l'onglet Applications, n'autoriser que **WebDAV**.
+- **Connexion administrateur** : le compte et le mot de passe administrateur, avec le code de validation en 2 étapes s'il est activé (conseillé), sont demandés à chaque fois. Ils ne sont jamais enregistrés : l'appli se connecte à DSM en HTTPS, crée le compte, l'ajoute au groupe, puis se déconnecte. Le certificat de DSM est vérifié, ou accepté une fois par son empreinte.
+- **Retirer l'accès** : le bouton **🗑️ Supprimer son compte du Synology** retire l'accès d'un utilisateur sans toucher aux autres.
+- **API utilisée** : l'API Web de DSM (`SYNO.API.Auth`, `SYNO.Core.User`, `SYNO.Core.User.Group`), la même que celle qu'utilise l'interface de DSM. Synology ne la documente pas officiellement : si une mise à jour de DSM la change, il reste possible de créer le compte à la main dans DSM et de saisir ses identifiants dans la fiche.
+
 La liste des utilisateurs, mots de passe compris, reste sur le téléphone de l'administrateur, chiffrée par Android, et dans sa sauvegarde des réglages.
 
 ## Ce que fait l'appli

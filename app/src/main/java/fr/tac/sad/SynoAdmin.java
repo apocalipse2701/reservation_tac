@@ -1,0 +1,223 @@
+package fr.tac.sad;
+
+import android.content.Context;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Version administrateur : création d'un compte utilisateur sur le Synology (API Web de DSM),
+ * ajouté au groupe qui a accès au dossier du covoiturage.
+ *
+ * Principe (simple et sûr) : l'administrateur crée UNE FOIS dans DSM un groupe (ex. « covoiturage ») qui a
+ * Lecture/Écriture sur le dossier partagé du covoiturage et le droit WebDAV, et rien d'autre. L'appli crée
+ * ensuite chaque utilisateur et le met dans ce groupe : il n'a accès qu'à ce dossier.
+ * Les identifiants administrateur DSM sont demandés à chaque fois et ne sont jamais enregistrés.
+ */
+final class SynoAdmin {
+    private SynoAdmin() {
+    }
+
+    private static class Session {
+        String base, sid, token;
+    }
+
+    private static String enc(Object v) {
+        try {
+            return URLEncoder.encode(String.valueOf(v), "UTF-8");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** Valeur au format JSON attendu par DSM (chaînes entre guillemets). */
+    private static String js(String s) {
+        return JSONObject.quote(s);
+    }
+
+    private static JSONObject call(Context c, Session s, Map<String, String> p) throws Exception {
+        StringBuilder body = new StringBuilder();
+        for (Map.Entry<String, String> e : p.entrySet()) body.append(body.length() == 0 ? "" : "&").append(enc(e.getKey())).append('=').append(enc(e.getValue()));
+        if (s.sid != null) body.append("&_sid=").append(enc(s.sid));
+        if (s.token != null) body.append("&SynoToken=").append(enc(s.token));
+        HttpURLConnection h = (HttpURLConnection) new URL(s.base + "webapi/entry.cgi").openConnection();
+        Tls.apply(c, h);
+        h.setConnectTimeout(20000);
+        h.setReadTimeout(30000);
+        h.setRequestMethod("POST");
+        h.setDoOutput(true);
+        h.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+        if (s.token != null) h.setRequestProperty("X-SYNO-TOKEN", s.token);
+        if (s.sid != null) h.setRequestProperty("Cookie", "id=" + s.sid);
+        byte[] b = body.toString().getBytes(StandardCharsets.UTF_8);
+        h.setFixedLengthStreamingMode(b.length);
+        try (OutputStream o = h.getOutputStream()) {
+            o.write(b);
+        }
+        int code = h.getResponseCode();
+        if (code != 200) throw new IOException("le Synology a répondu " + code);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (InputStream in = h.getInputStream()) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0 && out.size() < 1_000_000) out.write(buf, 0, n);
+        }
+        h.disconnect();
+        return new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
+    }
+
+    private static int err(JSONObject r) {
+        JSONObject e = r.optJSONObject("error");
+        return e == null ? -1 : e.optInt("code", -1);
+    }
+
+    private static Map<String, String> m(String... kv) {
+        Map<String, String> p = new LinkedHashMap<>();
+        for (int i = 0; i + 1 < kv.length; i += 2) p.put(kv[i], kv[i + 1]);
+        return p;
+    }
+
+    private static Session login(Context c, String base, String admin, String pwd, String otp) throws Exception {
+        Session s = new Session();
+        s.base = base.endsWith("/") ? base : base + "/";
+        Map<String, String> p = m("api", "SYNO.API.Auth", "version", "6", "method", "login", "account", admin, "passwd", pwd,
+                "session", "webui", "format", "sid", "enable_syno_token", "yes");
+        if (otp != null && !otp.trim().isEmpty()) p.put("otp_code", otp.trim());
+        JSONObject r = call(c, s, p);
+        if (!r.optBoolean("success")) {
+            switch (err(r)) {
+                case 400: throw new IOException("identifiant ou mot de passe administrateur refusé");
+                case 401: throw new IOException("compte administrateur désactivé");
+                case 402: throw new IOException("ce compte n'a pas le droit de se connecter");
+                case 403: throw new IOException("la validation en 2 étapes est activée : saisis le code de vérification");
+                case 404: throw new IOException("code de validation en 2 étapes incorrect");
+                case 406: throw new IOException("la validation en 2 étapes est obligatoire sur ce Synology : saisis le code");
+                case 407: throw new IOException("adresse IP bloquée par le Synology après trop d'essais (Panneau de configuration › Sécurité › Protection)");
+                default: throw new IOException("connexion administrateur refusée (code " + err(r) + ")");
+            }
+        }
+        JSONObject d = r.optJSONObject("data");
+        s.sid = d == null ? null : d.optString("sid", null);
+        s.token = d == null ? null : d.optString("synotoken", null);
+        if (s.sid == null) throw new IOException("connexion administrateur incomplète");
+        return s;
+    }
+
+    private static void logout(Context c, Session s) {
+        try {
+            call(c, s, m("api", "SYNO.API.Auth", "version", "6", "method", "logout", "session", "webui"));
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Vérifie l'accès administrateur et que le groupe existe ; renvoie {ok, groupes:[…]}. */
+    static String check(Context c, String dsm, String admin, String pwd, String otp, String group) {
+        JSONObject res = new JSONObject();
+        Session s = null;
+        try {
+            s = login(c, dsm, admin, pwd, otp);
+            JSONObject r = call(c, s, m("api", "SYNO.Core.Group", "version", "1", "method", "list", "offset", "0", "limit", "-1", "type", js("local")));
+            JSONArray names = new JSONArray();
+            boolean found = false;
+            JSONArray gs = r.optJSONObject("data") == null ? null : r.optJSONObject("data").optJSONArray("groups");
+            if (gs != null) for (int i = 0; i < gs.length(); i++) {
+                String n = gs.getJSONObject(i).optString("name");
+                names.put(n);
+                if (n.equalsIgnoreCase(group)) found = true;
+            }
+            res.put("ok", true).put("groupe", found).put("groupes", names);
+        } catch (Exception e) {
+            fail(c, res, e, dsm);
+        } finally {
+            if (s != null) logout(c, s);
+        }
+        return res.toString();
+    }
+
+    /** Crée le compte et l'ajoute au groupe du covoiturage. */
+    static String createUser(Context c, String dsm, String admin, String pwd, String otp, String user, String userPwd, String group, String desc) {
+        JSONObject res = new JSONObject();
+        Session s = null;
+        String step = "connexion";
+        try {
+            s = login(c, dsm, admin, pwd, otp);
+            step = "création du compte";
+            JSONObject r = call(c, s, m("api", "SYNO.Core.User", "version", "1", "method", "create",
+                    "name", js(user), "password", js(userPwd), "description", js(desc == null ? "" : desc), "email", js(""),
+                    "expired", js("normal"), "cannot_chg_passwd", "false", "passwd_never_expire", "true",
+                    "notify_by_email", "false", "send_password", "false"));
+            if (!r.optBoolean("success")) {
+                int e = err(r);
+                if (e == 3106 || e == 3101) throw new IOException("ce nom de compte existe déjà sur le Synology : choisis-en un autre");
+                if (e == 105) throw new IOException("le compte administrateur n'a pas le droit de créer des utilisateurs (il doit être dans le groupe « administrators »)");
+                if (e == 3121 || e == 3122) throw new IOException("le mot de passe ne respecte pas les règles du Synology (longueur, caractères)");
+                throw new IOException("le Synology a refusé la création (code " + e + ")");
+            }
+            step = "ajout au groupe « " + group + " »";
+            r = call(c, s, m("api", "SYNO.Core.User.Group", "version", "1", "method", "join", "name", js(user),
+                    "join_group", new JSONArray().put(group).toString(), "leave_group", "[]"));
+            if (!r.optBoolean("success")) throw new IOException("compte créé, mais l'ajout au groupe « " + group + " » a échoué (code " + err(r) + ") : ajoute-le à la main dans DSM");
+            String task = r.optJSONObject("data") == null ? null : r.optJSONObject("data").optString("task_id", null);
+            if (task != null) for (int i = 0; i < 10; i++) {   // l'ajout au groupe se fait en tâche de fond
+                Thread.sleep(500);
+                JSONObject st = call(c, s, m("api", "SYNO.Core.User.Group", "version", "1", "method", "join_status", "task_id", js(task)));
+                JSONObject d = st.optJSONObject("data");
+                if (d != null && (d.optBoolean("finished", false) || "finish".equalsIgnoreCase(d.optString("status")))) break;
+            }
+            res.put("ok", true);
+        } catch (Exception e) {
+            fail(c, res, e, dsm);
+            try {
+                res.put("etape", step);
+            } catch (Exception ignored) {
+            }
+        } finally {
+            if (s != null) logout(c, s);
+        }
+        return res.toString();
+    }
+
+    /** Supprime le compte d'un utilisateur. */
+    static String deleteUser(Context c, String dsm, String admin, String pwd, String otp, String user) {
+        JSONObject res = new JSONObject();
+        Session s = null;
+        try {
+            s = login(c, dsm, admin, pwd, otp);
+            JSONObject r = call(c, s, m("api", "SYNO.Core.User", "version", "1", "method", "delete", "name", new JSONArray().put(user).toString()));
+            if (!r.optBoolean("success")) throw new IOException("le Synology a refusé la suppression (code " + err(r) + ")");
+            res.put("ok", true);
+        } catch (Exception e) {
+            fail(c, res, e, dsm);
+        } finally {
+            if (s != null) logout(c, s);
+        }
+        return res.toString();
+    }
+
+    private static void fail(Context c, JSONObject r, Exception e, String dsm) {
+        try {
+            String msg = Tls.explain(e);
+            if (msg == null) msg = e.getMessage();
+            if (e instanceof java.net.UnknownHostException) msg = "Synology introuvable : vérifie l'adresse (et la connexion internet)";
+            if (e instanceof java.net.ConnectException || e instanceof java.net.SocketTimeoutException)
+                msg = "pas de réponse du Synology à cette adresse : vérifie l'IP et le port de DSM (souvent 5001 en HTTPS)";
+            r.put("ok", false).put("erreur", msg == null ? e.getClass().getSimpleName() : msg);
+            if (e instanceof javax.net.ssl.SSLException && Tls.isCertProblem(e)) {
+                String root = dsm.endsWith("/") ? dsm : dsm + "/";
+                r.put("certificat", Tls.peek(root)).put("serveur", root);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+}

@@ -10,6 +10,13 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.6.0 — 01/12/2026
+- Administration : « 🔐 Créer son compte sur le Synology » crée pour chaque utilisateur son propre compte DSM, ajouté au groupe du covoiturage, avec un mot de passe fort généré. Ce compte n'a accès qu'au dossier du covoiturage, et ses identifiants sont repris automatiquement dans le profil.
+  - Connexion administrateur à DSM en HTTPS, avec la validation en 2 étapes si elle est activée. Le mot de passe administrateur n'est jamais enregistré, et l'appli se déconnecte de DSM après chaque opération.
+  - Bouton « Vérifier » : contrôle la connexion et l'existence du groupe.
+  - « 🗑️ Supprimer son compte du Synology » retire l'accès d'un utilisateur. C'est aussi proposé quand on supprime l'utilisateur de la liste.
+  - Les réglages à faire une seule fois dans DSM (groupe « covoiturage », permissions, WebDAV) sont expliqués dans l'appli.
+
 ## 3.5.3 — 01/12/2026
 - Administration : le mail pour les réponses du bus ne fait plus partie des profils. Chaque utilisateur saisit sa propre adresse dans son appli, où l'expéditeur de la compagnie est déjà prérempli.
 - Après l'import d'un profil, l'appli rappelle les deux choses à saisir soi-même : les identifiants du portail cantine et l'adresse mail.
