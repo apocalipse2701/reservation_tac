@@ -700,6 +700,8 @@ Mardi
   <label for="ad_mail_adresse">Adresse mail</label><input id="ad_mail_adresse" type="email" autocapitalize="off">
   <div class="row"><div><label for="ad_mail_motDePasse">Mot de passe (d'application)</label><input id="ad_mail_motDePasse" type="text" autocapitalize="off"></div>
     <div><label for="ad_mail_serveur">Serveur IMAP (facultatif)</label><input id="ad_mail_serveur" type="text" autocapitalize="off" placeholder="automatique"></div></div>
+  <label for="ad_mail_expediteur">Expéditeur des réponses du bus</label><input id="ad_mail_expediteur" type="email" autocapitalize="off">
+  <p class="muted" style="margin:4px 0 0;font-size:12px">Déjà rempli avec l'adresse de la compagnie de bus.</p>
   <h4 class="adh">🍽️ Portail cantine</h4>
   <p class="muted" style="margin:4px 0 0;font-size:13px">Seule l'adresse du portail est reprise (la même pour tous). Chaque utilisateur saisit <b>ses propres identifiants</b> dans son appli : Réglages › Portail cantine.</p>
   <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">🗓️ Lien avec le planning (facultatif)</summary>
@@ -1687,7 +1689,7 @@ window.addEventListener("hashchange", function(){ if(location.hash === "#edt"){ 
 if(location.hash === "#edt") edtRender();
 /* --- Version administrateur : utilisateurs et fichiers de profil --- */
 var AD_FIELDS = ["nom", "cov_nom", "cov_badge", "busKid", "covKids", "cov_adresse", "cov_identifiant", "cov_motDePasse", "cov_dossier", "cov_code",
-  "mail_adresse", "mail_motDePasse", "mail_serveur",
+  "mail_adresse", "mail_motDePasse", "mail_serveur", "mail_expediteur",
   "plan_adresse", "plan_identifiant", "plan_motDePasse", "plan_dossier", "plan_code", "filePwd"];
 var adUsers = [], adCur = -1;
 function isAdmin(){ return !!(window.Android && window.Android.isAdmin && window.Android.isAdmin()); }
@@ -1708,6 +1710,7 @@ function adOpen(i){
   adCur = i; var u = i >= 0 ? adUsers[i] : {};
   $("adTitle").textContent = i >= 0 ? (u.nom || "Utilisateur") : "Nouvel utilisateur";
   AD_FIELDS.forEach(function(k){ $("ad_" + k).value = u[k] || ""; });
+  if(!$("ad_mail_expediteur").value) $("ad_mail_expediteur").value = DEFAULT_SENDER;
   $("ad_route").checked = !!u.route;
   $("adDel").classList.toggle("hidden", i < 0);
   $("adEdit").classList.add("show");
