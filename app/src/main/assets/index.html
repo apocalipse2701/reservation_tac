@@ -632,6 +632,7 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
 <div class="overlay" id="kPers"><div class="sheet">
   <div class="shead"><button class="sback" type="button" data-back="kPers">‹ Retour</button><h3 id="kPersT">Ajouter une personne</h3></div>
   <p class="muted" style="margin:0">Pour quelqu'un qui n'a pas l'appli. Tous les téléphones du covoiturage la verront.</p>
+  <p class="muted hidden" id="kPersApp" style="margin:8px 0 0;font-size:13px">⚠️ Cette personne a l'appli : si elle change elle-même son prénom ou sa photo dans ses réglages, ce sont les siens qui s'afficheront.</p>
   <label for="kPNom">Prénom ou nom</label><input id="kPNom" type="text" placeholder="ex. Mamie, Thomas, Famille Durand">
   <label for="kPBadge">Initiales sur le widget (facultatif)</label><input id="kPBadge" type="text" maxlength="4" placeholder="automatique">
   <label>Photo (facultatif)</label>
@@ -800,9 +801,9 @@ Mardi
         <li><b>Réglages › Covoiturage › Régler le covoiturage</b> : ton prénom (vu par les autres) et, si tu veux, une photo.</li>
         <li>L'adresse du Synology, l'identifiant, le mot de passe et le dossier partagé (par exemple « Covoiturage »). Ce compte doit avoir le droit d'<b>écrire</b> dans le dossier.</li>
         <li>Le <b>code du covoiturage</b> doit être le même sur tous les téléphones. Le premier téléphone le crée, et les autres le recopient grâce au bouton « Afficher mon code ».</li>
-        <li>Dans <b>Covoiturage</b>, touche « Je les récupère », « Je ne peux pas », « 👤 Quelqu'un d'autre » ou « 🏫 Pas d'école ». Tout le monde est prévenu.</li>
+        <li>Dans <b>Covoiturage</b>, touche « Je les récupère », « Je ne peux pas », « 👤 Quelqu'un d'autre », « 🚌 Rentre en bus » (bus sans réservation) ou « 🏫 Pas d'école ». Tout le monde est prévenu.</li>
         <li><b>🎒 Heures de sortie</b> (en bas de la page Covoiturage) : saisis une seule fois les heures de fin des cours, semaine A et semaine B. Les vacances et les jours fériés sont reconnus tout seuls : les dates des vacances (zone B) sont mises à jour automatiquement chaque semaine depuis le site officiel de l'Éducation nationale.</li>
-        <li><b>👥 Personnes du covoiturage</b> : ajoute quelqu'un qui n'a pas l'appli (grand-parent, voisin…).</li>
+        <li><b>👥 Personnes du covoiturage</b> : ajoute quelqu'un qui n'a pas l'appli (grand-parent, voisin…), et modifie le prénom, les initiales ou la photo de n'importe quel membre.</li>
         <li><b>⏰ Réveils</b> : pour chacun de tes jours, deux réveils possibles, par exemple 30 minutes avant la sortie pour partir, puis 10 minutes avant. Pour chacun, tu choisis le délai et la puissance (Doux, Normal, Fort). Réglages › Covoiturage › Réveils, avec un bouton pour tester. Si le jour est échangé ou annulé, les réveils disparaissent tout seuls.</li>
         <li><b>🔁 Échanger</b> : sur un de tes jours, propose de l'échanger contre le jour d'une autre personne. Elle voit la proposition en haut de sa page Covoiturage et accepte ou refuse d'une touche ; tout le monde est prévenu.</li>
       </ol>
@@ -2614,7 +2615,13 @@ function editHour(day){
     if(all){ d.defaults[w] = v; delete y.heure; } else y.heure = v;
   }, me.nom + " : sortie de " + window.kidsCov() + " à " + v + " " + (all ? "tous les " + JOURS[w] : label(day)));
 }
-function reactivate(day){ mutate(day, function(d){ var y = d.days[day] = d.days[day] || {}; y.off = false; delete y.noSchool; }, "Il faut aller chercher " + window.kidsCov() + " " + label(day) + " (" + me.nom + ")"); }
+function reactivate(day){ mutate(day, function(d){ var y = d.days[day] = d.days[day] || {}; y.off = false; delete y.noSchool; delete y.busLibre; }, "Il faut aller chercher " + window.kidsCov() + " " + label(day) + " (" + me.nom + ")"); }
+function busNoResa(day){
+  var kid = window.kidBus() || "L'enfant";
+  if(!confirm(kid + " rentre en bus " + label(day) + " (sans réservation) ?\nPersonne n'aura à aller la chercher.")) return;
+  mutate(day, function(d){ var y = d.days[day] = d.days[day] || {}; y.off = true; y.busLibre = true; y.qui = null; delete y.noSchool; },
+    "🚌 " + kid + " rentre en bus " + label(day) + " : personne à aller chercher (" + me.nom + ")");
+}
 function noSchoolDay(day){
   if(!confirm("Pas d'école " + label(day) + " ?\nPersonne n'aura à aller chercher " + window.kidsCov() + " ce jour-là.")) return;
   mutate(day, function(d){ var y = d.days[day] = d.days[day] || {}; y.off = true; y.noSchool = true; y.qui = null; },
@@ -2722,6 +2729,10 @@ function render(){
       cls += " off";
       who = '<div class="who">🚌 ' + esc(window.kidBus() || "") + ' prend le bus : personne à aller chercher</div>';
       acts = '<span class="muted" style="font-size:13px">Pour changer, modifie le bus (Bus › Suivi des réservations).</span>';
+    } else if(x.off && x.busLibre){
+      cls += " off";
+      who = '<div class="who">🚌 ' + esc(window.kidBus() || "") + ' rentre en bus (sans réservation) : personne à aller chercher</div>';
+      acts = '<button class="btn btn-ghost" data-a="react" data-d="' + day + '">Il faut y aller finalement</button>';
     } else if(x.off && x.noSchool){
       cls += " off";
       who = '<div class="who">🏫 Pas d\'école : personne à aller chercher</div>';
@@ -2737,6 +2748,7 @@ function render(){
       acts += (x.non || []).indexOf(me.id) >= 0 ? '<button class="btn btn-ghost" data-a="undo" data-d="' + day + '">Finalement dispo</button>'
         : '<button class="btn btn-ghost" data-a="cannot" data-d="' + day + '">Je ne peux pas</button>';
       acts += '<button class="btn btn-ghost" data-a="other" data-d="' + day + '">👤 Quelqu\'un d\'autre</button>';
+      acts += '<button class="btn btn-ghost" data-a="busfree" data-d="' + day + '">🚌 Rentre en bus</button>';
       acts += '<button class="btn btn-ghost" data-a="noschool" data-d="' + day + '">🏫 Pas d\'école</button>';
     } else if(x.qui === me.id){
       cls += " mine";
@@ -2744,6 +2756,7 @@ function render(){
       acts = '<button class="btn btn-cancel" data-a="release" data-d="' + day + '">Je ne peux plus</button>';
       acts += '<button class="btn btn-ghost" data-a="swap" data-d="' + day + '">🔁 Échanger</button>';
       acts += '<button class="btn btn-ghost" data-a="other" data-d="' + day + '">👤 Autre</button>';
+      acts += '<button class="btn btn-ghost" data-a="busfree" data-d="' + day + '">🚌 Rentre en bus</button>';
       acts += '<button class="btn btn-ghost" data-a="noschool" data-d="' + day + '">🏫 Pas d\'école</button>';
     } else {
       var man = data.members[x.qui] && data.members[x.qui].manuel;
@@ -2751,6 +2764,7 @@ function render(){
       acts = '<button class="btn btn-ghost" data-a="claim" data-d="' + day + '">Prendre le relais</button>';
       acts += '<button class="btn btn-ghost" data-a="other" data-d="' + day + '">👤 Autre</button>';
       if(man) acts += '<button class="btn btn-ghost" data-a="unset" data-d="' + day + '">Retirer</button>';
+      acts += '<button class="btn btn-ghost" data-a="busfree" data-d="' + day + '">🚌 Rentre en bus</button>';
       acts += '<button class="btn btn-ghost" data-a="noschool" data-d="' + day + '">🏫 Pas d\'école</button>';
     }
     var nonIds = (x.non || []).filter(function(i){ return i !== x.qui; });
@@ -2761,7 +2775,7 @@ function render(){
     // colonne de droite : heure de sortie, et dessous la photo de qui les récupère
     html += '<div class="' + cls + '"><div class="kbody"><div class="kleft"><span class="dt">' + esc(label(day)) + '</span>' +
       who + (pic ? '<div class="acts">' + acts + '</div>' : '') + '</div>' +
-      '<div class="kright">' + (isBus(x) ? '<span class="hr">🚌</span>' : (x.off && x.noSchool) ? '<span class="hr">🏫</span>' : '<button class="hr" data-a="hour" data-d="' + day + '">' + (h ? "🕔 " + esc(h) : "🕔 heure ?") + '</button>') + pic + '</div></div>' +
+      '<div class="kright">' + (isBus(x) ? '<span class="hr">🚌</span>' : (x.off && x.noSchool) ? '<span class="hr">🏫</span>' : (x.off && x.busLibre) ? '<span class="hr">🚌</span>' : '<button class="hr" data-a="hour" data-d="' + day + '">' + (h ? "🕔 " + esc(h) : "🕔 heure ?") + '</button>') + pic + '</div></div>' +
       (pic ? '' : '<div class="acts">' + acts + '</div>') + sub + '</div>';
   });
   $("kDays").innerHTML = html;
@@ -2791,7 +2805,7 @@ function render(){
       var d = b.getAttribute("data-d"), a = b.getAttribute("data-a");
       if(a === "claim") claim(d); else if(a === "cannot") cannot(d); else if(a === "release") release(d);
       else if(a === "undo") undoCannot(d); else if(a === "hour") editHour(d); else if(a === "react") reactivate(d);
-      else if(a === "other") pickFor(d); else if(a === "unset") unsetDay(d); else if(a === "noschool") noSchoolDay(d); else if(a === "swap") swapPick(d);
+      else if(a === "other") pickFor(d); else if(a === "unset") unsetDay(d); else if(a === "noschool") noSchoolDay(d); else if(a === "busfree") busNoResa(d); else if(a === "swap") swapPick(d);
     });
   });
   peopleRender();
@@ -2880,14 +2894,19 @@ function peopleRender(){
     var m = data.members[i];
     var tag = i === me.id ? "Toi" : m.manuel ? "Sans l'appli" + (m.par && data.members[m.par] ? " · ajout de " + nameOf(m.par) : "") : "Avec l'appli";
     return '<div class="prow">' + avatar(i, 40) + '<span class="pn">' + esc(m.nom) + '<small>' + esc(tag) + '</small></span>' +
-      (m.manuel ? '<button class="btn btn-ghost" data-pe="' + i + '" type="button">Modifier</button><button class="btn btn-cancel" data-pr="' + i + '" type="button">Retirer</button>' : '') + '</div>';
+      '<button class="btn btn-ghost" data-pe="' + i + '" type="button">Modifier</button>' + (i !== me.id ? '<button class="btn btn-cancel" data-pr="' + i + '" type="button">Retirer</button>' : '') + '</div>';
   }).join("");
-  $("kPeopleList").querySelectorAll("[data-pe]").forEach(function(b){ b.addEventListener("click", function(){ persOpen(b.getAttribute("data-pe"), null); }); });
+  $("kPeopleList").querySelectorAll("[data-pe]").forEach(function(b){ b.addEventListener("click", function(){
+    var id = b.getAttribute("data-pe");
+    if(id === me.id){ openSet(); return; }   // moi : mes réglages du covoiturage (prénom, photo)
+    persOpen(id, null);
+  }); });
   $("kPeopleList").querySelectorAll("[data-pr]").forEach(function(b){ b.addEventListener("click", function(){ persRemove(b.getAttribute("data-pr")); }); });
 }
 var persEdit = null, persPhoto = null, persThen = null;
 function persOpen(id, then){
   var m = (id && data.members[id]) || {};
+  $("kPersApp").classList.toggle("hidden", !(id && !m.manuel));
   persEdit = id; persThen = then; persPhoto = m.photo || "";
   $("kPersT").textContent = id ? "Modifier " + (m.nom || "") : "Ajouter une personne";
   $("kPNom").value = m.nom || ""; $("kPBadge").value = m.badge || "";
@@ -2909,7 +2928,7 @@ function persSave(){
   var neuf = !persEdit;
   mutate(null, function(d){
     var m = d.members[id] || {manuel: true, par: me.id};
-    m.nom = nom; m.badge = badge; m.manuel = true;
+    m.nom = nom; m.badge = badge;
     if(ph) m.photo = ph; else delete m.photo;
     d.members[id] = m;
     if(then){ var y = d.days[then] = d.days[then] || {}; y.qui = id; y.off = false;
@@ -2918,7 +2937,8 @@ function persSave(){
 }
 function persRemove(id){
   var n = nameOf(id), nb = Object.keys(data.days).filter(function(k){ return data.days[k].qui === id && k >= key(new Date()); }).length;
-  if(!confirm("Retirer " + n + " du covoiturage ?" + (nb ? "\n" + nb + " jour" + (nb > 1 ? "s" : "") + " à venir redeviendr" + (nb > 1 ? "ont" : "a") + " libre" + (nb > 1 ? "s" : "") + "." : ""))) return;
+  var app = data.members[id] && !data.members[id].manuel;
+  if(!confirm("Retirer " + n + " du covoiturage ?" + (app ? "\n(Cette personne a l'appli : elle réapparaîtra si elle enregistre à nouveau ses réglages du covoiturage.)" : "") + (nb ? "\n" + nb + " jour" + (nb > 1 ? "s" : "") + " à venir redeviendr" + (nb > 1 ? "ont" : "a") + " libre" + (nb > 1 ? "s" : "") + "." : ""))) return;
   mutate(null, function(d){
     delete d.members[id];
     Object.keys(d.days).forEach(function(k){ var y = d.days[k]; if(y.qui === id){ y.qui = null;
@@ -2998,7 +3018,7 @@ function widget(){
     var cov = {}, sans = {};
     schoolDays().forEach(function(day){
       var x = data.days[day] || {}, hol = holiday(data, day);
-      if(x.off || hol){ sans[day] = isBus(x) ? "🚌 Bus" : (x.noSchool || hol) ? "🏫 Pas d'école" : "Pas besoin"; return; }
+      if(x.off || hol){ sans[day] = (isBus(x) || x.busLibre) ? "🚌 Bus" : (x.noSchool || hol) ? "🏫 Pas d'école" : "Pas besoin"; return; }
       var h = hourOf(data, day); if(!h && !x.qui) return;
       cov[day] = x.qui ? nameOf(x.qui) : "?";
     });

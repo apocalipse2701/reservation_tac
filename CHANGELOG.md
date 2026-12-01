@@ -10,6 +10,10 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.4.0 — 01/12/2026
+- Covoiturage : bouton « 🚌 Rentre en bus » sur chaque jour, quand Léa rentre en bus sans réservation. Le jour passe en « personne à aller chercher », sans réveil, et tout le monde est prévenu. « Il faut y aller finalement » annule.
+- 👥 Personnes du covoiturage : chaque membre peut maintenant être modifié (prénom, initiales, photo), y compris ceux qui ont l'appli, et retiré si besoin. Pour soi-même, « Modifier » ouvre ses réglages du covoiturage.
+
 ## 3.3.0 — 01/12/2026
 - Covoiturage : deux réveils pour chacun de mes jours, par défaut 30 minutes puis 10 minutes avant la sortie du collège. Chacun s'active à part.
 - Puissance au choix pour chaque réveil :
