@@ -10,6 +10,10 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.4.1 — 01/12/2026
+- Aide : l'import de l'emploi du temps depuis un fichier est expliqué.
+- Documentation GitHub (README) entièrement réécrite pour l'appli actuelle : les deux versions, l'installation, le premier réglage, toutes les fonctions et les notes techniques.
+
 ## 3.4.0 — 01/12/2026
 - Covoiturage : bouton « 🚌 Rentre en bus » sur chaque jour, quand Léa rentre en bus sans réservation. Le jour passe en « personne à aller chercher », sans réveil, et tout le monde est prévenu. « Il faut y aller finalement » annule.
 - 👥 Personnes du covoiturage : chaque membre peut maintenant être modifié (prénom, initiales, photo), y compris ceux qui ont l'appli, et retiré si besoin. Pour soi-même, « Modifier » ouvre ses réglages du covoiturage.
