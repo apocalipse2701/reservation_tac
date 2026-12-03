@@ -718,7 +718,8 @@ public class MainActivity extends Activity {
                     String dsm = a.optString("dsm"), adm = a.optString("admin"), pw = a.optString("motDePasse"), otp = a.optString("otp");
                     if ("check".equals(op)) r = SynoAdmin.check(MainActivity.this, dsm, adm, pw, otp, a.optString("groupe"));
                     else if ("create".equals(op)) r = SynoAdmin.createUser(MainActivity.this, dsm, adm, pw, otp, a.optString("compte"),
-                            a.optString("compteMdp"), a.optString("groupe"), a.optString("description"));
+                            a.optString("compteMdp"), a.optString("groupe"), a.optString("description"), a.optString("dossier"));
+                    else if ("grant".equals(op)) r = SynoAdmin.grant(MainActivity.this, dsm, adm, pw, otp, a.optString("compte"), a.optString("groupe"), a.optString("dossier"));
                     else if ("delete".equals(op)) r = SynoAdmin.deleteUser(MainActivity.this, dsm, adm, pw, otp, a.optString("compte"));
                     else r = "{\"ok\":false,\"erreur\":\"opération inconnue\"}";
                 } catch (Exception e) {

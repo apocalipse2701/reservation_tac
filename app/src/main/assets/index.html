@@ -746,6 +746,7 @@ Mardi
     <b>🔐 Compte Synology personnel</b>
     <p class="muted" style="margin:4px 0 8px;font-size:13px" id="adSynoState">Crée pour cet utilisateur son propre compte sur le Synology, qui n'aura accès qu'au dossier du covoiturage.</p>
     <button class="btn btn-ghost btn-small" id="adSynoBtn" type="button">🔐 Créer son compte sur le Synology</button>
+    <button class="btn btn-ghost btn-small hidden" id="adSynoFix" type="button">🔧 Redonner l'accès au dossier</button>
   </div>
   <h4 class="adh">📬 Mail (réponses du bus)</h4>
   <p class="muted" style="margin:4px 0 0;font-size:13px">Chaque utilisateur saisit <b>sa propre adresse mail</b> dans son appli (Réglages › Bus › Réponses de la compagnie). L'expéditeur de la compagnie de bus y est déjà prérempli.</p>
@@ -1946,38 +1947,43 @@ function adSynoState(){
   var u = adCur >= 0 ? adUsers[adCur] : {};
   $("adSynoState").textContent = u.synoCompte ? "✅ Compte « " + u.synoCompte + " » créé le " + new Date(u.synoAt).toLocaleDateString("fr-FR") + " : il est utilisé pour le covoiturage de cet utilisateur."
     : "Crée pour cet utilisateur son propre compte sur le Synology, qui n'aura accès qu'au dossier du covoiturage.";
+  $("adSynoFix").classList.toggle("hidden", !u.synoCompte);
   $("adSynoBtn").textContent = u.synoCompte ? "🗑️ Supprimer son compte du Synology" : "🔐 Créer son compte sur le Synology";
 }
 function asOpen(mode){
   asMode = mode;
   var u = adRead(), P = asPrefs();
-  $("asTitle").textContent = mode === "delete" ? "Supprimer le compte" : "Créer le compte";
-  $("asIntro").textContent = mode === "delete" ? "Le compte « " + (u.synoCompte || "") + " » sera supprimé du Synology : cet utilisateur n'aura plus accès au covoiturage."
+  $("asTitle").textContent = mode === "delete" ? "Supprimer le compte" : mode === "grant" ? "Redonner l'accès" : "Créer le compte";
+  $("asIntro").textContent = mode === "grant" ? "Le compte « " + (u.synoCompte || "") + " » reçoit la Lecture/Écriture sur le dossier partagé « " + (u.cov_dossier || "Covoiturage") + " » et il est remis dans le groupe du covoiturage."
+    : mode === "delete" ? "Le compte « " + (u.synoCompte || "") + " » sera supprimé du Synology : cet utilisateur n'aura plus accès au covoiturage."
     : "L'appli crée le compte sur ton Synology et le met dans le groupe du covoiturage. Il n'aura accès qu'à ce dossier.";
-  $("as_compte").value = mode === "delete" ? (u.synoCompte || "") : (u.synoCompte || ("covoit" + slug(u.cov_nom || u.nom)));
-  $("as_compteMdp").value = mode === "delete" ? "" : strongPwd();
-  $("as_compte").disabled = mode === "delete"; $("as_compteMdp").parentNode.classList.toggle("hidden", mode === "delete");
+  $("as_compte").value = mode !== "create" ? (u.synoCompte || "") : (u.synoCompte || ("covoit" + slug(u.cov_nom || u.nom)));
+  $("as_compteMdp").value = mode !== "create" ? "" : strongPwd();
+  $("as_compte").disabled = mode !== "create"; $("as_compteMdp").parentNode.classList.toggle("hidden", mode !== "create");
   var host = (u.cov_adresse || "").replace(/^https:\/\//i, "").replace(/[:\/].*$/, "");
   var local = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)|\.local$/i.test(host);   // seulement une adresse du réseau de la maison
   $("as_dsm").value = P.dsm || (host && local ? "https://" + host + ":5001" : "");
   $("as_admin").value = P.admin || ""; $("as_mdp").value = ""; $("as_otp").value = "";
   $("as_groupe").value = P.groupe || "covoiturage";
   $("asCheck").classList.toggle("hidden", mode === "delete");
-  $("asManual").classList.toggle("hidden", mode === "delete");
-  $("asGo").textContent = mode === "delete" ? "Supprimer le compte" : "Créer le compte";
+  $("asManual").classList.toggle("hidden", mode !== "create");
+  $("asGo").textContent = asLabel();
   $("adSyno").classList.add("show");
 }
 function asArgs(){
   var a = {dsm: dsmUrl($("as_dsm").value), admin: $("as_admin").value.trim(), motDePasse: $("as_mdp").value, otp: $("as_otp").value.trim(),
     groupe: $("as_groupe").value.trim() || "covoiturage", compte: $("as_compte").value.trim(), compteMdp: $("as_compteMdp").value,
-    description: "Covoiturage : " + (adRead().nom || "")};
+    description: "Covoiturage : " + (adRead().nom || ""), dossier: (adRead().cov_dossier || "").trim() || "Covoiturage"};
   if(!a.dsm){ alert("Adresse de DSM incorrecte (ex. https://192.168.1.10:5001)."); return null; }
   if(/^http:/i.test($("as_dsm").value.trim())) $("as_dsm").value = a.dsm.replace(/\/$/, "");   // affiché en HTTPS
   if(!a.admin || !a.motDePasse){ alert("Indique le compte administrateur et son mot de passe."); return null; }
   try{ window.Android.setPref("syno_admin", JSON.stringify({dsm: $("as_dsm").value.trim(), admin: a.admin, groupe: a.groupe})); }catch(e){}
   return a;
 }
-function asBusy(on){ $("asGo").disabled = on; $("asCheck").disabled = on; $("asGo").textContent = on ? "Connexion au Synology…" : (asMode === "delete" ? "Supprimer le compte" : "Créer le compte"); }
+function asArgsDossier(){ return (adRead().cov_dossier || "").trim() || "Covoiturage"; }
+function asLabel(){ return asMode === "delete" ? "Supprimer le compte" : asMode === "grant" ? "Donner l'accès" : "Créer le compte"; }
+function asBusy(on){ $("asGo").disabled = on; $("asCheck").disabled = on; $("asGo").textContent = on ? "Connexion au Synology…" : asLabel(); }
+$("adSynoFix").addEventListener("click", function(){ asOpen("grant"); });
 $("adSynoBtn").addEventListener("click", function(){ var u = adCur >= 0 ? adUsers[adCur] : {}; if(!adRead().nom){ alert("Donne d'abord un nom à cet utilisateur."); return; } asOpen(u.synoCompte ? "delete" : "create"); });
 $("asCheck").addEventListener("click", function(){ var a = asArgs(); if(!a) return; asBusy(true); window.Android.synoAdmin("check", JSON.stringify(a)); });
 $("asGo").addEventListener("click", function(){
@@ -1985,8 +1991,8 @@ $("asGo").addEventListener("click", function(){
   if(asMode === "create"){
     if(!/^[a-z0-9._-]{3,32}$/i.test(a.compte)){ alert("Nom de compte : 3 à 32 lettres, chiffres, points, tirets."); return; }
     if(a.compteMdp.length < 10){ alert("Choisis un mot de passe d'au moins 10 caractères pour ce compte."); return; }
-  } else if(!confirm("Supprimer le compte « " + a.compte + " » du Synology ?")) return;
-  asBusy(true); window.Android.synoAdmin(asMode === "delete" ? "delete" : "create", JSON.stringify(a));
+  } else if(asMode === "delete" && !confirm("Supprimer le compte « " + a.compte + " » du Synology ?")) return;
+  asBusy(true); window.Android.synoAdmin(asMode, JSON.stringify(a));
 });
 $("asManual").addEventListener("click", function(){
   var nm = $("as_compte").value.trim(), pw = $("as_compteMdp").value;
@@ -2012,6 +2018,12 @@ window.__synoDone = function(op, json){
     $("as_otp").value = "";   // un code 2 étapes ne sert qu'une fois
     alert(r.groupe ? "Connexion administrateur OK, et le groupe « " + $("as_groupe").value + " » existe. Tu peux créer le compte."
       : "Connexion administrateur OK, mais le groupe « " + $("as_groupe").value + " » n'existe pas.\nGroupes trouvés : " + (r.groupes || []).join(", ") + "\n\nCrée-le dans DSM (voir « À faire une seule fois »), ou indique le bon nom.");
+    return;
+  }
+  if(op === "grant"){
+    $("as_mdp").value = ""; $("as_otp").value = ""; $("adSyno").classList.remove("show");
+    alert("C'est fait : « " + $("as_compte").value + " » a maintenant la Lecture/Écriture sur le dossier « " + asArgsDossier() + " »"
+      + (r.groupe === false ? " (l'ajout au groupe a échoué, mais les droits directs suffisent)" : "") + ". Sur son téléphone, réessaie le covoiturage.");
     return;
   }
   var u = adRead();

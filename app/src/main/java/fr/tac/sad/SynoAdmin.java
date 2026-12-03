@@ -262,12 +262,13 @@ final class SynoAdmin {
     }
 
     /** Crée le compte et l'ajoute au groupe du covoiturage. */
-    static String createUser(Context c, String dsm, String admin, String pwd, String otp, String user, String userPwd, String group, String desc) {
+    static String createUser(Context c, String dsm, String admin, String pwd, String otp, String user, String userPwd, String group, String desc, String share) {
         JSONObject res = new JSONObject();
         Session s = null;
         String step = "connexion";
         try {
             s = login(c, dsm, admin, pwd, otp);
+            lastPwd = pwd;
             step = "création du compte";
             Map<String, String> cp = m("api", "SYNO.Core.User", "version", "1", "method", "create",
                     "name", js(user), "password", js(userPwd), "description", js(desc == null ? "" : desc), "email", js(""),
@@ -298,15 +299,17 @@ final class SynoAdmin {
             step = "ajout au groupe « " + group + " »";
             r = call(c, s, m("api", "SYNO.Core.User.Group", "version", "1", "method", "join", "name", js(user),
                     "join_group", new JSONArray().put(group).toString(), "leave_group", "[]"));
-            if (!r.optBoolean("success")) throw new IOException("compte créé, mais l'ajout au groupe « " + group + " » a échoué (code " + err(r) + ") : ajoute-le à la main dans DSM");
+            boolean grouped = r.optBoolean("success");   // sinon, les droits directs ci-dessous suffisent
             String task = r.optJSONObject("data") == null ? null : r.optJSONObject("data").optString("task_id", null);
-            if (task != null) for (int i = 0; i < 10; i++) {   // l'ajout au groupe se fait en tâche de fond
+            if (grouped && task != null) for (int i = 0; i < 10; i++) {   // l'ajout au groupe se fait en tâche de fond
                 Thread.sleep(500);
                 JSONObject st = call(c, s, m("api", "SYNO.Core.User.Group", "version", "1", "method", "join_status", "task_id", js(task)));
                 JSONObject d = st.optJSONObject("data");
                 if (d != null && (d.optBoolean("finished", false) || "finish".equalsIgnoreCase(d.optString("status")))) break;
             }
-            res.put("ok", true).put("dsm", s.base);
+            step = "droits sur le dossier « " + share + " »";
+            grantShare(c, s, user, share);
+            res.put("ok", true).put("dsm", s.base).put("groupe", grouped);
         } catch (Exception e) {
             fail(c, res, e, dsm);
             try {
@@ -314,13 +317,75 @@ final class SynoAdmin {
             } catch (Exception ignored) {
             }
         } finally {
+            lastPwd = null;
             if (s != null) logout(c, s);
         }
         return res.toString();
     }
 
+    /**
+     * Donne au compte la Lecture/Écriture sur le dossier partagé du covoiturage, directement (en plus du groupe) :
+     * le compte fonctionne même si le groupe n'a pas (encore) les bons droits.
+     */
+    private static void grantShare(Context c, Session s, String user, String share) throws Exception {
+        if (share == null || share.trim().isEmpty()) share = "Covoiturage";
+        JSONArray perm = new JSONArray().put(new JSONObject().put("name", user).put("is_readonly", false).put("is_writable", true)
+                .put("is_deny", false).put("is_custom", false));
+        Map<String, String> p = m("api", "SYNO.Core.Share.Permission", "version", "1", "method", "set", "name", share.trim(),
+                "user_group_type", "local_user", "permissions", perm.toString());
+        JSONObject r = call(c, s, p);
+        if (!r.optBoolean("success") && err(r) == 105) {
+            String tok = confirmToken(c, s, null);
+            if (tok != null) {
+                p.put("SynoConfirmPWToken", tok);
+                r = call(c, s, p);
+            }
+        }
+        if (!r.optBoolean("success")) {
+            int e = err(r);
+            if (e == 402 || e == 403 || e == 3300 || e == 3301 || e == 2000 || e == 1000 || e == 1001)
+                throw new IOException("le dossier partagé « " + share + " » est introuvable sur le Synology (le nom doit être exactement le même, majuscules comprises). "
+                        + "Vérifie le nom dans Panneau de configuration › Dossier partagé, et corrige « Dossier partagé » dans le profil (code " + e + ")");
+            throw new IOException("le compte existe, mais le Synology a refusé de lui donner la Lecture/Écriture sur « " + share + " » (code " + e
+                    + "). Donne-la à la main : Panneau de configuration › Dossier partagé › " + share + " › Modifier › Permissions");
+        }
+    }
+
+    /** Redonne au compte existant l'accès au dossier du covoiturage (groupe + droits directs). */
+    static String grant(Context c, String dsm, String admin, String pwd, String otp, String user, String group, String share) {
+        JSONObject res = new JSONObject();
+        Session s = null;
+        String step = "connexion";
+        try {
+            s = login(c, dsm, admin, pwd, otp);
+            lastPwd = pwd;
+            step = "ajout au groupe « " + group + " »";
+            JSONObject r = call(c, s, m("api", "SYNO.Core.User.Group", "version", "1", "method", "join", "name", js(user),
+                    "join_group", new JSONArray().put(group).toString(), "leave_group", "[]"));
+            boolean grouped = r.optBoolean("success");
+            step = "droits sur le dossier « " + share + " »";
+            grantShare(c, s, user, share);
+            res.put("ok", true).put("dsm", s.base).put("groupe", grouped);
+        } catch (Exception e) {
+            fail(c, res, e, dsm);
+            try {
+                res.put("etape", step);
+            } catch (Exception ignored) {
+            }
+        } finally {
+            lastPwd = null;
+            if (s != null) logout(c, s);
+        }
+        return res.toString();
+    }
+
+    /** Mot de passe administrateur de l'opération en cours (en mémoire seulement, effacé à la fin). */
+    private static volatile String lastPwd;
+
     /** Jeton de reconfirmation du mot de passe (SYNO.Core.User.PasswordConfirm), ou null. */
     private static String confirmToken(Context c, Session s, String pwd) {
+        if (pwd == null) pwd = lastPwd;
+        if (pwd == null) return null;
         try {
             int v = 1;
             JSONObject q = call(c, s, m("api", "SYNO.API.Info", "version", "1", "method", "query", "query", "SYNO.Core.User.PasswordConfirm"), "query.cgi");

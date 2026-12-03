@@ -10,6 +10,12 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.7.4 — 03/12/2026
+
+- Administration : à la création d'un compte, l'appli donne aussi directement au compte la Lecture/Écriture sur le dossier partagé du covoiturage, en plus du groupe. Le compte fonctionne même si le groupe n'a pas les bons droits.
+- Nouveau bouton « 🔧 Redonner l'accès au dossier » pour un compte déjà créé (corrige l'erreur « le Synology refuse l'enregistrement »).
+- Message clair si le dossier partagé indiqué dans le profil n'existe pas sur le Synology.
+
 ## 3.7.3 — 03/12/2026
 
 - Administration : message clair quand le nom de compte existe déjà sur le Synology ou qu'il est réservé (code 3107), avec un nom proposé ; autres refus de DSM expliqués (nombre maximum de comptes, espace disque, autre administrateur en cours de modification).
