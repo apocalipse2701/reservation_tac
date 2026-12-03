@@ -214,9 +214,12 @@ public class Carpool extends JobService {
                     + " » n'existe pas sur le Synology (ou n'a pas exactement ce nom). Crée-le dans File Station, ou corrige le nom dans ⚙️ Réglages");
             if (code == 403) throw new IOException("le compte « " + o.optString("identifiant") + " » n'a pas le droit d'écrire dans le dossier « "
                     + o.optString("dossier", "Covoiturage") + " » (Panneau de configuration › Dossier partagé › Permissions : Lecture/Écriture)");
-            if (code == 405) throw new IOException("le Synology refuse l'enregistrement : le dossier partagé « " + o.optString("dossier", "Covoiturage")
-                    + " » n'existe pas, n'a pas exactement ce nom (majuscules comprises), ou le compte « " + o.optString("identifiant")
-                    + " » n'y a pas accès en Lecture/Écriture (Panneau de configuration › Dossier partagé)");
+            if (code == 405) {
+                String why = diagnose(c, o);
+                throw new IOException("le Synology refuse l'enregistrement. " + (why != null ? why : "Le dossier partagé « " + o.optString("dossier", "Covoiturage")
+                        + " » n'existe pas, n'a pas exactement ce nom (majuscules comprises), ou le compte « " + o.optString("identifiant")
+                        + " » n'y a pas accès en Lecture/Écriture (Panneau de configuration › Dossier partagé)"));
+            }
             check(code, "enregistrement");
             c.getSharedPreferences("tac_sad", MODE_PRIVATE).edit().putString("carpool_cache", a.optString("data")).apply();
             r.put("ok", true).put("status", code).put("etag", newTag == null ? "" : newTag);
@@ -226,6 +229,69 @@ public class Carpool extends JobService {
             certInfo(c, r, e);
         }
         return r.toString();
+    }
+
+    /**
+     * Après un refus : demande au Synology (PROPFIND, avec le compte de l'utilisateur) quels dossiers ce compte voit vraiment,
+     * pour dire précisément ce qui ne va pas. null si le diagnostic est impossible.
+     */
+    static String diagnose(Context c, JSONObject o) {
+        try {
+            String dossier = o.optString("dossier", "Covoiturage").trim().replaceAll("^/+|/+$", "");
+            if (dossier.isEmpty()) dossier = "Covoiturage";
+            String first = dossier.split("/")[0];
+            String compte = o.optString("identifiant");
+            URL root = new URL(PlanningLink.racine(o.optString("adresse")));
+            List<String> seen = propfind(c, root, o);
+            if (seen == null) return null;
+            for (String n : seen) if (n.equals(first))
+                return "Le compte « " + compte + " » voit bien le dossier « " + first + " », mais il ne peut pas y écrire : ses droits RÉELS sont en lecture seule. "
+                        + "Dans DSM, une « Lecture seule » ou un « Pas d'accès » donné à un de ses groupes (par exemple « users ») l'emporte sur la Lecture/Écriture. "
+                        + "Vérifie dans Panneau de configuration › Utilisateur › " + compte + " › Modifier › Permissions, colonne « Aperçu ».";
+            for (String n : seen) if (n.equalsIgnoreCase(first))
+                return "Sur le Synology, le dossier s'appelle « " + n + " » et non « " + first + " » (majuscules comprises). Corrige « Dossier partagé » dans les réglages du covoiturage.";
+            return "Le compte « " + compte + " » ne voit pas du tout le dossier « " + first + " » : il ne voit que "
+                    + (seen.isEmpty() ? "aucun dossier" : "« " + android.text.TextUtils.join(" », « ", seen) + " »") + ". "
+                    + "Soit ce dossier a un autre nom, soit les droits RÉELS du compte sont « Pas d'accès » : dans DSM, un « Pas d'accès » donné à un de ses groupes "
+                    + "(par exemple « users ») l'emporte sur la Lecture/Écriture. Vérifie dans Panneau de configuration › Utilisateur › " + compte
+                    + " › Modifier › Permissions, colonne « Aperçu ».";
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Noms des éléments visibles à la racine WebDAV (PROPFIND Depth 1), ou null. */
+    private static List<String> propfind(Context c, URL root, JSONObject o) throws Exception {
+        String body = "<?xml version=\"1.0\" encoding=\"utf-8\"?><propfind xmlns=\"DAV:\"><prop><resourcetype/></prop></propfind>";
+        byte[] b = body.getBytes(StandardCharsets.UTF_8);
+        String auth = Base64.encodeToString((o.optString("identifiant") + ":" + o.optString("motDePasse")).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+        String path = root.getPath().isEmpty() ? "/" : root.getPath();
+        int port = root.getPort() > 0 ? root.getPort() : 443;
+        String req = "PROPFIND " + path + " HTTP/1.0\r\nHost: " + root.getHost() + (port == 443 ? "" : ":" + port) + "\r\nAuthorization: Basic " + auth
+                + "\r\nDepth: 1\r\nContent-Type: application/xml; charset=utf-8\r\nContent-Length: " + b.length + "\r\nConnection: close\r\n\r\n";
+        String resp;
+        try (javax.net.ssl.SSLSocket so = Tls.socket(c, root)) {
+            OutputStream out = so.getOutputStream();
+            out.write(req.getBytes(StandardCharsets.UTF_8));
+            out.write(b);
+            out.flush();
+            resp = new String(readAll(so.getInputStream(), 2 * 1024 * 1024), StandardCharsets.UTF_8);
+        }
+        if (!resp.startsWith("HTTP/") || !resp.substring(0, Math.min(20, resp.length())).contains(" 207")) return null;
+        List<String> names = new ArrayList<>();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("<(?:[A-Za-z0-9]+:)?href>([^<]*)</(?:[A-Za-z0-9]+:)?href>").matcher(resp);
+        while (m.find()) {
+            String href = m.group(1).trim();
+            try {
+                href = new URL(root, href).getPath();
+            } catch (Exception ignored) {
+            }
+            href = java.net.URLDecoder.decode(href.replace("+", "%2B"), "UTF-8");
+            String rel = href.startsWith(path) ? href.substring(path.length()) : href;
+            rel = rel.replaceAll("^/+|/+$", "");
+            if (!rel.isEmpty() && !rel.contains("/") && !names.contains(rel)) names.add(rel);
+        }
+        return names;
     }
 
     static final String BLOCKED_MSG = "identifiant ou mot de passe refusé par le Synology. Corrige-les dans ⚙️ Réglages : "

@@ -89,6 +89,25 @@ public class Tls {
         return b.toString();
     }
 
+    /** Socket TLS vers l'hôte de cette adresse, avec la même règle de confiance (certificat reconnu ou empreinte acceptée). */
+    static javax.net.ssl.SSLSocket socket(Context c, URL u) throws Exception {
+        HttpsURLConnection probe = (HttpsURLConnection) u.openConnection();
+        apply(c, probe);
+        javax.net.ssl.SSLSocketFactory f = probe.getSSLSocketFactory();
+        int port = u.getPort() > 0 ? u.getPort() : 443;
+        javax.net.ssl.SSLSocket so = (javax.net.ssl.SSLSocket) f.createSocket();
+        so.connect(new java.net.InetSocketAddress(u.getHost(), port), 15000);
+        so.setSoTimeout(20000);
+        javax.net.ssl.SSLParameters sp = so.getSSLParameters();
+        so.setSSLParameters(sp);
+        so.startHandshake();
+        if (!probe.getHostnameVerifier().verify(u.getHost(), so.getSession())) {
+            so.close();
+            throw new javax.net.ssl.SSLPeerUnverifiedException("nom du serveur non vérifié");
+        }
+        return so;
+    }
+
     /** Applique l'empreinte acceptée (s'il y en a une) à cette connexion. */
     static void apply(Context c, HttpURLConnection h) {
         if (!(h instanceof HttpsURLConnection)) return;

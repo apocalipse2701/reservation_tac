@@ -10,6 +10,10 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.7.5 — 03/12/2026
+
+- Covoiturage : quand le Synology refuse l'enregistrement, l'appli demande au Synology quels dossiers le compte voit réellement et explique la cause exacte : dossier invisible (droits réels « Pas d'accès », souvent à cause d'un groupe comme « users »), dossier en lecture seule, ou nom différent (majuscules).
+
 ## 3.7.4 — 03/12/2026
 
 - Administration : à la création d'un compte, l'appli donne aussi directement au compte la Lecture/Écriture sur le dossier partagé du covoiturage, en plus du groupe. Le compte fonctionne même si le groupe n'a pas les bons droits.
