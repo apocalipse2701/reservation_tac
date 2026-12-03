@@ -30,7 +30,20 @@ final class SynoAdmin {
     }
 
     private static class Session {
-        String base, sid, token;
+        String base, sid, token, authPath = "entry.cgi";
+        int authVersion = 6;
+    }
+
+    /** Réponse HTTP autre que 200 (avec l'en-tête d'authentification éventuel, pour le diagnostic). */
+    private static class HttpErr extends IOException {
+        final int code;
+        final String auth;
+
+        HttpErr(int code, String auth) {
+            super("le Synology a répondu " + code);
+            this.code = code;
+            this.auth = auth == null ? "" : auth;
+        }
     }
 
     private static String enc(Object v) {
@@ -47,11 +60,15 @@ final class SynoAdmin {
     }
 
     private static JSONObject call(Context c, Session s, Map<String, String> p) throws Exception {
+        return call(c, s, p, "entry.cgi");
+    }
+
+    private static JSONObject call(Context c, Session s, Map<String, String> p, String path) throws Exception {
         StringBuilder body = new StringBuilder();
         for (Map.Entry<String, String> e : p.entrySet()) body.append(body.length() == 0 ? "" : "&").append(enc(e.getKey())).append('=').append(enc(e.getValue()));
         if (s.sid != null) body.append("&_sid=").append(enc(s.sid));
         if (s.token != null) body.append("&SynoToken=").append(enc(s.token));
-        HttpURLConnection h = (HttpURLConnection) new URL(s.base + "webapi/entry.cgi").openConnection();
+        HttpURLConnection h = (HttpURLConnection) new URL(s.base + "webapi/" + path).openConnection();
         Tls.apply(c, h);
         h.setConnectTimeout(20000);
         h.setReadTimeout(30000);
@@ -66,7 +83,11 @@ final class SynoAdmin {
             o.write(b);
         }
         int code = h.getResponseCode();
-        if (code != 200) throw new IOException("le Synology a répondu " + code);
+        if (code != 200) {
+            String auth = h.getHeaderField("WWW-Authenticate");
+            h.disconnect();
+            throw new HttpErr(code, auth);
+        }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (InputStream in = h.getInputStream()) {
             byte[] buf = new byte[8192];
@@ -88,13 +109,47 @@ final class SynoAdmin {
         return p;
     }
 
+    /** Interroge SYNO.API.Info : vérifie que l'adresse est bien DSM et trouve le bon chemin de l'API de connexion. */
+    private static void discover(Context c, Session s) throws Exception {
+        JSONObject r = call(c, s, m("api", "SYNO.API.Info", "version", "1", "method", "query", "query", "SYNO.API.Auth"), "query.cgi");
+        JSONObject a = r.optJSONObject("data") == null ? null : r.optJSONObject("data").optJSONObject("SYNO.API.Auth");
+        if (a == null) return;
+        String path = a.optString("path", "");
+        if (!path.isEmpty()) s.authPath = path;
+        int max = a.optInt("maxVersion", 6);
+        s.authVersion = Math.max(a.optInt("minVersion", 1), Math.min(max, 6));
+    }
+
+    /** Dernière adresse essayée (pour proposer de faire confiance au bon certificat). */
+    private static volatile String tried;
+
     private static Session login(Context c, String base, String admin, String pwd, String otp) throws Exception {
         Session s = new Session();
+        tried = null;
         s.base = base.endsWith("/") ? base : base + "/";
-        Map<String, String> p = m("api", "SYNO.API.Auth", "version", "6", "method", "login", "account", admin, "passwd", pwd,
-                "session", "webui", "format", "sid", "enable_syno_token", "yes");
+        try {
+            discover(c, s);
+        } catch (HttpErr e) {
+            // 401/403/404 : ce n'est pas DSM qui répond à cette adresse (souvent le serveur WebDAV, port 5005/5006)
+            URL u = new URL(s.base);
+            int port = u.getPort() > 0 ? u.getPort() : 443;
+            if (port != 5001 && open(u.getHost(), 5001)) {
+                Session t = new Session();
+                t.base = "https://" + u.getHost() + ":5001/";
+                tried = t.base;
+                try {
+                    discover(c, t);
+                    s = t;   // DSM trouvé sur le port 5001 : on continue avec
+                } catch (HttpErr ignored) {
+                    throw notDsm(e, port);
+                }
+            } else throw notDsm(e, port);
+        }
+        Map<String, String> p = m("api", "SYNO.API.Auth", "version", String.valueOf(s.authVersion), "method", "login", "account", admin, "passwd", pwd,
+                "session", "webui", "format", "sid");
+        if (s.authVersion >= 6) p.put("enable_syno_token", "yes");
         if (otp != null && !otp.trim().isEmpty()) p.put("otp_code", otp.trim());
-        JSONObject r = call(c, s, p);
+        JSONObject r = call(c, s, p, s.authPath);
         if (!r.optBoolean("success")) {
             switch (err(r)) {
                 case 400: throw new IOException("identifiant ou mot de passe administrateur refusé");
@@ -114,9 +169,17 @@ final class SynoAdmin {
         return s;
     }
 
+    private static IOException notDsm(HttpErr e, int port) {
+        String why = e.auth.toLowerCase().contains("basic") || port == 5005 || port == 5006
+                ? "c'est le serveur WebDAV (celui du covoiturage) qui répond à cette adresse, pas DSM"
+                : "ce n'est pas l'interface DSM qui répond à cette adresse (code " + e.code + ")";
+        return new IOException(why + ".\n\nIndique l'adresse de DSM, celle que tu ouvres dans le navigateur pour administrer le Synology, "
+                + "avec son port HTTPS (5001 par défaut) : par ex. https://192.168.1.10:5001. Le port " + port + " ne convient pas.");
+    }
+
     private static void logout(Context c, Session s) {
         try {
-            call(c, s, m("api", "SYNO.API.Auth", "version", "6", "method", "logout", "session", "webui"));
+            call(c, s, m("api", "SYNO.API.Auth", "version", String.valueOf(s.authVersion), "method", "logout", "session", "webui"), s.authPath);
         } catch (Exception ignored) {
         }
     }
@@ -136,7 +199,7 @@ final class SynoAdmin {
                 names.put(n);
                 if (n.equalsIgnoreCase(group)) found = true;
             }
-            res.put("ok", true).put("groupe", found).put("groupes", names);
+            res.put("ok", true).put("dsm", s.base).put("groupe", found).put("groupes", names);
         } catch (Exception e) {
             fail(c, res, e, dsm);
         } finally {
@@ -175,7 +238,7 @@ final class SynoAdmin {
                 JSONObject d = st.optJSONObject("data");
                 if (d != null && (d.optBoolean("finished", false) || "finish".equalsIgnoreCase(d.optString("status")))) break;
             }
-            res.put("ok", true);
+            res.put("ok", true).put("dsm", s.base);
         } catch (Exception e) {
             fail(c, res, e, dsm);
             try {
@@ -196,7 +259,7 @@ final class SynoAdmin {
             s = login(c, dsm, admin, pwd, otp);
             JSONObject r = call(c, s, m("api", "SYNO.Core.User", "version", "1", "method", "delete", "name", new JSONArray().put(user).toString()));
             if (!r.optBoolean("success")) throw new IOException("le Synology a refusé la suppression (code " + err(r) + ")");
-            res.put("ok", true);
+            res.put("ok", true).put("dsm", s.base);
         } catch (Exception e) {
             fail(c, res, e, dsm);
         } finally {
@@ -233,7 +296,7 @@ final class SynoAdmin {
             }
             r.put("ok", false).put("erreur", msg == null ? e.getClass().getSimpleName() : msg);
             if (e instanceof javax.net.ssl.SSLException && Tls.isCertProblem(e)) {
-                String root = dsm.endsWith("/") ? dsm : dsm + "/";
+                String root = tried != null ? tried : dsm.endsWith("/") ? dsm : dsm + "/";
                 r.put("certificat", Tls.peek(root)).put("serveur", root);
             }
         } catch (Exception ignored) {

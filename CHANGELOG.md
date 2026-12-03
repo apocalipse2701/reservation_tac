@@ -10,6 +10,11 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.7.1 — 03/12/2026
+
+- Administration : correction de l'erreur « le Synology a répondu 401 » à la création d'un compte. L'appli vérifie maintenant que l'adresse est bien celle de DSM ; si c'est le serveur WebDAV du covoiturage qui répond (port 5005/5006), elle retrouve DSM toute seule sur le port 5001, sinon elle explique quelle adresse indiquer.
+- Compatibilité avec les anciennes versions de DSM (chemin de connexion détecté automatiquement).
+
 ## 3.7.0 — 03/12/2026
 - Nouveau : prévenir quand un professeur est absent (Skolengo).
   - Réglages › 🧑‍🏫 Skolengo : chercher l'établissement, puis se connecter avec son compte parent sur la page de l'établissement. Le mot de passe n'est jamais lu par l'appli.

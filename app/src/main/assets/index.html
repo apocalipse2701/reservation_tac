@@ -1993,6 +1993,13 @@ window.__synoDone = function(op, json){
     if(window.offerTrust(r, function(){ $(op === "check" ? "asCheck" : "asGo").click(); })) return;
     alert("Synology" + (r.etape ? " (" + r.etape + ")" : "") + " : " + (r.erreur || "échec")); return;
   }
+  if(r.dsm){   // l'appli a pu trouver DSM sur un autre port : on garde la bonne adresse
+    var good = r.dsm.replace(/\/$/, "");
+    if(dsmUrl($("as_dsm").value) !== r.dsm){
+      $("as_dsm").value = good;
+      try{ var P = JSON.parse(window.Android.getPref("syno_admin") || "{}"); P.dsm = good; window.Android.setPref("syno_admin", JSON.stringify(P)); }catch(e){}
+    }
+  }
   if(op === "check"){
     $("as_otp").value = "";   // un code 2 étapes ne sert qu'une fois
     alert(r.groupe ? "Connexion administrateur OK, et le groupe « " + $("as_groupe").value + " » existe. Tu peux créer le compte."
