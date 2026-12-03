@@ -10,6 +10,10 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.7.3 — 03/12/2026
+
+- Administration : message clair quand le nom de compte existe déjà sur le Synology ou qu'il est réservé (code 3107), avec un nom proposé ; autres refus de DSM expliqués (nombre maximum de comptes, espace disque, autre administrateur en cours de modification).
+
 ## 3.7.2 — 03/12/2026
 
 - Administration : correction de l'erreur « pas le droit de créer des utilisateurs » (code 105) avec DSM 7.2 et plus récent. DSM exige désormais une connexion sécurisée supplémentaire (poignée de main chiffrée « Noise ») pour donner tous les droits à la session ; l'appli la fait maintenant, comme l'interface web de DSM.

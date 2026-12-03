@@ -284,7 +284,12 @@ final class SynoAdmin {
             }
             if (!r.optBoolean("success")) {
                 int e = err(r);
-                if (e == 3106 || e == 3101) throw new IOException("ce nom de compte existe déjà sur le Synology : choisis-en un autre");
+                if (e == 3107 || e == 3108 || e == 3114) throw new IOException("le nom « " + user + " » existe déjà sur le Synology (ou il est réservé par le système). "
+                        + "Choisis un autre nom de compte, par exemple « covoit" + user.toLowerCase().replaceAll("[^a-z0-9]", "") + " », puis réessaie.");
+                if (e == 3110) throw new IOException("le Synology a atteint son nombre maximum de comptes utilisateurs");
+                if (e == 3111) throw new IOException("le dossier « homes » des utilisateurs est introuvable sur le Synology : redémarre le service utilisateur (ou le Synology), puis réessaie");
+                if (e == 3112 || e == 3113) throw new IOException("un autre administrateur modifie les utilisateurs dans DSM en ce moment : ferme cette page dans DSM, puis réessaie");
+                if (e == 3117 || e == 3118) throw new IOException("plus assez d'espace libre sur le volume du Synology");
                 if (e == 105) throw new IOException("DSM refuse la création à cette session (droits insuffisants, code 105). Vérifie que « " + admin + " » est bien dans le groupe « administrators ». "
                         + "Si c'est le cas, crée le compte à la main dans DSM (Panneau de configuration › Utilisateur et groupe › Créer) avec le nom et le mot de passe affichés ici, ajoute-le au groupe « " + group + " ». Il fonctionnera de la même façon.");
                 if (e == 3121 || e == 3122) throw new IOException("le mot de passe ne respecte pas les règles du Synology (longueur, caractères)");
