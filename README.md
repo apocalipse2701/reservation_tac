@@ -101,6 +101,12 @@ La liste des utilisateurs, mots de passe compris, reste sur le téléphone de l'
 - **⏰ Deux réveils** avant chacun de ses jours (par exemple 30 puis 10 minutes avant la sortie), avec une puissance au choix pour chacun : doux, normal ou fort.
 - **Version avec planning** : se déclarer automatiquement indisponible quand on travaille à l'heure de sortie (en option).
 
+### Professeurs absents (Skolengo)
+- **Connexion** : Réglages › 🧑‍🏫 Skolengo, chercher l'établissement puis se connecter avec son compte parent sur la page de l'établissement, comme dans l'appli Skolengo. L'appli ne voit jamais le mot de passe : elle garde seulement des jetons de connexion, chiffrés par Android.
+- **Vérification** : toutes les 30 minutes environ, l'appli lit l'emploi du temps des 14 prochains jours. Elle envoie une **notification** quand un cours est barré (professeur absent).
+- **Affichage** : les cours annulés sont listés et barrés dans la page Emploi du temps, et signalés dans le résumé du jour. L'heure de sortie du covoiturage n'est pas changée automatiquement.
+- **Technique** : connexion OpenID Connect propre à l'établissement, puis l'API de l'appli mobile Skolengo (`api.skolengo.com/api/v1/bff-sko-app`, non officielle, décrite par le projet libre `scolengo-api`). Lecture seule.
+
 ### Emploi du temps
 - Les cours jour par jour, avec semaines A et B, récréations, pause déjeuner et heure de sortie.
 - Il se saisit en texte, ou s'**importe depuis un fichier `.txt`** gardé sur le téléphone. L'emploi du temps n'est donc jamais publié dans ce dépôt.

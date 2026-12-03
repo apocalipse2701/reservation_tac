@@ -10,6 +10,14 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.7.0 — 03/12/2026
+- Nouveau : prévenir quand un professeur est absent (Skolengo).
+  - Réglages › 🧑‍🏫 Skolengo : chercher l'établissement, puis se connecter avec son compte parent sur la page de l'établissement. Le mot de passe n'est jamais lu par l'appli.
+  - Toutes les 30 minutes environ, l'appli lit l'emploi du temps des 14 prochains jours. Elle envoie une notification pour chaque cours barré (annulé), avec la matière, le jour, l'heure et le professeur.
+  - Page Emploi du temps : liste des cours annulés à venir, cours barrés dans le jour concerné, et heure de fin réelle des cours (à confirmer avec le collège).
+  - Résumé du jour de l'accueil : « ⚠️ N annulé(s) » sur la ligne Cours.
+- Aide et README mis à jour.
+
 ## 3.6.1 — 01/12/2026
 - Administration › Créer le compte : une adresse de DSM en http:// (comme dans le navigateur, port 5000) est acceptée. L'appli passe automatiquement en https:// sur le port 5001, pour que le mot de passe administrateur ne circule jamais en clair.
 - L'adresse de DSM n'est plus préremplie avec l'adresse extérieure du covoiturage, seulement avec une adresse du réseau local.

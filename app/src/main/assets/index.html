@@ -142,6 +142,9 @@
   .ecours .ew{font-size:11px;font-weight:800;padding:3px 7px;border-radius:8px;background:rgba(var(--cat),.18);color:rgb(var(--cat))}
   .egap{font-size:12.5px;color:var(--muted);text-align:center;margin:0 0 8px}
   .eend{font-weight:700;text-align:center;margin:6px 0 2px;color:rgb(var(--cat))}
+  .ecours.x{opacity:.75}.ecours.x .et b{text-decoration:line-through}
+  .ecours.x .ew{background:rgba(209,56,56,.16);color:#c62828}
+  .skonote{font-size:13.5px;font-weight:600;color:#c62828;margin:0 0 10px}
   .eex{font-size:12px;background:var(--soft);border-radius:10px;padding:8px 10px;margin:0 0 8px;white-space:pre-wrap}
   #edtTxt{width:100%;font:13px/1.45 ui-monospace,monospace;border-radius:12px;padding:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);box-sizing:border-box}
   .dot.c-cantine,.dot.c-bus,.dot.c-covoit,.ico.c-cantine,.ico.c-bus,.ico.c-covoit{background:rgba(var(--cat),.20);color:rgb(var(--cat))}
@@ -243,7 +246,7 @@
   .nonp{display:inline-flex;align-items:center;gap:4px}
   /* couleur par catégorie dans les réglages (translucide, lisible en clair comme en sombre) */
   .cat-vert{--cat:31,169,113} .cat-bleu{--cat:47,127,216} .cat-orange{--cat:232,144,46} .cat-rose{--cat:222,80,122}
-  .cat-violet{--cat:132,84,214} .cat-turquoise{--cat:21,158,158} .cat-gris{--cat:122,135,148} .cat-ambre{--cat:196,132,18}
+  .cat-violet{--cat:132,84,214} .cat-turquoise{--cat:21,158,158} .cat-gris{--cat:122,135,148} .cat-ambre{--cat:196,132,18} .cat-indigo{--cat:70,90,200}
   .card.cat{background:linear-gradient(rgba(var(--cat),.13), rgba(var(--cat),.07)), var(--card);border:1.5px solid rgba(var(--cat),.38)}
   .card.cat > h2{color:rgb(var(--cat))}
   .card.cat .btn-ghost{background:rgba(var(--cat),.16);color:rgb(var(--cat))}
@@ -492,6 +495,21 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
     <h2>🧩 Widget</h2>
     <p class="muted" id="rgWid" style="margin:0 0 10px"></p>
     <div id="rgWidBtns"></div>
+  </section>
+  <section class="card cat cat-indigo" id="skoSet">
+    <h2>🧑‍🏫 Skolengo</h2>
+    <p class="muted" id="skState" style="margin:0 0 8px"></p>
+    <div id="skOff">
+      <label for="skQ">Établissement (nom ou ville)</label>
+      <div class="row" style="align-items:center"><input id="skQ" type="text" placeholder="ex. collège, Charleville"><button class="btn btn-ghost btn-small narrow" id="skSearch" type="button" style="flex:0 0 auto">Rechercher</button></div>
+      <div id="skSchools" style="margin-top:8px"></div>
+      <p class="muted" style="margin:8px 0 0;font-size:12px">Tu te connectes sur la page de l'établissement, comme dans l'appli Skolengo : l'appli ne voit jamais ton mot de passe. Lecture seule.</p>
+    </div>
+    <div id="skOn" class="hidden">
+      <div id="skKidBox"><label for="skKid">Enfant suivi</label><select id="skKid"></select></div>
+      <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="skNotif" style="width:auto"> Me prévenir quand un cours est annulé (professeur absent)</label>
+      <div class="row" style="margin-top:10px"><button class="btn btn-ghost btn-small" id="skCheck" type="button">Vérifier maintenant</button><button class="btn btn-cancel btn-small" id="skOut" type="button">Se déconnecter</button></div>
+    </div>
   </section>
   <section class="card cat cat-ambre" id="secCard">
     <h2>🔒 Sécurité et sauvegarde</h2>
@@ -794,6 +812,11 @@ Mardi
     <p class="muted" style="margin:0 0 10px">Recopie l'emploi du temps une fois : il s'affichera jour par jour, avec les semaines A et B.</p>
     <button class="btn btn-primary" id="edtEmptyBtn" type="button">Saisir l'emploi du temps</button>
   </section>
+  <section class="card hidden" id="skoCard">
+    <h2 style="margin-bottom:6px">🧑‍🏫 Cours annulés <small>Skolengo</small></h2>
+    <div id="skoList"></div>
+    <p class="muted" id="skoAt" style="margin:8px 0 0;font-size:12px"></p>
+  </section>
   <section id="edtView" class="hidden">
     <div class="card cat cat-violet">
       <h2 id="edtTitle" style="margin-bottom:4px"></h2>
@@ -919,6 +942,15 @@ Mardi
         <li>Indique si la semaine en cours est A ou B, puis <b>Enregistrer</b>.</li>
       </ol>
       <p>L'appli affiche les cours jour par jour (récréations, pause déjeuner, heure de sortie) et ajoute une ligne « 🎒 Cours » dans le résumé du jour de l'accueil. Il reste uniquement sur ce téléphone.</p>
+    </details>
+    <details class="hlp"><summary>🧑‍🏫 Professeurs absents (Skolengo)</summary>
+      <ol>
+        <li>Réglages › <b>Skolengo</b> : cherche l'établissement (nom ou ville) et touche-le.</li>
+        <li>Connecte-toi avec ton compte parent, sur la page de l'établissement comme dans l'appli Skolengo. L'appli ne voit jamais ton mot de passe.</li>
+        <li>C'est tout : toutes les 30 minutes environ, l'appli lit l'emploi du temps des 14 prochains jours. Quand un cours est barré (professeur absent), tu reçois une notification.</li>
+      </ol>
+      <p>Les cours annulés apparaissent aussi en haut de la page 🎒 Emploi du temps (barrés), et dans le résumé du jour de l'accueil. L'heure de sortie du covoiturage n'est pas changée automatiquement : une permanence est parfois prévue.</p>
+      <p>Toutes les 3 semaines environ sans utilisation, Skolengo peut demander de se reconnecter : l'appli te prévient.</p>
     </details>
     <details class="hlp"><summary>🔒 Verrouillage et sauvegarde</summary>
       <p><b>Verrouillage par empreinte</b> : Réglages › Sécurité et sauvegarde › « Activer le verrouillage ». L'appli demande alors ton empreinte, ton visage ou le code du téléphone à l'ouverture, et après une minute en arrière-plan. Il faut qu'un verrouillage soit déjà réglé sur le téléphone.</p>
@@ -1491,7 +1523,7 @@ document.querySelectorAll("[data-go]").forEach(function(b){
 (function(){
   var DESC = {"Couleurs": "Thème de l'appli", "Bus": "Enfant, trajet, identité, réponses par mail", "Portail": "Adresse et identifiants du portail famille",
     "Lien": "Conseils cantine et covoiturage", "Covoiturage": "Synology, enfants, code", "Widget": "Écran d'accueil du téléphone", "Application": "Version, mises à jour, nouveautés",
-    "Sécurité": "Importer un profil, empreinte, sauvegarde"};
+    "Sécurité": "Importer un profil, empreinte, sauvegarde", "Skolengo": "Cours annulés, professeurs absents"};
   var cards = document.querySelectorAll("#reglages > section.card.cat");
   cards.forEach(function(card){
     var h2 = card.querySelector(":scope > h2"); if(!h2) return;
@@ -1563,6 +1595,59 @@ document.querySelectorAll("#alBox .alTest").forEach(function(b){
 });
 window.addEventListener("hashchange", function(){ if(location.hash === "#reglages") alRender(); });
 if(location.hash === "#reglages") alRender();
+/* Skolengo : connexion et état */
+var skSchoolsList = [];
+function skRender(){
+  var st = skoGet();
+  $("skOff").classList.toggle("hidden", !!st.on); $("skOn").classList.toggle("hidden", !st.on);
+  if(!st.on){ $("skState").textContent = "Pas connecté. Connecte ton compte parent Skolengo pour être prévenu quand un professeur est absent (cours barré dans l'emploi du temps)."; return; }
+  var k = st.student || {};
+  $("skState").textContent = "✅ Connecté : " + (st.school || "") + " — " + ((k.firstName || "") + " " + (k.lastName || "")).trim() +
+    (st.err ? " · ⚠️ " + st.err : st.at ? " · vérifié le " + new Date(st.at).toLocaleString("fr-FR", {weekday: "long", hour: "2-digit", minute: "2-digit"}) : "");
+  var ks = st.students || [];
+  $("skKidBox").classList.toggle("hidden", ks.length < 2);
+  $("skKid").innerHTML = ks.map(function(s){ return '<option value="' + esc(s.id) + '"' + (s.id === k.id ? " selected" : "") + '>' + esc((s.firstName + " " + s.lastName).trim()) + '</option>'; }).join("");
+  $("skNotif").checked = st.notif !== false;
+}
+$("skSearch").addEventListener("click", function(){
+  var q = $("skQ").value.trim(); if(q.length < 3){ alert("Tape au moins 3 lettres (nom ou ville de l'établissement)."); return; }
+  $("skSchools").innerHTML = '<p class="muted">Recherche…</p>'; window.Android.skoSearch(q);
+});
+$("skQ").addEventListener("keydown", function(e){ if(e.key === "Enter") $("skSearch").click(); });
+window.__skoSchools = function(json){
+  var r = {}; try{ r = JSON.parse(json); }catch(e){}
+  if(!r.ok){ $("skSchools").innerHTML = ""; alert("Skolengo : " + (r.erreur || "recherche impossible")); return; }
+  skSchoolsList = r.schools || [];
+  $("skSchools").innerHTML = skSchoolsList.length ? skSchoolsList.map(function(s, i){
+    return '<button class="prow" type="button" data-sk="' + i + '"><span class="pn">' + esc(s.name) + '<small>' + esc((s.zipCode || "") + " " + (s.city || "")) + '</small></span><span class="hgo">›</span></button>';
+  }).join("") : '<p class="muted">Aucun établissement trouvé. Essaie avec la ville.</p>';
+  $("skSchools").querySelectorAll("[data-sk]").forEach(function(b){ b.addEventListener("click", function(){
+    var s = skSchoolsList[+b.dataset.sk];
+    if(!s.wellKnown){ alert("Cet établissement n'a pas de connexion Skolengo disponible."); return; }
+    window.Android.skoLogin(JSON.stringify(s));
+  }); });
+};
+window.__skoDone = function(json){
+  var r = {}; try{ r = JSON.parse(json); }catch(e){}
+  if(r.annule) return;
+  if(!r.ok){ alert("Skolengo : " + (r.erreur || "connexion impossible")); return; }
+  $("skSchools").innerHTML = ""; skRender();
+  alert("Skolengo est connecté. L'appli vérifiera l'emploi du temps toutes les 30 minutes environ et te préviendra si un cours est annulé.");
+};
+$("skKid").addEventListener("change", function(){ window.Android.skoStudent(this.value); window.Android.skoCheck(); });
+$("skNotif").addEventListener("change", function(){ window.Android.skoNotif(this.checked); });
+$("skCheck").addEventListener("click", function(){ this.disabled = true; window.Android.skoCheck(); });
+window.__skoChecked = function(json){
+  $("skCheck").disabled = false;
+  var r = {}; try{ r = JSON.parse(json); }catch(e){}
+  skRender(); if(location.hash === "#edt") edtRender(); renderToday();
+  if(!r.ok){ alert("Skolengo : " + (r.erreur || "échec")); return; }
+  var st = skoGet(), n = (st.lessons || []).filter(function(l){ return l.x; }).length;
+  alert("Emploi du temps lu : " + (st.lessons || []).length + " cours sur 14 jours, dont " + n + " annulé" + (n > 1 ? "s" : "") + ".");
+};
+$("skOut").addEventListener("click", function(){ if(!confirm("Se déconnecter de Skolengo ? Tu ne seras plus prévenu des cours annulés.")) return; window.Android.skoLogout(); skRender(); });
+window.addEventListener("hashchange", function(){ if(location.hash === "#reglages") skRender(); });
+if(location.hash === "#reglages") skRender();
 /* Sécurité : verrouillage et sauvegarde */
 function secRender(){
   var A = window.Android || {}, st = {};
@@ -1652,8 +1737,32 @@ function edtDay(o, date, L){   // cours d'un jour (semaine L)
 }
 function edtColor(t){ var h = 0, s = t.split(/[·,(]/)[0].trim().toLowerCase(); for(var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
 var edtSel = null, edtL = "";
+/* --- Skolengo : cours annulés (professeur absent) --- */
+function skoGet(){ try{ return JSON.parse(window.Android.skoState ? window.Android.skoState() : "{}"); }catch(e){ return {}; } }
+function skoDateOf(wd){   // prochaine date (aujourd'hui compris, demain après 17 h) pour ce jour de la semaine
+  var t = new Date(); if(t.getHours() >= 17) t.setDate(t.getDate() + 1);
+  for(var i = 0; i < 8; i++){ if(t.getDay() === wd) return t; t.setDate(t.getDate() + 1); }
+  return t;
+}
+function skoKey(d){ return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+function skoCanceled(st, day){ return (st.lessons || []).filter(function(l){ return l.x && l.d === day; }); }
+function skoRenderCard(){
+  var st = skoGet();
+  $("skoCard").classList.toggle("hidden", !st.on);
+  if(!st.on) return st;
+  var today = skoKey(new Date()), list = (st.lessons || []).filter(function(l){ return l.x && l.d >= today; });
+  list.sort(function(a, b){ return (a.d + a.s).localeCompare(b.d + b.s); });
+  $("skoList").innerHTML = list.length ? list.map(function(l){
+    var p = l.d.split("-"), lib = new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"});
+    return '<div class="ecours x" style="--h:' + edtColor(l.t) + '"><span class="eh">' + l.s.replace(":", "h") + '<small>' + esc(lib) + '</small></span>' +
+      '<span class="et"><b>' + esc(l.t) + '</b><small>' + esc(l.p || "") + '</small></span><span class="ew">Annulé</span></div>';
+  }).join("") : '<p class="muted" style="margin:0">Aucun cours annulé dans les 14 prochains jours. 👍</p>';
+  $("skoAt").textContent = st.err ? "⚠️ " + st.err : st.at ? "Vérifié le " + new Date(st.at).toLocaleString("fr-FR", {weekday: "long", hour: "2-digit", minute: "2-digit"}) + " · toutes les 30 min environ" : "";
+  return st;
+}
 function edtRender(){
   var o = edtGet(), kid = window.kidBus() || "l'enfant";
+  var sk = skoRenderCard();
   $("edtTitle").textContent = "Emploi du temps de " + kid;
   $("edtEmpty").classList.toggle("hidden", !!(o && o.list && o.list.length));
   $("edtView").classList.toggle("hidden", !(o && o.list && o.list.length));
@@ -1667,6 +1776,13 @@ function edtRender(){
   $("edtTabs").querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){ edtSel = +b.dataset.d; edtRender(); }); });
   var cours = (o.list || []).filter(function(c){ return c.d === edtSel && (!c.w || !hasAB || c.w === edtL); });
   var html = "";
+  // cours annulés (Skolengo) à la prochaine date de ce jour, si la semaine affichée est la bonne
+  var sd = skoDateOf(edtSel), canc = [];
+  if(sk.on && (!hasAB || !o.ref || edtWeek(o, sd) === edtL)){
+    canc = skoCanceled(sk, skoKey(sd));
+    if(canc.length) html += '<p class="skonote">⚠️ ' + esc(sd.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"})) + ' : ' + canc.length + ' cours annulé' + (canc.length > 1 ? "s" : "") + ' (Skolengo)</p>';
+  }
+  function isX(c){ return canc.some(function(l){ return l.s === c.s; }); }
   if(!cours.length) html = '<p class="muted" style="text-align:center">Pas de cours ce jour-là.</p>';
   cours.forEach(function(c, i){
     var prev = cours[i - 1];
@@ -1675,10 +1791,16 @@ function edtRender(){
       html += '<div class="egap">' + (gap >= 45 ? "🍽️ Pause déjeuner" : "Récréation") + ' · ' + prev.e.replace(":", "h") + ' → ' + c.s.replace(":", "h") + '</div>';
     }
     var parts = c.t.split("·"), subj = parts[0].trim(), more = parts.slice(1).join("·").trim();
-    html += '<div class="ecours" style="--h:' + edtColor(c.t) + '"><span class="eh">' + c.s.replace(":", "h") + '<small>' + c.e.replace(":", "h") + '</small></span>' +
-      '<span class="et"><b>' + esc(subj) + '</b>' + (more ? '<small>' + esc(more) + '</small>' : '') + '</span>' + (c.w ? '<span class="ew">' + c.w + '</span>' : '') + '</div>';
+    var xx = isX(c);
+    html += '<div class="ecours' + (xx ? " x" : "") + '" style="--h:' + edtColor(c.t) + '"><span class="eh">' + c.s.replace(":", "h") + '<small>' + c.e.replace(":", "h") + '</small></span>' +
+      '<span class="et"><b>' + esc(subj) + '</b>' + (more ? '<small>' + esc(more) + '</small>' : '') + '</span>' + (xx ? '<span class="ew">Annulé</span>' : c.w ? '<span class="ew">' + c.w + '</span>' : '') + '</div>';
   });
-  if(cours.length) html += '<div class="eend">🏁 Sortie à ' + cours[cours.length - 1].e.replace(":", "h") + '</div>';
+  if(cours.length){
+    var kept = cours.filter(function(c){ return !isX(c); });
+    var endN = cours[cours.length - 1].e, endR = kept.length ? kept[kept.length - 1].e : "";
+    html += '<div class="eend">🏁 Sortie à ' + endN.replace(":", "h") + '</div>';
+    if(canc.length && endR !== endN) html += '<p class="skonote">' + (endR ? "Avec les annulations, le dernier cours finit à " + endR.replace(":", "h") : "Tous les cours de ce jour sont annulés") + ' (à confirmer avec le collège : permanence possible).</p>';
+  }
   $("edtList").innerHTML = html;
   $("edtWeekTxt").textContent = hasAB && o.ref ? "Cette semaine est une semaine " + edtWeek(o, now) + "." : "";
 }
@@ -2219,8 +2341,10 @@ function renderToday(){
   var eo = edtGet();
   if(eo && eo.list && eo.list.length){
     var ec = edtDay(eo, d, edtWeek(eo, d));
+    var skx = skoCanceled(skoGet(), skoKey(d));
     lines += line("edt", "c-edt", "🎒", "Cours", (window.kidBus() || "") + (edtWeek(eo, d) ? " · semaine " + edtWeek(eo, d) : ""),
-      ec.length ? ec[0].s.replace(":", "h") + " → " + ec[ec.length - 1].e.replace(":", "h") : "Pas de cours", ec.length ? "ok" : "no");
+      (ec.length ? ec[0].s.replace(":", "h") + " → " + ec[ec.length - 1].e.replace(":", "h") : "Pas de cours") + (skx.length ? " · ⚠️ " + skx.length + " annulé" + (skx.length > 1 ? "s" : "") : ""),
+      skx.length ? "warn" : ec.length ? "ok" : "no");
   }
   $("today").innerHTML = '<p class="when">' + esc(d.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"})) + '</p>' +
     '<p class="rel">' + rel.charAt(0).toUpperCase() + rel.slice(1) + '</p>' + lines;

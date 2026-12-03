@@ -49,6 +49,14 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <service
+            android:name=".Skolengo"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <activity
+            android:name=".SkolengoLoginActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+        <service
             android:name=".CantineWatch"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />

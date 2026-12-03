@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
     private boolean unlocked = false, prompting = false;
     private long pausedAt = 0;
     private android.view.View lockView;
-    private static final int REQ_UNLOCK = 61, REQ_BACKUP_SAVE = 62, REQ_BACKUP_OPEN = 63, REQ_TEXT_OPEN = 64, REQ_ADMIN_SAVE = 65;
+    private static final int REQ_UNLOCK = 61, REQ_BACKUP_SAVE = 62, REQ_BACKUP_OPEN = 63, REQ_TEXT_OPEN = 64, REQ_ADMIN_SAVE = 65, REQ_SKOLENGO = 66;
     private String pendingProfile;
     private String pendingBackupPassword;
 
@@ -208,8 +208,9 @@ public class MainActivity extends Activity {
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else {
             String page = getIntent() != null ? getIntent().getStringExtra("page") : null;
-            web.loadUrl("file:///android_asset/index.html" + ("covoit".equals(page) ? "#covoit" : "cantine".equals(page) ? "#cantine" : ""));
+            web.loadUrl("file:///android_asset/index.html" + ("covoit".equals(page) ? "#covoit" : "cantine".equals(page) ? "#cantine" : "edt".equals(page) ? "#edt" : ""));
             if (Vault.has(this)) CantineWatch.schedule(this);
+            if (Skolengo.state(this) != null) Skolengo.schedule(this);
             if (Vault.getSecret(this, "carpool") != null) Carpool.schedule(this);  // vérifications du covoiturage
             Updater.check(this, true); // recherche discrète d'une nouvelle version
             Holidays.refreshAsync(this, false); // dates des vacances scolaires (une fois par semaine)
@@ -263,13 +264,18 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         String pg = intent.getStringExtra("page");
-        if ("covoit".equals(pg) || "cantine".equals(pg)) web.evaluateJavascript("location.hash='" + pg + "'", null);
+        if ("covoit".equals(pg) || "cantine".equals(pg) || "edt".equals(pg)) web.evaluateJavascript("location.hash='" + pg + "'", null);
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_LOGIN) web.evaluateJavascript("window.onPortalLogin && window.onPortalLogin()", null);
+        if (requestCode == REQ_SKOLENGO) {
+            String r = SkolengoLoginActivity.RESULT;
+            if (r == null) r = "{\"ok\":false,\"annule\":true}";
+            web.evaluateJavascript("window.__skoDone && window.__skoDone(" + JSONObject.quote(r) + ")", null);
+        }
         if (requestCode == REQ_ADMIN_SAVE) {
             final String prof = pendingProfile, pwd = pendingBackupPassword;
             pendingProfile = null;
@@ -733,6 +739,71 @@ public class MainActivity extends Activity {
                 startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                         .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, fileName), REQ_ADMIN_SAVE);
             });
+        }
+
+        // ---- Skolengo (cours annulés)
+        @JavascriptInterface
+        public void skoSearch(final String text) {
+            new Thread(() -> {
+                final String js = "window.__skoSchools && window.__skoSchools(" + JSONObject.quote(Skolengo.searchSchools(text)) + ")";
+                web.post(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void skoLogin(final String schoolJson) {
+            runOnUiThread(() -> startActivityForResult(new Intent(MainActivity.this, SkolengoLoginActivity.class).putExtra("school", schoolJson), REQ_SKOLENGO));
+        }
+
+        /** État : connecté ?, établissement, enfant, dernière lecture, cours des 14 jours. */
+        @JavascriptInterface
+        public String skoState() {
+            try {
+                JSONObject st = Skolengo.state(MainActivity.this), r = new JSONObject();
+                r.put("on", st != null);
+                if (st != null) {
+                    r.put("school", st.optJSONObject("school") == null ? "" : st.getJSONObject("school").optString("name"));
+                    r.put("student", st.optJSONObject("student"));
+                    r.put("students", st.optJSONArray("students"));
+                }
+                r.put("at", prefs.getLong("sko_at", 0)).put("err", prefs.getString("sko_err", ""))
+                        .put("notif", !"false".equals(prefs.getString("sko_notif", null)));
+                r.put("lessons", new org.json.JSONArray(prefs.getString("sko_lessons", "[]")));
+                return r.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public void skoCheck() {
+            new Thread(() -> {
+                final String js = "window.__skoChecked && window.__skoChecked(" + JSONObject.quote(Skolengo.checkNow(MainActivity.this)) + ")";
+                web.post(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void skoStudent(String id) {
+            try {
+                JSONObject st = Skolengo.state(MainActivity.this);
+                if (st == null || st.optJSONArray("students") == null) return;
+                org.json.JSONArray ks = st.getJSONArray("students");
+                for (int i = 0; i < ks.length(); i++) if (ks.getJSONObject(i).optString("id").equals(id)) st.put("student", ks.getJSONObject(i));
+                Skolengo.save(MainActivity.this, st);
+                prefs.edit().remove("sko_seen").apply();
+            } catch (Exception ignored) {
+            }
+        }
+
+        @JavascriptInterface
+        public void skoNotif(boolean on) {
+            prefs.edit().putString("sko_notif", on ? "true" : "false").apply();
+        }
+
+        @JavascriptInterface
+        public void skoLogout() {
+            Skolengo.forget(MainActivity.this);
         }
 
         /** Choisir un fichier texte sur le téléphone (ex. emploi du temps) ; résultat dans window.__textFileDone(texte). */
