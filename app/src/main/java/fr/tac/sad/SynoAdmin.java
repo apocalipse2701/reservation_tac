@@ -31,7 +31,9 @@ final class SynoAdmin {
 
     private static class Session {
         String base, sid, token, authPath = "entry.cgi";
-        int authVersion = 6;
+        int authVersion = 6, authMax = 6;
+        final Map<String, String> cookies = new LinkedHashMap<>();
+        SynoNoise noise;
     }
 
     /** Réponse HTTP autre que 200 (avec l'en-tête d'authentification éventuel, pour le diagnostic). */
@@ -76,13 +78,26 @@ final class SynoAdmin {
         h.setDoOutput(true);
         h.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
         if (s.token != null) h.setRequestProperty("X-SYNO-TOKEN", s.token);
-        if (s.sid != null) h.setRequestProperty("Cookie", "id=" + s.sid);
+        if (s.noise != null && s.noise.ready()) h.setRequestProperty("X-SYNO-HASH", s.noise.requestHash());
+        if (s.sid != null && !s.cookies.containsKey("id")) s.cookies.put("id", s.sid);
+        if (!s.cookies.isEmpty()) {
+            StringBuilder ck = new StringBuilder();
+            for (Map.Entry<String, String> e : s.cookies.entrySet()) ck.append(ck.length() == 0 ? "" : "; ").append(e.getKey()).append('=').append(e.getValue());
+            h.setRequestProperty("Cookie", ck.toString());
+        }
         byte[] b = body.toString().getBytes(StandardCharsets.UTF_8);
         h.setFixedLengthStreamingMode(b.length);
         try (OutputStream o = h.getOutputStream()) {
             o.write(b);
         }
         int code = h.getResponseCode();
+        java.util.List<String> set = h.getHeaderFields().get("Set-Cookie");
+        if (set == null) set = h.getHeaderFields().get("set-cookie");
+        if (set != null) for (String sc : set) {
+            String kv = sc.split(";", 2)[0];
+            int eq = kv.indexOf('=');
+            if (eq > 0) s.cookies.put(kv.substring(0, eq).trim(), kv.substring(eq + 1).trim());
+        }
         if (code != 200) {
             String auth = h.getHeaderField("WWW-Authenticate");
             h.disconnect();
@@ -95,7 +110,8 @@ final class SynoAdmin {
             while ((n = in.read(buf)) > 0 && out.size() < 1_000_000) out.write(buf, 0, n);
         }
         h.disconnect();
-        return new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
+        String txt = new String(out.toByteArray(), StandardCharsets.UTF_8).trim();
+        return txt.startsWith("{") ? new JSONObject(txt) : new JSONObject();
     }
 
     private static int err(JSONObject r) {
@@ -117,6 +133,7 @@ final class SynoAdmin {
         String path = a.optString("path", "");
         if (!path.isEmpty()) s.authPath = path;
         int max = a.optInt("maxVersion", 6);
+        s.authMax = max;
         s.authVersion = Math.max(a.optInt("minVersion", 1), Math.min(max, 6));
     }
 
@@ -145,11 +162,46 @@ final class SynoAdmin {
                 }
             } else throw notDsm(e, port);
         }
-        Map<String, String> p = m("api", "SYNO.API.Auth", "version", String.valueOf(s.authVersion), "method", "login", "account", admin, "passwd", pwd,
-                "session", "webui", "format", "sid");
-        if (s.authVersion >= 6) p.put("enable_syno_token", "yes");
-        if (otp != null && !otp.trim().isEmpty()) p.put("otp_code", otp.trim());
-        JSONObject r = call(c, s, p, s.authPath);
+        // DSM 7.2+ : poignée de main Noise (ik_message), sans laquelle la session n'a pas tous les droits (erreur 105)
+        JSONObject r = null;
+        if (s.authMax >= 7) {
+            try {
+                call(c, s, m("api", "SYNO.API.Auth.UIConfig", "method", "get", "version", "1"), "entry.cgi/SYNO.API.Auth.UIConfig");
+                String ssid = s.cookies.get("_SSID");
+                if (ssid != null) {
+                    SynoNoise nz = new SynoNoise();
+                    String ik = nz.start(SynoNoise.unb64(ssid), ("{\"time\": " + (System.currentTimeMillis() / 1000) + "}").getBytes(StandardCharsets.UTF_8));
+                    Map<String, String> p = m("api", "SYNO.API.Auth", "version", "7", "method", "login", "enable_syno_token", "yes", "client", "browser",
+                            "ik_message", ik, "account", admin, "passwd", pwd, "logintype", "local", "rememberme", "0", "session", "webui", "format", "cookie");
+                    if (otp != null && !otp.trim().isEmpty()) p.put("otp_code", otp.trim());
+                    r = call(c, s, p, s.authPath);
+                    JSONObject d = r.optJSONObject("data");
+                    if (r.optBoolean("success") && d != null && d.has("ik_message")) {
+                        nz.finish(d.optString("ik_message"));
+                        s.noise = nz;
+                        s.authVersion = 7;
+                    } else if (r.optBoolean("success")) s.authVersion = 7;
+                    else if (err(r) < 400 || err(r) > 410) r = null;   // échec technique : on retente en connexion classique
+                }
+            } catch (HttpErr | org.json.JSONException | IllegalArgumentException | SecurityException e) {
+                r = null;
+            }
+            if (r == null) {   // nouvelle session propre
+                Session t = new Session();
+                t.base = s.base;
+                t.authPath = s.authPath;
+                t.authVersion = s.authVersion;
+                t.authMax = s.authMax;
+                s = t;
+            }
+        }
+        if (r == null) {
+            Map<String, String> p = m("api", "SYNO.API.Auth", "version", String.valueOf(s.authVersion), "method", "login", "account", admin, "passwd", pwd,
+                    "session", "webui", "format", "sid");
+            if (s.authVersion >= 6) p.put("enable_syno_token", "yes");
+            if (otp != null && !otp.trim().isEmpty()) p.put("otp_code", otp.trim());
+            r = call(c, s, p, s.authPath);
+        }
         if (!r.optBoolean("success")) {
             switch (err(r)) {
                 case 400: throw new IOException("identifiant ou mot de passe administrateur refusé");
@@ -164,6 +216,7 @@ final class SynoAdmin {
         }
         JSONObject d = r.optJSONObject("data");
         s.sid = d == null ? null : d.optString("sid", null);
+        if (s.sid == null || s.sid.isEmpty()) s.sid = s.cookies.get("id");
         s.token = d == null ? null : d.optString("synotoken", null);
         if (s.sid == null) throw new IOException("connexion administrateur incomplète");
         return s;
@@ -216,14 +269,24 @@ final class SynoAdmin {
         try {
             s = login(c, dsm, admin, pwd, otp);
             step = "création du compte";
-            JSONObject r = call(c, s, m("api", "SYNO.Core.User", "version", "1", "method", "create",
+            Map<String, String> cp = m("api", "SYNO.Core.User", "version", "1", "method", "create",
                     "name", js(user), "password", js(userPwd), "description", js(desc == null ? "" : desc), "email", js(""),
                     "expired", js("normal"), "cannot_chg_passwd", "false", "passwd_never_expire", "true",
-                    "notify_by_email", "false", "send_password", "false"));
+                    "notify_by_email", "false", "send_password", "false");
+            JSONObject r = call(c, s, cp);
+            if (!r.optBoolean("success") && err(r) == 105) {
+                // DSM peut exiger une reconfirmation du mot de passe administrateur pour les opérations sensibles
+                String tok = confirmToken(c, s, pwd);
+                if (tok != null) {
+                    cp.put("SynoConfirmPWToken", tok);
+                    r = call(c, s, cp);
+                }
+            }
             if (!r.optBoolean("success")) {
                 int e = err(r);
                 if (e == 3106 || e == 3101) throw new IOException("ce nom de compte existe déjà sur le Synology : choisis-en un autre");
-                if (e == 105) throw new IOException("le compte administrateur n'a pas le droit de créer des utilisateurs (il doit être dans le groupe « administrators »)");
+                if (e == 105) throw new IOException("DSM refuse la création à cette session (droits insuffisants, code 105). Vérifie que « " + admin + " » est bien dans le groupe « administrators ». "
+                        + "Si c'est le cas, crée le compte à la main dans DSM (Panneau de configuration › Utilisateur et groupe › Créer) avec le nom et le mot de passe affichés ici, ajoute-le au groupe « " + group + " ». Il fonctionnera de la même façon.");
                 if (e == 3121 || e == 3122) throw new IOException("le mot de passe ne respecte pas les règles du Synology (longueur, caractères)");
                 throw new IOException("le Synology a refusé la création (code " + e + ")");
             }
@@ -251,13 +314,37 @@ final class SynoAdmin {
         return res.toString();
     }
 
+    /** Jeton de reconfirmation du mot de passe (SYNO.Core.User.PasswordConfirm), ou null. */
+    private static String confirmToken(Context c, Session s, String pwd) {
+        try {
+            int v = 1;
+            JSONObject q = call(c, s, m("api", "SYNO.API.Info", "version", "1", "method", "query", "query", "SYNO.Core.User.PasswordConfirm"), "query.cgi");
+            JSONObject a = q.optJSONObject("data") == null ? null : q.optJSONObject("data").optJSONObject("SYNO.Core.User.PasswordConfirm");
+            if (a != null) v = a.optInt("maxVersion", 1);
+            JSONObject r = call(c, s, m("api", "SYNO.Core.User.PasswordConfirm", "version", String.valueOf(v), "method", "auth", "password", pwd),
+                    a != null && !a.optString("path").isEmpty() ? a.optString("path") : "entry.cgi");
+            JSONObject d = r.optJSONObject("data");
+            return r.optBoolean("success") && d != null ? d.optString("SynoConfirmPWToken", null) : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** Supprime le compte d'un utilisateur. */
     static String deleteUser(Context c, String dsm, String admin, String pwd, String otp, String user) {
         JSONObject res = new JSONObject();
         Session s = null;
         try {
             s = login(c, dsm, admin, pwd, otp);
-            JSONObject r = call(c, s, m("api", "SYNO.Core.User", "version", "1", "method", "delete", "name", new JSONArray().put(user).toString()));
+            Map<String, String> dp = m("api", "SYNO.Core.User", "version", "1", "method", "delete", "name", new JSONArray().put(user).toString());
+            JSONObject r = call(c, s, dp);
+            if (!r.optBoolean("success") && err(r) == 105) {
+                String tok = confirmToken(c, s, pwd);
+                if (tok != null) {
+                    dp.put("SynoConfirmPWToken", tok);
+                    r = call(c, s, dp);
+                }
+            }
             if (!r.optBoolean("success")) throw new IOException("le Synology a refusé la suppression (code " + err(r) + ")");
             res.put("ok", true).put("dsm", s.base);
         } catch (Exception e) {

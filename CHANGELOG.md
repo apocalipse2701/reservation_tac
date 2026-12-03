@@ -10,6 +10,12 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.7.2 — 03/12/2026
+
+- Administration : correction de l'erreur « pas le droit de créer des utilisateurs » (code 105) avec DSM 7.2 et plus récent. DSM exige désormais une connexion sécurisée supplémentaire (poignée de main chiffrée « Noise ») pour donner tous les droits à la session ; l'appli la fait maintenant, comme l'interface web de DSM.
+- Si DSM demande de reconfirmer le mot de passe administrateur, l'appli le fait automatiquement.
+- Nouveau bouton « J'ai créé ce compte à la main dans DSM » : en dernier recours, les identifiants sont repris dans le profil comme après une création automatique.
+
 ## 3.7.1 — 03/12/2026
 
 - Administration : correction de l'erreur « le Synology a répondu 401 » à la création d'un compte. L'appli vérifie maintenant que l'adresse est bien celle de DSM ; si c'est le serveur WebDAV du covoiturage qui répond (port 5005/5006), elle retrouve DSM toute seule sur le port 5001, sinon elle explique quelle adresse indiquer.
