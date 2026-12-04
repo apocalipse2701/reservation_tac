@@ -398,6 +398,7 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
 </main>
 
 <main id="reglages" class="hidden">
+  <button class="helpcta hidden" id="adminCta" type="button" data-go="admin"><span>🛠️</span><span><b>Administration</b><small>Étape 1 : connexion administrateur au NAS</small></span><span>›</span></button>
   <button class="helpcta" type="button" data-go="aide"><span>❓</span><span><b>Aide</b><small>Comment tout régler, étape par étape</small></span><span>›</span></button>
   <section class="card cat cat-violet">
     <h2>🎨 Couleurs de l'appli</h2>
@@ -751,6 +752,20 @@ Mardi
       <div id="edtList"></div>
     </div>
     <button class="btn btn-ghost" id="edtEditBtn" type="button" style="margin-bottom:18px">✏️ Modifier l'emploi du temps</button>
+  </section>
+</main>
+
+<main id="admin" class="hidden">
+  <section class="card cat cat-violet">
+    <h2>🔌 Étape 1 : connexion au NAS</h2>
+    <p class="muted" style="margin:0 0 6px">Vérifie seulement que l'appli arrive à se connecter à DSM avec ton compte administrateur. Rien n'est modifié sur le NAS.</p>
+    <label for="st_dsm">Adresse de DSM (IP locale, port HTTPS)</label><input id="st_dsm" type="text" autocapitalize="off" inputmode="url" placeholder="https://192.168.1.10:5001">
+    <div class="row"><div><label for="st_admin">Compte administrateur</label><input id="st_admin" type="text" autocapitalize="off" autocomplete="off"></div>
+      <div><label for="st_mdp">Mot de passe</label><input id="st_mdp" type="password" autocomplete="off"></div></div>
+    <label for="st_otp">Code 2 étapes (si activé)</label><input id="st_otp" type="text" inputmode="numeric" autocomplete="off">
+    <button class="btn btn-primary" id="stGo" type="button" style="margin-top:14px">Tester la connexion</button>
+    <p class="muted" style="margin:8px 0 0;font-size:12px">Le mot de passe n'est jamais enregistré : il sert pour ce test, puis l'appli se déconnecte de DSM.</p>
+    <div id="stLog" class="hidden" style="margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(132,84,214,.08);font-size:14px;line-height:1.5"></div>
   </section>
 </main>
 
@@ -1406,12 +1421,13 @@ var VIEWS = {
   "covoit": {title: "Covoiturage", sub: "Qui va les chercher ?", show: ["covoit"]},
   "reglages": {title: "Réglages", sub: "Tous les réglages de l'appli", show: ["reglages"]},
   "aide": {title: "Aide", sub: "Comment régler l'appli", show: ["aide"]},
-  "edt": {title: "Emploi du temps", sub: "Les cours, jour par jour", show: ["edt"]}
+  "edt": {title: "Emploi du temps", sub: "Les cours, jour par jour", show: ["edt"]},
+  "admin": {title: "Administration", sub: "Connexion administrateur au NAS", show: ["admin"]}
 };
 function route_(){
   var key = location.hash.replace("#", "");
   var v = VIEWS[key] || VIEWS[""];
-  ["home", "form", "footer", "doneView", "cantine", "covoit", "reglages", "aide", "edt"].forEach(function(id){ $(id).classList.toggle("hidden", v.show.indexOf(id) < 0); });
+  ["home", "form", "footer", "doneView", "cantine", "covoit", "reglages", "aide", "edt", "admin"].forEach(function(id){ $(id).classList.toggle("hidden", v.show.indexOf(id) < 0); });
   var sub = v.sub, P = window.perso();
   if(key === "bus" && P.route.label) sub = window.prettyLine(P.route.label);
   if(key === "covoit" && P.covKids) sub = "Récupérer " + P.covKids;
@@ -1745,6 +1761,41 @@ window.__textFileDone = function(t){
 $("edtAB").querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){ edtL = b.dataset.w; edtRender(); }); });
 window.addEventListener("hashchange", function(){ if(location.hash === "#edt"){ edtSel = null; edtRender(); } });
 if(location.hash === "#edt") edtRender();
+/* --- Version administrateur, étape 1 : test de la connexion au NAS --- */
+function dsmUrl(v){
+  v = (v || "").trim(); if(!v) return "";
+  var http = v.match(/^http:\/\/([^\/:]+)(?::(\d+))?/i);   // adresse http:// du navigateur → HTTPS (5000 → 5001)
+  if(http) return "https://" + http[1] + ":" + (!http[2] || http[2] === "5000" || http[2] === "80" ? "5001" : http[2]) + "/";
+  if(!/^https:\/\//i.test(v)) v = "https://" + v;
+  var m = v.match(/^(https:\/\/[^\/:]+)(:\d+)?/i); if(!m) return "";
+  return m[1] + (m[2] || ":5001") + "/";
+}
+if(window.Android && window.Android.isAdmin && window.Android.isAdmin()){
+  $("adminCta").classList.remove("hidden");
+  try{ var stP = JSON.parse(window.Android.getPref("syno_admin") || "{}"); $("st_dsm").value = stP.dsm || ""; $("st_admin").value = stP.admin || ""; }catch(e){}
+}
+function stGo(){
+  var a = {dsm: dsmUrl($("st_dsm").value), admin: $("st_admin").value.trim(), motDePasse: $("st_mdp").value, otp: $("st_otp").value.trim()};
+  if(!a.dsm){ alert("Indique l'adresse de DSM, par ex. https://192.168.1.10:5001"); return; }
+  if(!a.admin || !a.motDePasse){ alert("Indique le compte administrateur et son mot de passe."); return; }
+  try{ window.Android.setPref("syno_admin", JSON.stringify({dsm: $("st_dsm").value.trim(), admin: a.admin})); }catch(e){}
+  $("stGo").disabled = true; $("stGo").textContent = "Connexion au NAS…";
+  $("stLog").classList.remove("hidden"); $("stLog").innerHTML = "⏳ Test en cours…";
+  window.Android.synoTest(JSON.stringify(a));
+}
+$("stGo").addEventListener("click", stGo);
+window.__synoTest = function(json){
+  $("stGo").disabled = false; $("stGo").textContent = "Tester la connexion";
+  var r = {}; try{ r = JSON.parse(json); }catch(e){ r = {ok: false, erreur: "réponse illisible"}; }
+  if(!r.ok && window.offerTrust(r, stGo)){ $("stLog").innerHTML = "🔐 Certificat accepté, nouvel essai…"; return; }
+  if(r.dsm && dsmUrl($("st_dsm").value) !== r.dsm) $("st_dsm").value = r.dsm.replace(/\/$/, "");
+  $("st_mdp").value = ""; $("st_otp").value = "";
+  var head = r.ok ? (r.admin ? "<b>✅ Étape 1 réussie : connexion administrateur OK.</b>" : "<b>⚠️ Connexion OK, mais sans droits administrateur.</b>")
+    : "<b>❌ Échec de la connexion.</b>";
+  var lines = (r.journal || []).map(function(l){ return "<div>" + esc(l) + "</div>"; }).join("");
+  if(!r.ok && !(r.journal || []).length) lines = "<div>" + esc(r.erreur || "erreur inconnue") + "</div>";
+  $("stLog").innerHTML = head + '<div style="margin-top:6px">' + lines + "</div>";
+};
 /* Aide : état de la configuration */
 function helpRender(){
   var A = window.Android || {}, P = window.perso();

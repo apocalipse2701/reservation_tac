@@ -658,6 +658,29 @@ public class MainActivity extends Activity {
             PickupAlarm.test(MainActivity.this, n < 0 || n > 1 ? 0 : n);
         }
 
+        // ---- version administrateur (étape 1 : test de la connexion au NAS)
+        @JavascriptInterface
+        public boolean isAdmin() {
+            return BuildConfig.ADMIN;
+        }
+
+        /** Test de connexion administrateur à DSM ; résultat (avec journal) dans window.__synoTest(json). */
+        @JavascriptInterface
+        public void synoTest(final String argsJson) {
+            if (!BuildConfig.ADMIN) return;
+            new Thread(() -> {
+                String r;
+                try {
+                    JSONObject a = new JSONObject(argsJson);
+                    r = SynoAdmin.test(MainActivity.this, a.optString("dsm"), a.optString("admin"), a.optString("motDePasse"), a.optString("otp"));
+                } catch (Exception e) {
+                    r = "{\"ok\":false,\"erreur\":\"paramètres incorrects\"}";
+                }
+                final String js = "window.__synoTest && window.__synoTest(" + JSONObject.quote(r) + ")";
+                web.post(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
         // ---- Skolengo (cours annulés)
         @JavascriptInterface
         public void skoSearch(final String text) {

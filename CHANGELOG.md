@@ -10,6 +10,10 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.9.0 — 04/12/2026
+
+- Retour de la version administrateur (GestionEnfants-admin.apk), reprise étape par étape. Étape 1 : page Administration avec un simple **test de connexion administrateur au NAS**. Le test affiche le détail de chaque étape (DSM trouvé, connexion sécurisée, droits administrateur, modèle et version de DSM) et ne modifie rien sur le NAS.
+
 ## 3.8.0 — 04/12/2026
 
 - Suppression de la partie administration des membres : plus de version « admin » (GestionEnfants-admin.apk), plus de page Administration, de création de comptes sur le Synology ni d'import de profil. Il reste deux versions : avec et sans planning.

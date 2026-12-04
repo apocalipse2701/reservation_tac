@@ -6,12 +6,13 @@ Appli Android pour gérer au même endroit le quotidien scolaire des enfants :
 - le **covoiturage** du retour, partagé entre plusieurs familles ;
 - l'**emploi du temps**.
 
-Elle existe en deux versions, publiées à chaque mise à jour :
+Elle existe en trois versions, publiées à chaque mise à jour :
 
 | Fichier | Nom sur le téléphone | Pour qui |
 |---|---|---|
 | `ResaSAD.apk` | Gestion administrative enfants | avec le lien vers l'appli Planning Commandes (planning professionnel) |
 | `GestionEnfants-sans-planning.apk` | Gestion enfants (sans planning) | tout le reste, sans aucun accès au planning professionnel |
+| `GestionEnfants-admin.apk` | Gestion enfants (admin) | tout, plus la page **Administration** (en cours de reconstruction : pour l'instant, test de la connexion administrateur au NAS) |
 
 Elles peuvent être installées sur le même téléphone.
 
