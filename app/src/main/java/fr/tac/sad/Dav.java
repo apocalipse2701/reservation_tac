@@ -21,7 +21,7 @@ final class Dav {
     static Resp request(Context c, URL u, String method, String user, String pwd, String depth, byte[] body) throws Exception {
         if (body == null) body = new byte[0];
         String auth = Base64.encodeToString((user + ":" + pwd).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
-        String path = u.getRawPath().isEmpty() ? "/" : u.getRawPath();
+        String path = u.getPath().isEmpty() ? "/" : u.getPath();
         int port = u.getPort() > 0 ? u.getPort() : 443;
         StringBuilder req = new StringBuilder(method + " " + path + " HTTP/1.0\r\nHost: " + u.getHost() + (port == 443 ? "" : ":" + port)
                 + "\r\nAuthorization: Basic " + auth + "\r\nContent-Length: " + body.length + "\r\nConnection: close\r\n");
@@ -55,14 +55,14 @@ final class Dav {
         Resp r = request(c, dir, "PROPFIND", user, pwd, "1", b);
         if (status != null) status[0] = r.code;
         if (r.code != 207) return null;
-        String path = java.net.URLDecoder.decode(dir.getRawPath().replace("+", "%2B"), "UTF-8");
+        String path = java.net.URLDecoder.decode(dir.getPath().replace("+", "%2B"), "UTF-8");
         if (!path.endsWith("/")) path += "/";
         List<String> names = new ArrayList<>();
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("<(?:[A-Za-z0-9]+:)?href>([^<]*)</(?:[A-Za-z0-9]+:)?href>").matcher(r.body);
         while (m.find()) {
             String href = m.group(1).trim();
             try {
-                href = new URL(dir, href).getRawPath();
+                href = new URL(dir, href).getPath();
             } catch (Exception ignored) {
             }
             href = java.net.URLDecoder.decode(href.replace("+", "%2B"), "UTF-8");
