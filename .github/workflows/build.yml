@@ -62,7 +62,6 @@ jobs:
         run: |
           cp app/build/outputs/apk/simple/debug/app-simple-debug.apk GestionEnfants-sans-planning.apk
           cp app/build/outputs/apk/planning/debug/app-planning-debug.apk ResaSAD.apk
-          cp app/build/outputs/apk/admin/debug/app-admin-debug.apk GestionEnfants-admin.apk
 
       - uses: actions/upload-artifact@v5
         with:
@@ -70,7 +69,6 @@ jobs:
           path: |
             ResaSAD.apk
             GestionEnfants-sans-planning.apk
-            GestionEnfants-admin.apk
 
       - name: Notes de version
         run: |
@@ -79,7 +77,7 @@ jobs:
           # section « ## V » du CHANGELOG
           awk -v v="$V" '$0 ~ "^## "v"( |$)" {f=1; next} /^## / {if(f) exit} f' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "Version $V" > notes.md
-          printf '\n---\nAvec le lien vers Planning Commandes : ResaSAD.apk. Sans planning : GestionEnfants-sans-planning.apk. Administrateur : GestionEnfants-admin.apk.\n' >> notes.md
+          printf '\n---\nAvec le lien vers Planning Commandes : ResaSAD.apk. Sans planning : GestionEnfants-sans-planning.apk. Administrateur :.\n' >> notes.md
 
       - name: Publier la dernière version (mises à jour automatiques)
         env:
@@ -89,7 +87,7 @@ jobs:
           # (plusieurs essais : GitHub répond parfois « 502 » un moment)
           for i in 1 2 3 4 5; do
             gh release delete apk --yes --cleanup-tag || true
-            gh release create apk GestionEnfants-sans-planning.apk ResaSAD.apk GestionEnfants-admin.apk --title "Version ${{ github.run_number }} (${VERSION}) — dernière" --notes-file notes.md && exit 0
+            gh release create apk GestionEnfants-sans-planning.apk ResaSAD.apk --title "Version ${{ github.run_number }} (${VERSION}) — dernière" --notes-file notes.md && exit 0
             sleep $((i * 20))
           done
           exit 1
@@ -102,7 +100,7 @@ jobs:
             echo "v${VERSION} existe déjà : pense à augmenter version.txt pour une nouvelle version."
           else
             for i in 1 2 3 4 5; do
-              gh release create "v${VERSION}" GestionEnfants-sans-planning.apk ResaSAD.apk GestionEnfants-admin.apk --title "v${VERSION}" --notes-file notes.md --latest=false && exit 0
+              gh release create "v${VERSION}" GestionEnfants-sans-planning.apk ResaSAD.apk --title "v${VERSION}" --notes-file notes.md --latest=false && exit 0
               sleep $((i * 20)); gh release delete "v${VERSION}" --yes --cleanup-tag || true
             done
             exit 1

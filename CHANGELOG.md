@@ -10,6 +10,11 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.8.0 — 04/12/2026
+
+- Suppression de la partie administration des membres : plus de version « admin » (GestionEnfants-admin.apk), plus de page Administration, de création de comptes sur le Synology ni d'import de profil. Il reste deux versions : avec et sans planning.
+- Le diagnostic du covoiturage (dossiers réellement visibles par le compte) est conservé.
+
 ## 3.7.5 — 03/12/2026
 
 - Covoiturage : quand le Synology refuse l'enregistrement, l'appli demande au Synology quels dossiers le compte voit réellement et explique la cause exacte : dossier invisible (droits réels « Pas d'accès », souvent à cause d'un groupe comme « users »), dossier en lecture seule, ou nom différent (majuscules).

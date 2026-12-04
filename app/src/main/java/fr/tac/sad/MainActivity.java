@@ -37,8 +37,7 @@ public class MainActivity extends Activity {
     private boolean unlocked = false, prompting = false;
     private long pausedAt = 0;
     private android.view.View lockView;
-    private static final int REQ_UNLOCK = 61, REQ_BACKUP_SAVE = 62, REQ_BACKUP_OPEN = 63, REQ_TEXT_OPEN = 64, REQ_ADMIN_SAVE = 65, REQ_SKOLENGO = 66;
-    private String pendingProfile;
+    private static final int REQ_UNLOCK = 61, REQ_BACKUP_SAVE = 62, REQ_BACKUP_OPEN = 63, REQ_TEXT_OPEN = 64, REQ_SKOLENGO = 66;
     private String pendingBackupPassword;
 
     boolean lockOn() {
@@ -275,33 +274,6 @@ public class MainActivity extends Activity {
             String r = SkolengoLoginActivity.RESULT;
             if (r == null) r = "{\"ok\":false,\"annule\":true}";
             web.evaluateJavascript("window.__skoDone && window.__skoDone(" + JSONObject.quote(r) + ")", null);
-        }
-        if (requestCode == REQ_ADMIN_SAVE) {
-            final String prof = pendingProfile, pwd = pendingBackupPassword;
-            pendingProfile = null;
-            pendingBackupPassword = null;
-            final Uri uri = resultCode == RESULT_OK && data != null ? data.getData() : null;
-            final Context app = getApplicationContext();
-            new Thread(() -> {
-                JSONObject r = new JSONObject();
-                try {
-                    if (uri == null || prof == null) r.put("ok", false).put("annule", true);
-                    else {
-                        byte[] b = AdminProfile.build(app, prof, pwd);
-                        try (OutputStream o = getContentResolver().openOutputStream(uri, "wt")) {
-                            o.write(b);
-                        }
-                        r.put("ok", true);
-                    }
-                } catch (Exception e) {
-                    try {
-                        r.put("ok", false).put("erreur", e.getMessage() == null ? "erreur" : e.getMessage());
-                    } catch (Exception ignored) {
-                    }
-                }
-                final String js = "window.__adminDone && window.__adminDone(" + JSONObject.quote(r.toString()) + ")";
-                web.post(() -> web.evaluateJavascript(js, null));
-            }).start();
         }
         if (requestCode == REQ_TEXT_OPEN) {
             final Uri uri = resultCode == RESULT_OK && data != null ? data.getData() : null;
@@ -684,62 +656,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void alarmTest(int n) {
             PickupAlarm.test(MainActivity.this, n < 0 || n > 1 ? 0 : n);
-        }
-
-        // ---- version administrateur
-        @JavascriptInterface
-        public boolean isAdmin() {
-            return BuildConfig.ADMIN;
-        }
-
-        @JavascriptInterface
-        public String adminUsers() {
-            return BuildConfig.ADMIN ? AdminProfile.users(MainActivity.this) : "[]";
-        }
-
-        @JavascriptInterface
-        public void adminSaveUsers(String json) {
-            if (BuildConfig.ADMIN) AdminProfile.saveUsers(MainActivity.this, json);
-        }
-
-        @JavascriptInterface
-        public String adminDefaults() {
-            return BuildConfig.ADMIN ? AdminProfile.defaults(MainActivity.this) : "{}";
-        }
-
-        /** Compte Synology d'un utilisateur : op = check / create / delete ; résultat dans window.__synoDone(json). */
-        @JavascriptInterface
-        public void synoAdmin(final String op, final String argsJson) {
-            if (!BuildConfig.ADMIN) return;
-            new Thread(() -> {
-                String r;
-                try {
-                    JSONObject a = new JSONObject(argsJson);
-                    String dsm = a.optString("dsm"), adm = a.optString("admin"), pw = a.optString("motDePasse"), otp = a.optString("otp");
-                    if ("check".equals(op)) r = SynoAdmin.check(MainActivity.this, dsm, adm, pw, otp, a.optString("groupe"));
-                    else if ("create".equals(op)) r = SynoAdmin.createUser(MainActivity.this, dsm, adm, pw, otp, a.optString("compte"),
-                            a.optString("compteMdp"), a.optString("groupe"), a.optString("description"), a.optString("dossier"));
-                    else if ("grant".equals(op)) r = SynoAdmin.grant(MainActivity.this, dsm, adm, pw, otp, a.optString("compte"), a.optString("groupe"), a.optString("dossier"));
-                    else if ("delete".equals(op)) r = SynoAdmin.deleteUser(MainActivity.this, dsm, adm, pw, otp, a.optString("compte"));
-                    else r = "{\"ok\":false,\"erreur\":\"opération inconnue\"}";
-                } catch (Exception e) {
-                    r = "{\"ok\":false,\"erreur\":\"paramètres incorrects\"}";
-                }
-                final String js = "window.__synoDone && window.__synoDone(" + JSONObject.quote(op) + "," + JSONObject.quote(r) + ")";
-                web.post(() -> web.evaluateJavascript(js, null));
-            }).start();
-        }
-
-        /** Enregistre le fichier de profil chiffré d'un utilisateur (l'administrateur choisit où). */
-        @JavascriptInterface
-        public void adminExport(final String userJson, final String password, final String fileName) {
-            if (!BuildConfig.ADMIN) return;
-            runOnUiThread(() -> {
-                pendingProfile = userJson;
-                pendingBackupPassword = password;
-                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, fileName), REQ_ADMIN_SAVE);
-            });
         }
 
         // ---- Skolengo (cours annulés)
