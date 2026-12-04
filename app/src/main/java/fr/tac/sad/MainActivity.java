@@ -681,6 +681,26 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** Étape 2 : droits réels d'un compte (lecture seule) ; résultat dans window.__synoInspect(json). */
+        @JavascriptInterface
+        public void synoInspect(final String argsJson) {
+            if (!BuildConfig.ADMIN) return;
+            new Thread(() -> {
+                String r;
+                try {
+                    JSONObject a = new JSONObject(argsJson);
+                    String davAddr = a.optString("davAdresse");
+                    if (davAddr.isEmpty() && a.optBoolean("davMesReglages")) { JSONObject cv = Carpool.secret(MainActivity.this); if (cv != null) davAddr = cv.optString("adresse"); }
+                    r = SynoAdmin.inspect(MainActivity.this, a.optString("dsm"), a.optString("admin"), a.optString("motDePasse"), a.optString("otp"),
+                            a.optString("compte"), a.optString("dossier"), davAddr, a.optString("davMotDePasse"), a.optBoolean("ecriture"));
+                } catch (Exception e) {
+                    r = "{\"ok\":false,\"erreur\":\"paramètres incorrects\"}";
+                }
+                final String js = "window.__synoInspect && window.__synoInspect(" + JSONObject.quote(r) + ")";
+                web.post(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
         // ---- Skolengo (cours annulés)
         @JavascriptInterface
         public void skoSearch(final String text) {

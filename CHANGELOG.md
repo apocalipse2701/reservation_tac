@@ -10,6 +10,12 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.10.0 — 04/12/2026
+
+- Administration, étape 2 : « Vérifier les droits » d'un compte, sans rien modifier. L'appli affiche ses groupes, le nom exact du dossier partagé et ses droits réels sur chaque dossier (réglés sur le compte, venant de ses groupes, et le résultat).
+- En option : test de la connexion WebDAV avec le compte lui-même (dossiers qu'il voit), et test d'écriture avec un petit fichier créé puis supprimé aussitôt.
+- Le mot de passe administrateur reste dans le champ tant que tu es sur la page Administration (il n'est jamais enregistré).
+
 ## 3.9.0 — 04/12/2026
 
 - Retour de la version administrateur (GestionEnfants-admin.apk), reprise étape par étape. Étape 1 : page Administration avec un simple **test de connexion administrateur au NAS**. Le test affiche le détail de chaque étape (DSM trouvé, connexion sécurisée, droits administrateur, modèle et version de DSM) et ne modifie rien sur le NAS.
