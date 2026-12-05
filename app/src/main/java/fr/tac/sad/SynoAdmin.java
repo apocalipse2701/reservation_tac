@@ -430,9 +430,16 @@ final class SynoAdmin {
                     else if (seen == null) log("⚠️ WebDAV : réponse inattendue " + st[0] + " sur " + root);
                     else {
                         log("✅ WebDAV : « " + user + " » est connecté. Il voit : " + (seen.isEmpty() ? "aucun dossier" : android.text.TextUtils.join(", ", seen)));
-                        if (!seen.contains(sh2)) log("❌ WebDAV : il ne voit pas le dossier « " + sh2 + " »");
-                        else if (writeTest) {
-                            URL f = new URL(root, java.net.URLEncoder.encode(sh2, "UTF-8").replace("+", "%20") + "/.test-gestion-enfants.txt");
+                        URL dirU = new URL(root, java.net.URLEncoder.encode(sh2, "UTF-8").replace("+", "%20") + "/");
+                        int[] st2 = new int[1];
+                        java.util.List<String> inside = Dav.list(c, dirU, user, davPwd, st2);
+                        if (inside != null) log((seen.contains(sh2) ? "✅" : "ℹ️") + " WebDAV : le dossier « " + sh2 + " » est accessible"
+                                + (seen.contains(sh2) ? "" : " en y allant directement (il est masqué dans la liste des dossiers)") + " ; il contient " + inside.size() + " élément(s)");
+                        else log("❌ WebDAV : le dossier « " + sh2 + " » est inaccessible pour ce compte (code " + st2[0] + ")"
+                                + (st2[0] == 404 || st2[0] == 403 ? ". Si les droits ci-dessus sont bons, le serveur WebDAV garde sans doute d'anciens droits en mémoire : "
+                                + "redémarre-le (Centre de paquets › WebDAV Server › Arrêter, puis Exécuter)" : ""));
+                        if (writeTest && (inside != null || st2[0] == 404)) {
+                            URL f = new URL(dirU, ".test-gestion-enfants.txt");
                             Dav.Resp pu = Dav.request(c, f, "PUT", user, davPwd, null, "test".getBytes(StandardCharsets.UTF_8));
                             if (pu.code >= 200 && pu.code < 300) {
                                 Dav.Resp de = Dav.request(c, f, "DELETE", user, davPwd, null, null);

@@ -10,6 +10,10 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.10.2 — 05/12/2026
+
+- Administration, étape 2 : le test WebDAV essaie aussi d'ouvrir directement le dossier du covoiturage (même s'il n'apparaît pas dans la liste), puis d'y écrire, et indique quoi faire si le serveur WebDAV garde d'anciens droits en mémoire.
+
 ## 3.10.1 — 05/12/2026
 
 - Administration, étape 2 : quand le test WebDAV ne peut pas se faire (adresse ou mot de passe manquant), l'appli le dit au lieu de l'ignorer en silence.
