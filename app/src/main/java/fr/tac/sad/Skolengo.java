@@ -417,7 +417,7 @@ public class Skolengo extends JobService {
 
     private static JSONObject rel1(JSONObject o, String name, Map<String, JSONObject> inc) {
         JSONObject r = o == null ? null : o.optJSONObject("relationships");
-        JSONObject d = r == null || r.optJSONObject(name) == null ? null : r.getJSONObject(name).optJSONObject("data");
+        JSONObject d = r == null || r.optJSONObject(name) == null ? null : r.optJSONObject(name).optJSONObject("data");
         return d == null ? null : inc.get(d.optString("type") + "/" + d.optString("id"));
     }
 
