@@ -710,6 +710,24 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** Réglages de l'administration (adresse DSM, compte admin, adresse WebDAV, dossier, groupe, code de partage), chiffrés par Android. */
+        @JavascriptInterface
+        public String synoCfgGet() {
+            if (!BuildConfig.ADMIN) return "{}";
+            String v = Vault.getSecret(MainActivity.this, "admin_cfg");
+            return v == null ? "{}" : v;
+        }
+
+        @JavascriptInterface
+        public void synoCfgSave(String json) {
+            if (!BuildConfig.ADMIN) return;
+            try {
+                new JSONObject(json);
+                Vault.putSecret(MainActivity.this, "admin_cfg", json);
+            } catch (Exception ignored) {
+            }
+        }
+
         /** Une connexion administrateur est-elle encore ouverte (15 min) pour cette adresse et ce compte ? */
         @JavascriptInterface
         public boolean synoHasSession(String dsm, String admin) {

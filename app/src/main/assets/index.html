@@ -398,7 +398,7 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
 </main>
 
 <main id="reglages" class="hidden">
-  <button class="helpcta hidden" id="adminCta" type="button" data-go="admin"><span>🛠️</span><span><b>Administration</b><small>Étape 1 : connexion administrateur au NAS</small></span><span>›</span></button>
+  <button class="helpcta hidden" id="adminCta" type="button" data-go="admin"><span>🛠️</span><span><b>Administration</b><small>Ajouter ou retirer des personnes du covoiturage</small></span><span>›</span></button>
   <button class="helpcta" type="button" data-go="aide"><span>❓</span><span><b>Aide</b><small>Comment tout régler, étape par étape</small></span><span>›</span></button>
   <section class="card cat cat-violet">
     <h2>🎨 Couleurs de l'appli</h2>
@@ -763,67 +763,54 @@ Mardi
 
 <main id="admin" class="hidden">
   <section class="card cat cat-violet">
-    <h2>🔌 Étape 1 : connexion au NAS</h2>
-    <p class="muted" style="margin:0 0 6px">Vérifie seulement que l'appli arrive à se connecter à DSM avec ton compte administrateur. Rien n'est modifié sur le NAS.</p>
-    <label for="st_dsm">Adresse de DSM (IP locale, port HTTPS)</label><input id="st_dsm" type="text" autocapitalize="off" inputmode="url" placeholder="https://192.168.1.10:5001">
-    <div class="row"><div><label for="st_admin">Compte administrateur</label><input id="st_admin" type="text" autocapitalize="off" autocomplete="off"></div>
-      <div><label for="st_mdp">Mot de passe</label><input id="st_mdp" type="password" autocomplete="off"></div></div>
-    <label for="st_otp">Code 2 étapes (si activé)</label><input id="st_otp" type="text" inputmode="numeric" autocomplete="off">
-    <div id="stSess" class="hidden" style="margin-top:12px;padding:8px 12px;border-radius:12px;background:rgba(30,150,90,.10);font-size:14px">🔓 Connecté au NAS : la connexion reste ouverte 15 minutes après la dernière action (en mémoire seulement). <button class="btn btn-ghost btn-small" id="stOut" type="button" style="margin-left:6px">Se déconnecter</button></div>
-    <button class="btn btn-primary" id="stGo" type="button" style="margin-top:14px">Tester la connexion</button>
-    <p class="muted" style="margin:8px 0 0;font-size:12px">Le mot de passe n'est jamais enregistré : il sert pour ce test, puis l'appli se déconnecte de DSM.</p>
-    <div id="stLog" class="hidden" style="margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(132,84,214,.08);font-size:14px;line-height:1.5"></div>
+    <h2>🔌 Connexion au NAS</h2>
+    <div id="adForm">
+      <label for="ad_dsm">Adresse de DSM</label><input id="ad_dsm" type="text" autocapitalize="off" inputmode="url" placeholder="https://192.168.1.10:5001">
+      <div class="row"><div><label for="ad_admin">Compte administrateur</label><input id="ad_admin" type="text" autocapitalize="off" autocomplete="off"></div>
+        <div><label for="ad_mdp">Mot de passe</label><input id="ad_mdp" type="password" autocomplete="off"></div></div>
+      <label for="ad_otp">Code 2 étapes (si activé)</label><input id="ad_otp" type="text" inputmode="numeric" autocomplete="off">
+      <button class="btn btn-primary" id="adConnect" type="button" style="margin-top:14px">Se connecter</button>
+      <p class="muted" style="margin:8px 0 0;font-size:12px">Le mot de passe n'est jamais enregistré. La connexion reste ouverte 15 minutes après la dernière action.</p>
+    </div>
+    <div id="adOn" class="hidden" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <span style="flex:1">🔓 Connecté en tant que <b id="adWho"></b></span>
+      <button class="btn btn-ghost btn-small" id="adOff" type="button">Se déconnecter</button>
+    </div>
+    <div id="adConnLog" class="hidden" style="margin-top:10px;font-size:14px;line-height:1.5"></div>
   </section>
-  <section class="card cat cat-indigo">
-    <h2>🔍 Étapes 2 et 3 : droits d'un compte</h2>
-    <p class="muted" style="margin:0 0 6px"><b>Vérifier</b> lit, sans rien modifier, les droits <b>réels</b> du compte sur le dossier : permissions normales, celles de ses groupes et les autorisations de partage avancées. <b>Corriger</b> met le compte dans le groupe et donne la Lecture/Écriture au groupe (permissions normales et avancées), puis revérifie. Utilise la connexion administrateur ci-dessus.</p>
-    <div class="row"><div><label for="in_compte">Compte à vérifier</label><input id="in_compte" type="text" autocapitalize="off" autocomplete="off" placeholder="covoitclaire"></div>
-      <div><label for="in_dossier">Dossier du covoiturage</label><input id="in_dossier" type="text" autocapitalize="off" placeholder="Covoiturage"></div></div>
-    <label for="in_groupe">Groupe du covoiturage</label><input id="in_groupe" type="text" autocapitalize="off" placeholder="Covoiturage">
-    <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Tester aussi la connexion WebDAV de ce compte (facultatif)</summary>
-      <p class="muted" style="margin:6px 0;font-size:13px">L'appli se connecte avec le compte lui-même, comme le ferait son téléphone pour le covoiturage. Recopie l'adresse de Réglages › Covoiturage de ton appli habituelle (vide = celle des réglages du covoiturage de cette appli admin, s'il y en a).</p>
-      <label for="in_dav">Adresse WebDAV</label><input id="in_dav" type="text" autocapitalize="off" inputmode="url">
-      <label for="in_davPwd">Mot de passe de ce compte</label><input id="in_davPwd" type="password" autocomplete="off">
-      <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="in_write" style="width:auto"> Tester l'écriture (un petit fichier test est créé puis supprimé aussitôt)</label>
-    </details>
-    <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="in_restrict" style="width:auto"> En corrigeant, limiter aussi ce compte au seul WebDAV (DSM, File Station, Photos… refusés)</label>
-    <div class="row" style="margin-top:14px"><button class="btn btn-ghost" id="inGo" type="button">Vérifier les droits</button>
-      <button class="btn btn-primary" id="inFix" type="button">🔧 Corriger les droits</button></div>
-    <div id="inLog" class="hidden" style="margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(79,91,213,.08);font-size:14px;line-height:1.5"></div>
-  </section>
+
   <section class="card cat cat-vert">
-    <h2>➕ Étape 4 : créer un compte</h2>
-    <p class="muted" style="margin:0 0 6px">Crée le compte sur le NAS, le met dans le groupe du covoiturage, règle ses droits sur le dossier (comme l'étape 3), puis teste la connexion WebDAV et l'écriture avec lui. Utilise la connexion administrateur, le dossier, le groupe et l'adresse WebDAV indiqués plus haut.</p>
-    <div class="row"><div><label for="pv_compte">Nom du compte</label><input id="pv_compte" type="text" autocapitalize="off" autocomplete="off" placeholder="covoitprenom"></div>
-      <div><label for="pv_nom">Pour qui (prénom)</label><input id="pv_nom" type="text" autocomplete="off" placeholder="Claire"></div></div>
-    <label for="pv_mdp">Mot de passe du compte</label>
-    <div class="row"><div><input id="pv_mdp" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
-      <div style="flex:0 0 auto"><button class="btn btn-ghost" id="pvGen" type="button">🎲 Nouveau</button></div></div>
-    <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="pv_restrict" checked style="width:auto"> Limiter ce compte au seul WebDAV (recommandé)</label>
-    <button class="btn btn-primary" id="pvGo" type="button" style="margin-top:14px">Créer le compte</button>
-    <div id="pvLog" class="hidden" style="margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(30,150,90,.08);font-size:14px;line-height:1.5"></div>
+    <h2>➕ Ajouter une personne</h2>
+    <p class="muted" style="margin:0 0 6px">Tape son prénom : l'appli crée son compte sur le NAS, règle tout, vérifie que ça marche et prépare le fichier à lui envoyer.</p>
+    <div class="row"><div><input id="ad_prenom" type="text" autocomplete="off" placeholder="Prénom, ex. Claire"></div>
+      <div style="flex:0 0 auto"><button class="btn btn-primary" id="adAdd" type="button">Ajouter</button></div></div>
+    <div id="adAddOut" class="hidden" style="margin-top:12px"></div>
   </section>
-  <section class="card cat cat-ambre">
-    <h2>📦 Étape 5b : fichier de profil</h2>
-    <p class="muted" style="margin:0 0 6px">Fabrique un fichier chiffré à envoyer à la personne. Elle l'importe dans son appli (Réglages › Sécurité et sauvegarde › Importer un profil) avec le mot de passe du fichier : son covoiturage est réglé d'un coup. Rempli automatiquement après une création à l'étape 4.</p>
-    <label for="pf_nom">Prénom affiché dans le covoiturage</label><input id="pf_nom" type="text" autocomplete="off" placeholder="Claire">
-    <label for="pf_dav">Adresse WebDAV du NAS</label><input id="pf_dav" type="text" autocapitalize="off" inputmode="url" placeholder="celle de Réglages › Covoiturage de ResaSAD">
-    <div class="row"><div><label for="pf_compte">Compte Synology (identifiant)</label><input id="pf_compte" type="text" autocapitalize="off" autocomplete="off" placeholder="covoitclaire"></div>
-      <div><label for="pf_dossier">Dossier</label><input id="pf_dossier" type="text" autocapitalize="off" placeholder="Covoiturage"></div></div>
-    <label for="pf_mdp">Mot de passe du compte Synology</label><input id="pf_mdp" type="text" autocapitalize="off" autocomplete="off" spellcheck="false">
-    <label for="pf_code">Code de partage du covoiturage</label><input id="pf_code" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="celui de Réglages › Covoiturage">
-    <p class="muted" style="margin:4px 0 0;font-size:12px">Le même pour tout le monde : il chiffre les données du covoiturage. Tu le trouves dans ton appli habituelle (Réglages › Covoiturage › Afficher le code).</p>
-    <label for="pf_pwd">Mot de passe du fichier</label>
-    <div class="row"><div><input id="pf_pwd" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
-      <div style="flex:0 0 auto"><button class="btn btn-ghost" id="pfGen" type="button">🎲 Nouveau</button></div></div>
-    <p class="muted" style="margin:4px 0 0;font-size:12px">Envoie-le par un autre moyen que le fichier (par exemple de vive voix ou par SMS).</p>
-    <button class="btn btn-primary" id="pfGo" type="button" style="margin-top:14px">📦 Enregistrer le fichier de profil</button>
-  </section>
+
   <section class="card cat cat-rose">
-    <h2>👥 Étape 5c : comptes du covoiturage</h2>
-    <p class="muted" style="margin:0 0 6px">Liste les comptes du groupe du covoiturage (indiqué aux étapes 2 et 3). Pour chacun : nouveau mot de passe (puis fichier de profil à renvoyer) ou suppression. Les comptes administrateurs ne sont jamais modifiés.</p>
-    <button class="btn btn-primary" id="mgList" type="button" style="margin-top:6px">Afficher les comptes</button>
-    <div id="mgOut" class="hidden" style="margin-top:12px"></div>
+    <h2>👥 Personnes du covoiturage</h2>
+    <div id="adList"><p class="muted" style="margin:0">Connecte-toi pour voir la liste.</p></div>
+  </section>
+
+  <section class="card cat cat-gris">
+    <details id="adCfgBox"><summary style="cursor:pointer;font-weight:700">⚙️ Réglages du covoiturage</summary>
+      <p class="muted" style="margin:8px 0 6px">Les mêmes pour tout le monde. Recopie-les depuis ton appli habituelle (Réglages › Covoiturage). Ils sont enregistrés, chiffrés, dans cette appli.</p>
+      <label for="ad_dav">Adresse WebDAV du NAS</label><input id="ad_dav" type="text" autocapitalize="off" inputmode="url" placeholder="https://…:5006">
+      <label for="ad_code">Code de partage</label><input id="ad_code" type="text" autocapitalize="off" autocomplete="off" spellcheck="false">
+      <div class="row"><div><label for="ad_dossier">Dossier</label><input id="ad_dossier" type="text" autocapitalize="off" placeholder="Covoiturage"></div>
+        <div><label for="ad_groupe">Groupe</label><input id="ad_groupe" type="text" autocapitalize="off" placeholder="Covoiturage"></div></div>
+    </details>
+  </section>
+
+  <section class="card cat cat-indigo">
+    <details><summary style="cursor:pointer;font-weight:700">🛠️ Dépannage d'un compte</summary>
+      <p class="muted" style="margin:8px 0 6px">Si quelqu'un n'arrive pas à enregistrer dans le covoiturage : vérifie ses droits réels sur le dossier, puis corrige-les en un geste. Avec son mot de passe, l'appli teste aussi la connexion et l'écriture comme son téléphone.</p>
+      <div class="row"><div><label for="dp_compte">Compte</label><input id="dp_compte" type="text" autocapitalize="off" autocomplete="off"></div>
+        <div><label for="dp_mdp">Son mot de passe (facultatif)</label><input id="dp_mdp" type="password" autocomplete="off"></div></div>
+      <div class="row" style="margin-top:12px"><button class="btn btn-ghost" id="dpCheck" type="button">Vérifier</button>
+        <button class="btn btn-primary" id="dpFix" type="button">🔧 Corriger</button></div>
+      <div id="dpOut" class="hidden" style="margin-top:12px;font-size:14px;line-height:1.5"></div>
+    </details>
   </section>
 </main>
 
@@ -1480,7 +1467,7 @@ var VIEWS = {
   "reglages": {title: "Réglages", sub: "Tous les réglages de l'appli", show: ["reglages"]},
   "aide": {title: "Aide", sub: "Comment régler l'appli", show: ["aide"]},
   "edt": {title: "Emploi du temps", sub: "Les cours, jour par jour", show: ["edt"]},
-  "admin": {title: "Administration", sub: "Connexion administrateur au NAS", show: ["admin"]}
+  "admin": {title: "Administration", sub: "Personnes du covoiturage", show: ["admin"]}
 };
 function route_(){
   var key = location.hash.replace("#", "");
@@ -1820,142 +1807,220 @@ window.__textFileDone = function(t){
 $("edtAB").querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){ edtL = b.dataset.w; edtRender(); }); });
 window.addEventListener("hashchange", function(){ if(location.hash === "#edt"){ edtSel = null; edtRender(); } });
 if(location.hash === "#edt") edtRender();
-/* --- Version administrateur, étape 1 : test de la connexion au NAS --- */
+/* --- Version administrateur : ajout simple des personnes du covoiturage --- */
 function dsmUrl(v){
   v = (v || "").trim(); if(!v) return "";
   var http = v.match(/^http:\/\/([^\/:]+)(?::(\d+))?/i);   // adresse http:// du navigateur → HTTPS (5000 → 5001)
   if(http) return "https://" + http[1] + ":" + (!http[2] || http[2] === "5000" || http[2] === "80" ? "5001" : http[2]) + "/";
   if(!/^https:\/\//i.test(v)) v = "https://" + v;
-  var m = v.match(/^(https:\/\/[^\/:]+)(:\d+)?/i); if(!m) return "";
-  return m[1] + (m[2] || ":5001") + "/";
+  var mm = v.match(/^(https:\/\/[^\/:]+)(:\d+)?/i); if(!mm) return "";
+  return mm[1] + (mm[2] || ":5001") + "/";
 }
-if(window.Android && window.Android.isAdmin && window.Android.isAdmin()){
-  $("adminCta").classList.remove("hidden");
-  try{ var stP = JSON.parse(window.Android.getPref("syno_admin") || "{}"); $("st_dsm").value = stP.dsm || ""; $("st_admin").value = stP.admin || ""; }catch(e){}
+function adRand(n, A){ A = A || "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"; var o = "", b = new Uint32Array(n);
+  try{ crypto.getRandomValues(b); }catch(e){ for(var i = 0; i < n; i++) b[i] = Math.floor(Math.random() * 4294967296); }
+  for(var j = 0; j < n; j++) o += A[b[j] % A.length]; return o; }
+function adPwd(){ var p = adRand(16); return /[A-Z]/.test(p) && /[a-z]/.test(p) && /[0-9]/.test(p) ? p : adPwd(); }
+function adFilePwd(){ return adRand(10, "abcdefghijkmnpqrstuvwxyz23456789"); }
+function adSlug(t){ return (t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, ""); }
+var AD = {cfg: {}};
+function adCfgLoad(){
+  var c = {}; try{ c = JSON.parse(window.Android.synoCfgGet() || "{}"); }catch(e){}
+  if(!c.dsm){ try{ var o = JSON.parse(window.Android.getPref("syno_admin") || "{}"); c.dsm = o.dsm || ""; c.admin = o.admin || ""; c.dav = c.dav || o.dav || ""; c.dossier = c.dossier || o.dossier || ""; c.groupe = c.groupe || o.groupe || ""; }catch(e){} }
+  try{ if(!c.dav || !c.code){ var cv = JSON.parse(window.Android.carpoolSettings() || "{}"); if(!c.dav) c.dav = cv.adresse || ""; if(!c.dossier) c.dossier = cv.dossier || "";
+    if(!c.code && cv.code) c.code = window.Android.carpoolShowCode() || ""; } }catch(e){}
+  AD.cfg = c;
+  $("ad_dsm").value = c.dsm || ""; $("ad_admin").value = c.admin || ""; $("ad_dav").value = c.dav || ""; $("ad_code").value = c.code || "";
+  $("ad_dossier").value = c.dossier || ""; $("ad_groupe").value = c.groupe || "";
+  if(!c.dav || !c.code) $("adCfgBox").open = true;
 }
-function stHas(){ try{ return !!window.Android.synoHasSession(dsmUrl($("st_dsm").value), $("st_admin").value.trim()); }catch(e){ return false; } }
-function adminReady(a){ return a.dsm && a.admin && (a.motDePasse || stHas()); }
-function stSess(){ var on = stHas(); $("stSess").classList.toggle("hidden", !on); }
-$("stOut").addEventListener("click", function(){ try{ window.Android.synoLogout(); }catch(e){} $("st_mdp").value = ""; setTimeout(stSess, 300); });
-setInterval(function(){ if(location.hash === "#admin") stSess(); }, 30000);
-window.addEventListener("hashchange", function(){ if(location.hash === "#admin") setTimeout(stSess, 50); });
-function stGo(){
-  var a = {dsm: dsmUrl($("st_dsm").value), admin: $("st_admin").value.trim(), motDePasse: $("st_mdp").value, otp: $("st_otp").value.trim()};
+function adCfgSave(){
+  var c = {dsm: $("ad_dsm").value.trim(), admin: $("ad_admin").value.trim(), dav: $("ad_dav").value.trim(), code: $("ad_code").value.trim(),
+    dossier: $("ad_dossier").value.trim(), groupe: $("ad_groupe").value.trim()};
+  AD.cfg = c; try{ window.Android.synoCfgSave(JSON.stringify(c)); }catch(e){}
+}
+["ad_dav", "ad_code", "ad_dossier", "ad_groupe"].forEach(function(id){ $(id).addEventListener("change", adCfgSave); });
+function adBase(){
+  return {dsm: dsmUrl($("ad_dsm").value), admin: $("ad_admin").value.trim(), motDePasse: $("ad_mdp").value, otp: $("ad_otp").value.trim(),
+    dossier: AD.cfg.dossier || "Covoiturage", groupe: AD.cfg.groupe || "Covoiturage", davAdresse: AD.cfg.dav || ""};
+}
+function adHas(){ try{ return !!window.Android.synoHasSession(dsmUrl($("ad_dsm").value), $("ad_admin").value.trim()); }catch(e){ return false; } }
+function adShowConn(){
+  var on = adHas();
+  $("adForm").classList.toggle("hidden", on); $("adOn").classList.toggle("hidden", !on); $("adWho").textContent = $("ad_admin").value.trim();
+  if(!on && AD.listed){ AD.listed = false; $("adList").innerHTML = '<p class="muted" style="margin:0">Connecte-toi pour voir la liste.</p>'; }
+}
+function adNeedConn(){ if(adHas()) return false; alert("Connecte-toi d'abord au NAS (en haut)."); $("ad_mdp").focus(); return true; }
+function adNeedCfg(){
+  adCfgSave();
+  if(AD.cfg.dav && AD.cfg.code) return false;
+  $("adCfgBox").open = true; alert("Remplis d'abord les réglages du covoiturage (adresse WebDAV et code de partage), en bas de la page."); return true;
+}
+function adJournal(r){ return (r.journal || []).map(function(l){ return "<div>" + esc(l) + "</div>"; }).join(""); }
+function adDetails(r){ var j = adJournal(r); return j ? '<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Détails</summary><div style="font-size:13px;line-height:1.5;margin-top:4px">' + j + "</div></details>" : ""; }
+
+/* connexion */
+function adConnect(){
+  var a = adBase();
   if(!a.dsm){ alert("Indique l'adresse de DSM, par ex. https://192.168.1.10:5001"); return; }
-  if(!a.admin || (!a.motDePasse && !stHas())){ alert("Indique le compte administrateur et son mot de passe."); return; }
-  try{ var P0 = JSON.parse(window.Android.getPref("syno_admin") || "{}"); P0.dsm = $("st_dsm").value.trim(); P0.admin = a.admin; window.Android.setPref("syno_admin", JSON.stringify(P0)); }catch(e){}
-  $("stGo").disabled = true; $("stGo").textContent = "Connexion au NAS…";
-  $("stLog").classList.remove("hidden"); $("stLog").innerHTML = "⏳ Test en cours…";
+  if(!a.admin || !a.motDePasse){ alert("Indique le compte administrateur et son mot de passe."); return; }
+  adCfgSave(); AD.wait = "connect";
+  $("adConnect").disabled = true; $("adConnect").textContent = "Connexion…";
+  $("adConnLog").classList.add("hidden");
   window.Android.synoTest(JSON.stringify(a));
 }
-$("stGo").addEventListener("click", stGo);
+$("adConnect").addEventListener("click", adConnect);
+$("ad_mdp").addEventListener("keydown", function(e){ if(e.key === "Enter") adConnect(); });
+$("adOff").addEventListener("click", function(){ try{ window.Android.synoLogout(); }catch(e){} setTimeout(adShowConn, 300); });
 window.__synoTest = function(json){
-  setTimeout(stSess, 50);
-  $("stGo").disabled = false; $("stGo").textContent = "Tester la connexion";
+  $("adConnect").disabled = false; $("adConnect").textContent = "Se connecter";
   var r = {}; try{ r = JSON.parse(json); }catch(e){ r = {ok: false, erreur: "réponse illisible"}; }
-  if(!r.ok && window.offerTrust(r, stGo)){ $("stLog").innerHTML = "🔐 Certificat accepté, nouvel essai…"; return; }
-  if(r.dsm && dsmUrl($("st_dsm").value) !== r.dsm) $("st_dsm").value = r.dsm.replace(/\/$/, "");
-  $("st_otp").value = "";
-  var head = r.ok ? (r.admin ? "<b>✅ Étape 1 réussie : connexion administrateur OK.</b>" : "<b>⚠️ Connexion OK, mais sans droits administrateur.</b>")
-    : "<b>❌ Échec de la connexion.</b>";
-  var lines = (r.journal || []).map(function(l){ return "<div>" + esc(l) + "</div>"; }).join("");
-  if(!r.ok && !(r.journal || []).length) lines = "<div>" + esc(r.erreur || "erreur inconnue") + "</div>";
-  $("stLog").innerHTML = head + '<div style="margin-top:6px">' + lines + "</div>";
+  if(!r.ok && window.offerTrust(r, adConnect)) return;
+  $("ad_mdp").value = ""; $("ad_otp").value = "";
+  if(r.dsm && dsmUrl($("ad_dsm").value) !== r.dsm){ $("ad_dsm").value = r.dsm.replace(/\/$/, ""); adCfgSave(); }
+  if(r.ok && r.admin){ adShowConn(); adLoadList(); return; }
+  adShowConn();
+  $("adConnLog").classList.remove("hidden");
+  $("adConnLog").innerHTML = "<b>" + (r.ok ? "⚠️ Ce compte n'a pas les droits administrateur." : "❌ Connexion impossible.") + "</b>" + (adJournal(r) || "<div>" + esc(r.erreur || "") + "</div>");
 };
-function inGo(fix){
-  fix = fix === true;
-  var a = {corriger: fix, restreindre: fix && $("in_restrict").checked, groupe: $("in_groupe").value.trim() || "Covoiturage", dsm: dsmUrl($("st_dsm").value), admin: $("st_admin").value.trim(), motDePasse: $("st_mdp").value, otp: $("st_otp").value.trim(),
-    compte: $("in_compte").value.trim(), dossier: $("in_dossier").value.trim() || "Covoiturage",
-    davAdresse: $("in_dav").value.trim(), davMesReglages: true, davMotDePasse: $("in_davPwd").value, ecriture: $("in_write").checked};
-  if(!adminReady(a)){ alert("Connecte-toi d'abord à l'étape 1 : adresse, compte et mot de passe administrateur (la connexion reste ouverte 15 minutes)."); return; }
-  if(!a.compte){ alert("Indique le compte à vérifier, par ex. covoitclaire."); return; }
-  if(fix && !confirm("Corriger les droits de « " + a.compte + " » sur « " + a.dossier + " » ?\n\nLe compte sera mis dans le groupe « " + a.groupe + " », et ce groupe recevra la Lecture/Écriture sur le dossier (permissions normales et, si elles sont activées, avancées)." + (a.restreindre ? "\n\nIl sera aussi limité au seul WebDAV." : ""))) return;
-  try{ var P = JSON.parse(window.Android.getPref("syno_admin") || "{}"); P.compte = a.compte; P.dossier = $("in_dossier").value.trim(); P.groupe = $("in_groupe").value.trim(); P.dav = a.davAdresse;
-    window.Android.setPref("syno_admin", JSON.stringify(P)); }catch(e){}
-  $("inGo").disabled = true; $("inFix").disabled = true; (fix ? $("inFix") : $("inGo")).textContent = fix ? "Correction…" : "Lecture des droits…";
-  $("inLog").classList.remove("hidden"); $("inLog").innerHTML = fix ? "⏳ Correction en cours…" : "⏳ Lecture en cours…";
-  inLast = fix;
-  window.Android.synoInspect(JSON.stringify(a));
+
+/* liste des personnes */
+function adLoadList(){
+  if(!adHas()) return;
+  $("adList").innerHTML = '<p class="muted" style="margin:0">⏳ Lecture…</p>';
+  AD.wait = "list"; window.Android.synoManage(JSON.stringify(Object.assign(adBase(), {op: "list"})));
 }
-var inLast = false;
-$("inGo").addEventListener("click", function(){ inGo(false); });
-$("inFix").addEventListener("click", function(){ inGo(true); });
-(function(){ try{ var P = JSON.parse(window.Android.getPref("syno_admin") || "{}"); $("in_compte").value = P.compte || ""; $("in_dossier").value = P.dossier || ""; $("in_dav").value = P.dav || ""; $("in_groupe").value = P.groupe || ""; }catch(e){} })();
-var DROIT = {rw: "Lecture/Écriture", ro: "Lecture seule", na: "Pas d'accès", "-": "—", "?": "?"};
-window.__synoInspect = function(json){
-  setTimeout(stSess, 50);
-  $("inGo").disabled = false; $("inGo").textContent = "Vérifier les droits"; $("inFix").disabled = false; $("inFix").textContent = "🔧 Corriger les droits";
-  var r = {}; try{ r = JSON.parse(json); }catch(e){ r = {ok: false, erreur: "réponse illisible"}; }
-  if(!r.ok && window.offerTrust(r, function(){ inGo(inLast); })){ $("inLog").innerHTML = "🔐 Certificat accepté, nouvel essai…"; return; }
-  $("st_otp").value = ""; $("in_davPwd").value = "";
-  var lines = (r.journal || []).map(function(l){ return "<div>" + esc(l) + "</div>"; }).join("");
-  if(!r.ok && !(r.journal || []).length) lines = "<div>❌ " + esc(r.erreur || "erreur inconnue") + "</div>";
-  var tab = "";
-  if((r.droits || []).length){
-    tab = '<div style="margin-top:10px;font-weight:700">Droits réels sur tous les dossiers</div><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:4px">'
-      + '<tr style="text-align:left;color:var(--muted)"><th>Dossier</th><th>Compte</th><th>Groupes</th><th>Réel</th></tr>'
-      + r.droits.map(function(d){ var ok = d.effectif === "rw" ? "✅ " : d.effectif === "ro" ? "👁️ " : d.effectif === "na" ? "⛔ " : "";
-        return "<tr><td>" + esc(d.dossier) + (d.avancees ? " 🔒" : "") + "</td><td>" + esc(DROIT[d.direct] || "?") + "</td><td>" + esc(DROIT[d.groupes] || d.groupes || "?") + "</td><td><b>" + ok + esc(DROIT[d.effectif] || "?") + "</b></td></tr>"; }).join("")
-      + "</table>" + (r.droits.some(function(d){ return d.avancees; }) ? '<div class="muted" style="font-size:12px;margin-top:4px">🔒 = autorisations de partage avancées activées (elles s\'ajoutent à ces permissions).</div>' : "");
-  }
-  $("inLog").innerHTML = (r.ok ? "<b>Résultat</b>" : "<b>❌ Échec</b>") + '<div style="margin-top:6px">' + lines + "</div>" + tab;
-};
-window.addEventListener("hashchange", function(){ if(location.hash !== "#admin"){ try{ $("mgOut").innerHTML = ""; $("mgOut").classList.add("hidden"); mgNewPwd = ""; $("pf_mdp").value = ""; $("st_mdp").value = ""; $("in_davPwd").value = ""; $("pvLog").innerHTML = ""; $("pvLog").classList.add("hidden"); window.__pvTxt = ""; }catch(e){} } });
-function pvPwd(){
-  var A = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", out = "", b = new Uint32Array(16);
-  try{ crypto.getRandomValues(b); }catch(e){ for(var i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 4294967296); }
-  for(var j = 0; j < 16; j++) out += A[b[j] % A.length];
-  return /[A-Z]/.test(out) && /[a-z]/.test(out) && /[0-9]/.test(out) ? out : pvPwd();
+function adFirst(desc){ var mm = /^Covoiturage\s*:\s*(.+)$/i.exec(desc || ""); return mm ? mm[1].trim() : ""; }
+function adRenderList(r){
+  AD.listed = true;
+  if(!r.ok){ $("adList").innerHTML = "<p>❌ " + esc(r.erreur || "échec") + "</p>"; return; }
+  var c = (r.comptes || []).filter(function(u){ return !u.admin; });
+  if(!c.length){ $("adList").innerHTML = '<p class="muted" style="margin:0">Personne pour l\'instant.</p>'; return; }
+  $("adList").innerHTML = c.map(function(u){
+    var who = adFirst(u.description) || u.nom;
+    return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.06)"><div style="flex:1;min-width:0"><b>' + esc(who) + '</b><div class="muted" style="font-size:12px">' + esc(u.nom)
+      + (u.desactive ? " · désactivé" : "") + '</div></div><button class="btn btn-ghost btn-small" type="button" data-adfile="' + esc(u.nom) + '" data-adwho="' + esc(who) + '">📦 Nouveau fichier</button>'
+      + '<button class="btn btn-ghost btn-small" type="button" data-addel="' + esc(u.nom) + '" data-adwho="' + esc(who) + '">🗑️</button></div>';
+  }).join("");
+  $("adList").querySelectorAll("[data-adfile]").forEach(function(b){ b.addEventListener("click", function(){ adNewFile(b.getAttribute("data-adfile"), b.getAttribute("data-adwho")); }); });
+  $("adList").querySelectorAll("[data-addel]").forEach(function(b){ b.addEventListener("click", function(){ adDelete(b.getAttribute("data-addel"), b.getAttribute("data-adwho")); }); });
 }
-$("pv_mdp").value = pvPwd();
-$("pvGen").addEventListener("click", function(){ $("pv_mdp").value = pvPwd(); });
-$("pv_nom").addEventListener("input", function(){
-  if($("pv_compte").dataset.touched) return;
-  var n = $("pv_nom").value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
-  $("pv_compte").value = n ? "covoit" + n : "";
-});
-$("pv_compte").addEventListener("input", function(){ $("pv_compte").dataset.touched = "1"; });
-function pvGo(){
-  var a = {dsm: dsmUrl($("st_dsm").value), admin: $("st_admin").value.trim(), motDePasse: $("st_mdp").value, otp: $("st_otp").value.trim(),
-    compte: $("pv_compte").value.trim(), compteMdp: $("pv_mdp").value, description: "Covoiturage" + ($("pv_nom").value.trim() ? " : " + $("pv_nom").value.trim() : ""),
-    dossier: $("in_dossier").value.trim() || "Covoiturage", groupe: $("in_groupe").value.trim() || "Covoiturage", davAdresse: $("in_dav").value.trim(),
-    restreindre: $("pv_restrict").checked};
-  if(!adminReady(a)){ alert("Connecte-toi d'abord à l'étape 1 : adresse, compte et mot de passe administrateur (la connexion reste ouverte 15 minutes)."); return; }
-  if(!/^[a-z0-9][a-z0-9._-]{2,31}$/i.test(a.compte)){ alert("Nom du compte : 3 à 32 caractères, lettres, chiffres, point, tiret ou souligné (sans espace ni accent)."); return; }
-  if(a.compteMdp.length < 10){ alert("Mot de passe du compte : au moins 10 caractères."); return; }
-  if(!confirm("Créer le compte « " + a.compte + " » sur le NAS, le mettre dans le groupe « " + a.groupe + " » et lui donner la Lecture/Écriture sur « " + a.dossier + " »" + (a.restreindre ? ", limité au seul WebDAV" : "") + " ?")) return;
-  $("pvGo").disabled = true; $("pvGo").textContent = "Création…";
-  $("pvLog").classList.remove("hidden"); $("pvLog").innerHTML = "⏳ Création en cours…";
-  window.Android.synoProvision(JSON.stringify(a));
+
+/* ajouter une personne : compte, groupe, droits, WebDAV seul, test, puis fichier de profil */
+function adAdd(){
+  var who = $("ad_prenom").value.trim();
+  if(!who){ alert("Tape le prénom de la personne."); return; }
+  if(adNeedConn() || adNeedCfg()) return;
+  var base = "covoit" + adSlug(who); if(base.length < 7){ alert("Prénom trop court ou sans lettres."); return; }
+  AD.add = {who: who, base: base, n: 1, pwd: adPwd()};
+  adAddTry();
 }
-$("pvGo").addEventListener("click", pvGo);
+function adAddTry(){
+  var t = AD.add; t.compte = t.n === 1 ? t.base : t.base + t.n;
+  $("adAdd").disabled = true; $("adAddOut").classList.remove("hidden");
+  $("adAddOut").innerHTML = "⏳ Création du compte de " + esc(t.who) + "…";
+  AD.wait = "add";
+  window.Android.synoProvision(JSON.stringify(Object.assign(adBase(), {compte: t.compte, compteMdp: t.pwd, description: "Covoiturage : " + t.who, restreindre: true})));
+}
+$("adAdd").addEventListener("click", adAdd);
+$("ad_prenom").addEventListener("keydown", function(e){ if(e.key === "Enter") adAdd(); });
 window.__synoProvision = function(json){
-  setTimeout(stSess, 50);
-  $("pvGo").disabled = false; $("pvGo").textContent = "Créer le compte";
   var r = {}; try{ r = JSON.parse(json); }catch(e){ r = {ok: false, erreur: "réponse illisible"}; }
-  if(!r.ok && window.offerTrust(r, pvGo)){ $("pvLog").innerHTML = "🔐 Certificat accepté, nouvel essai…"; return; }
-  $("st_otp").value = "";
-  var lines = (r.journal || []).map(function(l){ return "<div>" + esc(l) + "</div>"; }).join("");
-  if(!r.ok && !(r.journal || []).length) lines = "<div>❌ " + esc(r.erreur || "erreur inconnue") + "</div>";
-  var ids = "";
-  if(r.cree){
-    var dav = $("in_dav").value.trim();
-    try{ if(!dav){ var cv = JSON.parse(window.Android.carpoolSettings() || "{}"); dav = cv.adresse || ""; } }catch(e){}
-    var txt = "Covoiturage\nAdresse : " + (dav || "(celle du covoiturage)") + "\nIdentifiant : " + r.compte + "\nMot de passe : " + $("pv_mdp").value + "\nDossier : " + r.dossier + "\nCode de partage : " + ($("pf_code").value.trim() || "celui du covoiturage");
-    ids = '<div style="margin-top:10px;padding:10px;border-radius:12px;background:rgba(255,255,255,.7)"><b>À recopier dans Réglages › Covoiturage de la personne</b>'
-      + '<pre style="white-space:pre-wrap;font:14px/1.5 monospace;margin:6px 0">' + esc(txt) + '</pre>'
-      + '<button class="btn btn-ghost btn-small" type="button" id="pvCopy">📋 Copier</button></div>';
-    window.__pvTxt = txt;
+  var t = AD.add;
+  if(!r.ok && window.offerTrust(r, adAddTry)) return;
+  if(r.ok && !r.cree && t.n < 9 && (r.journal || []).some(function(l){ return /existe déjà/.test(l); })){ t.n++; adAddTry(); return; }
+  $("adAdd").disabled = false;
+  if(!r.ok || !r.cree){ $("adAddOut").innerHTML = "<b>❌ " + esc(t.who) + " n'a pas pu être ajouté(e).</b>" + adDetails(r) + (r.erreur ? "<div>" + esc(r.erreur) + "</div>" : ""); adShowConn(); return; }
+  var webdavOk = (r.journal || []).some(function(l){ return /écriture dans .* réussie/.test(l); });
+  t.ok = r.reel === "rw" && webdavOk; t.journal = r;
+  $("ad_prenom").value = "";
+  adLoadList();
+  adSaveFile(t, "add");
+};
+function adSaveFile(t, from){
+  t.filePwd = adFilePwd(); AD.file = t; AD.fileFrom = from;
+  var prof = {nom: t.who, adresse: AD.cfg.dav, identifiant: t.compte, motDePasse: t.pwd, dossier: AD.cfg.dossier || "Covoiturage", code: AD.cfg.code};
+  window.Android.profileExport(JSON.stringify(prof), t.filePwd, "profil-" + adSlug(t.who) + ".bin");
+}
+window.__profileDone = function(json){
+  var r = {}; try{ r = JSON.parse(json); }catch(e){}
+  var t = AD.file; if(!t) return;
+  var out = AD.fileFrom === "add" ? $("adAddOut") : $("adFileOut") || $("adAddOut");
+  var head = AD.fileFrom === "add"
+    ? (t.ok ? "<b>✅ " + esc(t.who) + " est ajouté(e) au covoiturage.</b>" : "<b>⚠️ Compte de " + esc(t.who) + " créé, mais le test final n'est pas complet</b> (voir Détails, ou utilise le Dépannage).")
+    : "<b>✅ Nouveau fichier pour " + esc(t.who) + ".</b> L'ancien ne fonctionne plus.";
+  if(r.annule || !r.ok){
+    out.innerHTML = head + '<p style="margin:8px 0">' + (r.annule ? "Le fichier n'a pas été enregistré." : "❌ Fichier : " + esc(r.erreur || "échec")) + '</p><button class="btn btn-primary btn-small" type="button" id="adRetryFile">📦 Enregistrer le fichier</button>' + adDetails(t.journal || {});
+    $("adRetryFile").addEventListener("click", function(){ adSaveFile(t, AD.fileFrom); });
+    return;
   }
-  $("pvLog").innerHTML = (r.cree ? (r.reel === "rw" ? "<b>✅ Compte créé et prêt.</b>" : "<b>⚠️ Compte créé, mais ses droits ne sont pas complets.</b>") : "<b>❌ Compte non créé</b>")
-    + '<div style="margin-top:6px">' + lines + "</div>" + ids;
-  if(r.cree){
-    $("pvCopy").addEventListener("click", function(){ try{ window.Android.copyText(window.__pvTxt); }catch(e){} alert("Copié."); });
-    $("pf_nom").value = $("pv_nom").value.trim(); $("pf_compte").value = r.compte; $("pf_mdp").value = $("pv_mdp").value; $("pf_dossier").value = r.dossier;
-    if(dav) $("pf_dav").value = dav;
-    $("pv_mdp").value = pvPwd(); $("pv_compte").value = ""; $("pv_nom").value = ""; delete $("pv_compte").dataset.touched;
+  out.innerHTML = head + '<div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.75)">'
+    + "<b>À faire :</b><ol style=\"margin:6px 0 0 18px;padding:0\"><li>Envoie à " + esc(t.who) + " le fichier <b>profil-" + esc(adSlug(t.who)) + ".bin</b> que tu viens d'enregistrer.</li>"
+    + "<li>Donne-lui à part ce mot de passe : <b style=\"font-size:18px;letter-spacing:1px\">" + esc(t.filePwd) + "</b></li>"
+    + "<li>Dans son appli : Réglages › Sécurité et sauvegarde › Importer un profil.</li></ol>"
+    + '<button class="btn btn-ghost btn-small" type="button" id="adCopyPwd" style="margin-top:8px">📋 Copier le mot de passe</button></div>' + adDetails(t.journal || {});
+  var fp = t.filePwd; $("adCopyPwd").addEventListener("click", function(){ try{ window.Android.copyText(fp); }catch(e){} alert("Copié."); });
+  t.pwd = ""; 
+};
+
+/* nouveau fichier (nouveau mot de passe) et suppression */
+function adNewFile(compte, who){
+  if(adNeedConn() || adNeedCfg()) return;
+  if(!confirm("Créer un nouveau fichier pour " + who + " ?\n\nSon mot de passe change : l'ancien fichier ne fonctionnera plus, il faudra importer le nouveau.")) return;
+  AD.renew = {who: who, compte: compte, pwd: adPwd()};
+  var old = document.getElementById("adFileOut"); if(old) old.remove();
+  $("adList").insertAdjacentHTML("beforeend", '<div id="adFileOut" style="margin-top:12px">⏳ Nouveau mot de passe pour ' + esc(who) + "…</div>");
+  AD.wait = "password";
+  window.Android.synoManage(JSON.stringify(Object.assign(adBase(), {op: "password", compte: compte, compteMdp: AD.renew.pwd})));
+}
+function adDelete(compte, who){
+  if(adNeedConn()) return;
+  if(!confirm("Retirer " + who + " du covoiturage ?\n\nSon compte « " + compte + " » est supprimé du NAS : son appli ne pourra plus lire ni écrire le covoiturage. Ça ne peut pas être annulé.")) return;
+  AD.wait = "delete"; AD.delWho = who;
+  window.Android.synoManage(JSON.stringify(Object.assign(adBase(), {op: "delete", compte: compte})));
+}
+window.__synoManage = function(json){
+  var r = {}; try{ r = JSON.parse(json); }catch(e){ r = {ok: false, erreur: "réponse illisible"}; }
+  if(!r.ok && window.offerTrust(r, adLoadList)) return;
+  adShowConn();
+  if(r.op === "list"){ adRenderList(r); return; }
+  if(r.op === "delete"){ alert(r.ok ? AD.delWho + " a été retiré(e) du covoiturage." : "❌ " + (r.erreur || "échec")); adLoadList(); return; }
+  if(r.op === "password"){
+    var box = $("adFileOut");
+    if(!r.ok){ if(box) box.innerHTML = "❌ " + esc(r.erreur || "échec") + adDetails(r); return; }
+    var t = AD.renew; t.ok = true; t.journal = r;
+    adSaveFile(t, "renew");
   }
 };
+
+/* dépannage */
+function dpRun(fix){
+  if(adNeedConn()) return;
+  var c = $("dp_compte").value.trim(); if(!c){ alert("Indique le compte."); return; }
+  adCfgSave();
+  if(fix && !confirm("Corriger les droits de « " + c + " » ? Il sera mis dans le groupe « " + (AD.cfg.groupe || "Covoiturage") + " », qui aura la Lecture/Écriture sur le dossier.")) return;
+  var a = Object.assign(adBase(), {compte: c, corriger: fix, restreindre: false, davMotDePasse: $("dp_mdp").value, ecriture: !!$("dp_mdp").value});
+  $("dpOut").classList.remove("hidden"); $("dpOut").innerHTML = fix ? "⏳ Correction…" : "⏳ Vérification…";
+  AD.dpFix = fix; window.Android.synoInspect(JSON.stringify(a));
+}
+$("dpCheck").addEventListener("click", function(){ dpRun(false); });
+$("dpFix").addEventListener("click", function(){ dpRun(true); });
+window.__synoInspect = function(json){
+  var r = {}; try{ r = JSON.parse(json); }catch(e){ r = {ok: false, erreur: "réponse illisible"}; }
+  if(!r.ok && window.offerTrust(r, function(){ dpRun(AD.dpFix); })) return;
+  adShowConn(); $("dp_mdp").value = "";
+  $("dpOut").innerHTML = adJournal(r) || "❌ " + esc(r.erreur || "échec");
+};
+
+if(window.Android && window.Android.isAdmin && window.Android.isAdmin()){
+  $("adminCta").classList.remove("hidden");
+  adCfgLoad();
+  window.addEventListener("hashchange", function(){
+    if(location.hash === "#admin"){ adShowConn(); if(adHas() && !AD.listed) adLoadList(); }
+    else { $("ad_mdp").value = ""; $("dp_mdp").value = ""; }
+  });
+  setInterval(function(){ if(location.hash === "#admin") adShowConn(); }, 30000);
+  setTimeout(adShowConn, 0);
+}
 /* --- Côté utilisateur : importer le profil donné par l'administrateur --- */
 var profMode = false;
 $("prImport").addEventListener("click", function(){
@@ -1964,104 +2029,6 @@ $("prImport").addEventListener("click", function(){
   if(!confirm("Importer le profil ? Les réglages du covoiturage de ce téléphone seront remplacés par ceux du fichier (le reste ne change pas).")) return;
   profMode = true; window.Android.backupFile("load", p);
 });
-/* --- Admin, étape 5b : fichier de profil --- */
-function pfPwd(){ var A = "abcdefghijkmnpqrstuvwxyz23456789", o = "", b = new Uint32Array(10);
-  try{ crypto.getRandomValues(b); }catch(e){ for(var i = 0; i < 10; i++) b[i] = Math.floor(Math.random() * 4294967296); }
-  for(var j = 0; j < 10; j++) o += A[b[j] % A.length]; return o; }
-$("pf_pwd").value = pfPwd();
-(function(){ var dav = "", dos = "";
-  try{ var P = JSON.parse(window.Android.getPref("syno_admin") || "{}"); dav = P.dav || ""; dos = P.dossier || ""; }catch(e){}
-  try{ if(!dav){ var cv = JSON.parse(window.Android.carpoolSettings() || "{}"); dav = cv.adresse || ""; if(!dos) dos = cv.dossier || ""; } }catch(e){}
-  $("pf_dav").value = dav; $("pf_dossier").value = dos; })();
-$("in_dav").addEventListener("change", function(){ if(!$("pf_dav").value.trim()) $("pf_dav").value = $("in_dav").value.trim(); });
-$("in_dossier").addEventListener("change", function(){ if(!$("pf_dossier").value.trim()) $("pf_dossier").value = $("in_dossier").value.trim(); });
-$("pfGen").addEventListener("click", function(){ $("pf_pwd").value = pfPwd(); });
-(function(){ try{ var cv = JSON.parse(window.Android.carpoolSettings() || "{}"); if(cv.code && window.Android.carpoolShowCode){ var cd = window.Android.carpoolShowCode(); if(cd && cd.length < 200) $("pf_code").value = cd; } }catch(e){} })();
-$("pfGo").addEventListener("click", function(){
-  var u = {nom: $("pf_nom").value.trim(), identifiant: $("pf_compte").value.trim(), motDePasse: $("pf_mdp").value, code: $("pf_code").value.trim(),
-    adresse: $("pf_dav").value.trim(), dossier: $("pf_dossier").value.trim() || "Covoiturage"};
-  if(!u.adresse){ alert("Indique l'adresse WebDAV du NAS : la même que dans Réglages › Covoiturage de ResaSAD."); return; }
-  try{ var P = JSON.parse(window.Android.getPref("syno_admin") || "{}"); P.dav = u.adresse; if(!P.dossier) P.dossier = $("pf_dossier").value.trim();
-    window.Android.setPref("syno_admin", JSON.stringify(P)); }catch(e){}
-  if(!$("in_dav").value.trim()) $("in_dav").value = u.adresse;
-  if(!u.identifiant || !u.motDePasse){ alert("Indique le compte et son mot de passe."); return; }
-  if(!u.code){ alert("Indique le code de partage du covoiturage : sans lui, la personne ne pourra pas lire le covoiturage."); return; }
-  var p = $("pf_pwd").value.trim();
-  if(p.length < 8){ alert("Mot de passe du fichier : au moins 8 caractères."); return; }
-  window.__pfPwd = p;
-  window.Android.profileExport(JSON.stringify(u), p, "profil-" + (u.nom || u.identifiant).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-") + ".bin");
-});
-window.__profileDone = function(json){
-  var r = {}; try{ r = JSON.parse(json); }catch(e){}
-  if(r.annule) return;
-  if(!r.ok){ alert("Fichier de profil : " + (r.erreur || "échec")); return; }
-  alert("Fichier de profil enregistré.\n\nEnvoie-le à la personne, et donne-lui à part le mot de passe du fichier : " + window.__pfPwd
-    + "\n\nElle l'importe dans Réglages › Sécurité et sauvegarde › Importer un profil.");
-  $("pf_mdp").value = ""; $("pf_pwd").value = pfPwd();
-};
-/* --- Admin, étape 5c : comptes du covoiturage --- */
-function mgArgs(op, compte, mdp){
-  return {dsm: dsmUrl($("st_dsm").value), admin: $("st_admin").value.trim(), motDePasse: $("st_mdp").value, otp: $("st_otp").value.trim(),
-    op: op, compte: compte || "", compteMdp: mdp || "", groupe: $("in_groupe").value.trim() || "Covoiturage",
-    dossier: $("pf_dossier").value.trim() || $("in_dossier").value.trim() || "Covoiturage", davAdresse: $("pf_dav").value.trim() || $("in_dav").value.trim()};
-}
-var mgLast = null, mgNewPwd = "";
-function mgRun(a){
-  if(!adminReady(a)){ alert("Connecte-toi d'abord à l'étape 1 : adresse, compte et mot de passe administrateur (la connexion reste ouverte 15 minutes)."); return; }
-  mgLast = a; $("mgList").disabled = true;
-  $("mgOut").classList.remove("hidden");
-  if(a.op === "list") $("mgOut").innerHTML = "⏳ Lecture des comptes…";
-  else { var w = document.getElementById("mgWait"); if(w) w.textContent = a.op === "delete" ? "⏳ Suppression…" : "⏳ Changement du mot de passe…"; }
-  window.Android.synoManage(JSON.stringify(a));
-}
-$("mgList").addEventListener("click", function(){ mgRun(mgArgs("list")); });
-function mgName(desc, nom){ var m = /^Covoiturage\s*:\s*(.+)$/i.exec(desc || ""); return m ? m[1].trim() : ""; }
-window.__synoManage = function(json){
-  setTimeout(stSess, 50);
-  $("mgList").disabled = false;
-  var r = {}; try{ r = JSON.parse(json); }catch(e){ r = {ok: false, erreur: "réponse illisible"}; }
-  if(!r.ok && window.offerTrust(r, function(){ mgRun(mgLast); })){ $("mgOut").innerHTML = "🔐 Certificat accepté, nouvel essai…"; return; }
-  $("st_otp").value = "";
-  var lines = (r.journal || []).map(function(l){ return "<div>" + esc(l) + "</div>"; }).join("");
-  if(r.op === "list"){
-    if(!r.ok){ $("mgOut").innerHTML = "<div>❌ " + esc(r.erreur || "échec") + "</div>"; return; }
-    var c = r.comptes || [];
-    $("mgOut").innerHTML = (c.length ? "" : '<p class="muted">Aucun compte dans le groupe « ' + esc(r.groupe) + ' ».</p>') + c.map(function(u){
-      return '<div class="subbox" style="margin:8px 0;padding:10px 12px"><div><b>' + esc(u.nom) + "</b>" + (u.description ? ' <span class="muted">— ' + esc(u.description) + "</span>" : "")
-        + (u.desactive ? ' <span style="color:#c0392b">(désactivé)</span>' : "") + (u.admin ? ' <span class="muted">(administrateur)</span>' : "") + "</div>"
-        + (u.admin ? "" : '<div class="row" style="margin-top:8px"><button class="btn btn-ghost btn-small" type="button" data-mgpwd="' + esc(u.nom) + '" data-mgdesc="' + esc(u.description || "") + '">🔑 Nouveau mot de passe</button>'
-        + '<button class="btn btn-ghost btn-small" type="button" data-mgdel="' + esc(u.nom) + '">🗑️ Supprimer</button></div>') + "</div>";
-    }).join("") + '<div id="mgWait" class="muted" style="margin-top:6px"></div><div id="mgLog" style="font-size:14px;line-height:1.5"></div>';
-    $("mgOut").querySelectorAll("[data-mgpwd]").forEach(function(b){ b.addEventListener("click", function(){
-      var n = b.getAttribute("data-mgpwd"), d = b.getAttribute("data-mgdesc");
-      window.askText("Nouveau mot de passe pour « " + n + " » (tu peux le modifier) :", pvPwd(), function(v){
-        if(v.length < 10){ alert("Au moins 10 caractères."); return; }
-        mgNewPwd = v; mgLast = null; window.__mgDesc = d; mgRun(mgArgs("password", n, v));
-      });
-    }); });
-    $("mgOut").querySelectorAll("[data-mgdel]").forEach(function(b){ b.addEventListener("click", function(){
-      var n = b.getAttribute("data-mgdel");
-      if(!confirm("Supprimer définitivement le compte « " + n + " » du NAS ?\n\nLa personne ne pourra plus accéder au covoiturage avec ce compte. Cette action ne peut pas être annulée.")) return;
-      mgRun(mgArgs("delete", n));
-    }); });
-    return;
-  }
-  var w = document.getElementById("mgWait"); if(w) w.textContent = "";
-  var box = document.getElementById("mgLog") || $("mgOut");
-  if(!r.ok){ box.innerHTML = "<div>❌ " + esc(r.erreur || "échec") + "</div>" + lines; return; }
-  if(r.op === "password"){
-    box.innerHTML = lines + '<div style="margin-top:8px;padding:10px;border-radius:12px;background:rgba(255,255,255,.7)">Nouveau mot de passe de <b>' + esc(r.compte) + "</b> : <code>" + esc(mgNewPwd) + "</code>"
-      + '<div class="row" style="margin-top:8px"><button class="btn btn-ghost btn-small" type="button" id="mgCopy">📋 Copier</button><button class="btn btn-primary btn-small" type="button" id="mgProf">📦 Préparer le fichier de profil</button></div></div>';
-    var np = mgNewPwd, cpt = r.compte;
-    $("mgCopy").addEventListener("click", function(){ try{ window.Android.copyText(np); }catch(e){} alert("Copié."); });
-    $("mgProf").addEventListener("click", function(){
-      $("pf_compte").value = cpt; $("pf_mdp").value = np; var nm = mgName(window.__mgDesc); if(nm) $("pf_nom").value = nm;
-      $("pf_compte").scrollIntoView({behavior: "smooth", block: "center"});
-    });
-  } else {
-    alert("Compte « " + r.compte + " » supprimé du NAS."); mgRun(mgArgs("list"));
-  }
-};
 /* Aide : état de la configuration */
 function helpRender(){
   var A = window.Android || {}, P = window.perso();

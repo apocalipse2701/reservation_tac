@@ -10,6 +10,15 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.16.0 — 05/12/2026
+
+- Administration entièrement simplifiée, en une page :
+  - **Connexion au NAS** une fois (gardée 15 minutes) ;
+  - **Ajouter une personne** : on tape son prénom, l'appli fait tout (compte, groupe, droits normaux et avancés, WebDAV seul, test d'écriture) puis enregistre son fichier de profil et affiche le mot de passe du fichier à lui donner ;
+  - **Personnes du covoiturage** : liste, avec « 📦 Nouveau fichier » (nouveau mot de passe et nouveau profil) et 🗑️ pour retirer quelqu'un ;
+  - **Réglages du covoiturage** (adresse WebDAV, code de partage, dossier, groupe) saisis une fois, enregistrés chiffrés ;
+  - **Dépannage d'un compte** (vérifier / corriger), replié par défaut.
+
 ## 3.15.1 — 05/12/2026
 
 - Administration : la connexion administrateur reste ouverte **15 minutes après la dernière action**. Il n'est plus nécessaire de ressaisir le mot de passe (ni le code 2 étapes) avant chaque étape. Elle est gardée en mémoire seulement, jamais enregistrée. Un bandeau « 🔓 Connecté au NAS » s'affiche à l'étape 1, avec un bouton **Se déconnecter**.
