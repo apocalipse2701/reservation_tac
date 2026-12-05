@@ -10,6 +10,16 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.18.0 — 05/12/2026
+
+- Skolengo, **emploi du temps réel** : la page 🎒 affiche les vrais cours des 14 prochains jours (salle, professeur, annulations), sans saisie. Le résumé de l'accueil l'utilise aussi.
+- Skolengo, **sortie plus tôt** : notification quand le dernier cours d'un jour est annulé. La page Covoiturage propose « Mettre 15h05 » (c'est toi qui confirmes). Les fins de journée réelles sont partagées avec tous les téléphones du covoiturage (heure de sortie, réveils, widget).
+- Skolengo, **devoirs** : sous les cours du jour où ils sont à rendre, rappel le soir (à partir de 18 h) pour le lendemain, et nombre de devoirs dans le résumé du jour.
+- Skolengo, **messages du collège** : notification des nouveaux messages, et derniers messages en bas de la page 🎒.
+- Covoiturage, **rappel du soir** (vers 19 h) : à celui qui va chercher les enfants le lendemain, ou alerte s'il n'y a personne.
+- **Résumé de la semaine** le dimanche soir : cantine, bus et covoiturage de la semaine à venir. Les deux notifications se désactivent dans Réglages › Covoiturage.
+- Aide et README à jour (administration, import de profil, nouveautés).
+
 ## 3.17.0 — 05/12/2026
 
 - Fichier de profil : il contient aussi l'**adresse du portail cantine** et l'**établissement Skolengo** (sans aucun identifiant). À l'import, le portail est réglé, et Réglages › Skolengo propose directement « Se connecter à <collège> » : la personne n'a plus qu'à se connecter avec son propre compte.

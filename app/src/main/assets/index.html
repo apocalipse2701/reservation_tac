@@ -910,7 +910,9 @@ Mardi
         <li><b>👥 Personnes du covoiturage</b> : ajoute quelqu'un qui n'a pas l'appli (grand-parent, voisin…), et modifie le prénom, les initiales ou la photo de n'importe quel membre.</li>
         <li><b>⏰ Réveils</b> : pour chacun de tes jours, deux réveils possibles, par exemple 30 minutes avant la sortie pour partir, puis 10 minutes avant. Pour chacun, tu choisis le délai et la puissance (Doux, Normal, Fort). Réglages › Covoiturage › Réveils, avec un bouton pour tester. Si le jour est échangé ou annulé, les réveils disparaissent tout seuls.</li>
         <li><b>🔁 Échanger</b> : sur un de tes jours, propose de l'échanger contre le jour d'une autre personne. Elle voit la proposition en haut de sa page Covoiturage et accepte ou refuse d'une touche ; tout le monde est prévenu.</li>
+        <li><b>🔔 Le soir</b> (vers 19 h) : rappel si c'est toi qui vas les chercher le lendemain, ou alerte s'il n'y a encore personne. <b>Le dimanche soir</b> : résumé de la semaine (cantine, bus, covoiturage). Les deux se désactivent dans Réglages › Covoiturage.</li>
       </ol>
+      <p><b>Profil fourni par l'administrateur</b> : si on t'a envoyé un fichier « profil-….bin », va dans Réglages › Sécurité et sauvegarde › <b>Importer un profil</b> et saisis le mot de passe du fichier. Le covoiturage, le portail cantine et l'établissement Skolengo sont réglés d'un coup.</p>
       <p>Quand le bus est confirmé pour un jour, ce jour passe automatiquement en « 🚌 prend le bus ».</p>
     </details>
     <details class="hlp"><summary>🗓️ Lien avec mon planning</summary>
@@ -937,6 +939,7 @@ Mardi
         <li>Indique si la semaine en cours est A ou B, puis <b>Enregistrer</b>.</li>
       </ol>
       <p>L'appli affiche les cours jour par jour (récréations, pause déjeuner, heure de sortie) et ajoute une ligne « 🎒 Cours » dans le résumé du jour de l'accueil. Il reste uniquement sur ce téléphone.</p>
+      <p><b>Avec Skolengo connecté</b>, plus besoin de saisie : l'emploi du temps <b>réel</b> des 14 prochains jours s'affiche tout seul (📡), avec les salles, les professeurs, les cours annulés et les devoirs du jour.</p>
     </details>
     <details class="hlp"><summary>🧑‍🏫 Professeurs absents (Skolengo)</summary>
       <ol>
@@ -944,12 +947,31 @@ Mardi
         <li>Connecte-toi avec ton compte parent, sur la page de l'établissement comme dans l'appli Skolengo. L'appli ne voit jamais ton mot de passe.</li>
         <li>C'est tout : toutes les 30 minutes environ, l'appli lit l'emploi du temps des 14 prochains jours. Quand un cours est barré (professeur absent), tu reçois une notification.</li>
       </ol>
-      <p>Les cours annulés apparaissent aussi en haut de la page 🎒 Emploi du temps (barrés), et dans le résumé du jour de l'accueil. L'heure de sortie du covoiturage n'est pas changée automatiquement : une permanence est parfois prévue.</p>
+      <p>Les cours annulés apparaissent aussi en haut de la page 🎒 Emploi du temps (barrés), et dans le résumé du jour de l'accueil.</p>
+      <ul>
+        <li><b>Emploi du temps réel</b> : la page 🎒 affiche les vrais cours du jour (salle, professeur), et l'heure de sortie du covoiturage suit l'emploi du temps réel, pour tous les téléphones du covoiturage.</li>
+        <li><b>🎒 Sortie plus tôt</b> : si le dernier cours d'un jour est annulé, une notification te prévient, et la page Covoiturage propose « Mettre 15h05 ». C'est toi qui décides : une permanence est parfois prévue.</li>
+        <li><b>📚 Devoirs</b> : affichés sous les cours du jour où ils sont à rendre, et rappel le soir (à partir de 18 h) pour ceux du lendemain.</li>
+        <li><b>✉️ Messages du collège</b> : notification quand un nouveau message arrive, et les derniers messages en bas de la page 🎒. Pour les lire en entier ou répondre : l'appli Skolengo.</li>
+      </ul>
+      <p>Si l'établissement n'utilise pas les devoirs ou la messagerie, ces parties restent simplement vides.</p>
       <p>Toutes les 3 semaines environ sans utilisation, Skolengo peut demander de se reconnecter : l'appli te prévient.</p>
+    </details>
+    <details class="hlp" id="hlpAdmin"><summary>🛠️ Administration (version admin)</summary>
+      <p>Seulement dans la version « admin ». Accueil › <b>🛠️ Administration</b> :</p>
+      <ol>
+        <li><b>Connexion au NAS</b> : adresse de DSM, compte administrateur, mot de passe (et code 2 étapes). Le mot de passe n'est jamais enregistré ; la connexion reste ouverte 15 minutes après la dernière action.</li>
+        <li><b>Réglages communs</b>, une seule fois : adresse WebDAV et code de partage du covoiturage (ceux de ton appli habituelle), dossier, groupe, portail cantine et établissement Skolengo.</li>
+        <li><b>Ajouter une personne</b> : tape son prénom. L'appli crée son compte sur le NAS, le met dans le groupe, règle ses droits (y compris les autorisations de partage avancées), le limite au seul WebDAV, vérifie qu'il peut écrire, puis te fait enregistrer son <b>fichier de profil</b>.</li>
+        <li>Envoie le fichier à la personne et donne-lui <b>à part</b> le mot de passe du fichier affiché. Elle l'importe dans Réglages › Sécurité et sauvegarde › Importer un profil.</li>
+        <li><b>Personnes du covoiturage</b> : 📦 Nouveau fichier (nouveau mot de passe), 🛠️ dépannage, 🗑️ retirer. Les comptes administrateurs ne sont jamais modifiés.</li>
+      </ol>
+      <p>Si quelqu'un ne peut pas enregistrer dans le covoiturage, utilise <b>🛠️</b> : l'appli vérifie ses droits réels (permissions normales et avancées) et les corrige d'une touche.</p>
     </details>
     <details class="hlp"><summary>🔒 Verrouillage et sauvegarde</summary>
       <p><b>Verrouillage par empreinte</b> : Réglages › Sécurité et sauvegarde › « Activer le verrouillage ». L'appli demande alors ton empreinte, ton visage ou le code du téléphone à l'ouverture, et après une minute en arrière-plan. Il faut qu'un verrouillage soit déjà réglé sur le téléphone.</p>
       <p><b>Sauvegarde des réglages</b> : choisis un mot de passe de sauvegarde, puis « 💾 Sur le Synology » (dans le dossier du covoiturage) ou « 📁 Dans un fichier ». Tout est chiffré avec ce mot de passe : ne l'oublie pas.</p>
+      <p><b>Importer un profil</b> : si l'administrateur t'a envoyé un fichier « profil-….bin », saisis le mot de passe du fichier, puis « 📂 Choisir le fichier et importer ». Seuls le covoiturage, l'adresse du portail cantine et l'établissement Skolengo sont réglés ; le reste ne change pas. Tes identifiants cantine et ta connexion Skolengo restent à faire toi-même.</p>
       <p><b>Nouveau téléphone</b> : installe l'appli, puis Réglages › Sécurité et sauvegarde › « ♻️ Depuis le Synology » (après avoir réglé le covoiturage) ou « 📂 Depuis un fichier », avec le même mot de passe. Tous les réglages reviennent : trajet, identité, portail, mail, covoiturage, planning, thème.</p>
     </details>
     <details class="hlp"><summary>🔄 Mises à jour</summary>
@@ -2106,6 +2128,7 @@ window.__synoInspect = function(json){
   $("dpOut").innerHTML = adJournal(r) || "❌ " + esc(r.erreur || "échec");
 };
 
+try{ if(!(window.Android && window.Android.isAdmin && window.Android.isAdmin())) $("hlpAdmin").classList.add("hidden"); }catch(e){}
 if(window.Android && window.Android.isAdmin && window.Android.isAdmin()){
   $("adminCta").classList.remove("hidden");
   adCfgLoad();

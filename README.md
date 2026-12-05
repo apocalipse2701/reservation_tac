@@ -4,7 +4,7 @@ Appli Android pour gérer au même endroit le quotidien scolaire des enfants :
 - le **bus** (demandes au Service à la Demande TAC) ;
 - la **cantine** (portail famille) ;
 - le **covoiturage** du retour, partagé entre plusieurs familles ;
-- l'**emploi du temps**.
+- l'**emploi du temps**, les cours annulés, les devoirs et les messages du collège (Skolengo).
 
 Elle existe en trois versions, publiées à chaque mise à jour :
 
@@ -12,7 +12,7 @@ Elle existe en trois versions, publiées à chaque mise à jour :
 |---|---|---|
 | `ResaSAD.apk` | Gestion administrative enfants | avec le lien vers l'appli Planning Commandes (planning professionnel) |
 | `GestionEnfants-sans-planning.apk` | Gestion enfants (sans planning) | tout le reste, sans aucun accès au planning professionnel |
-| `GestionEnfants-admin.apk` | Gestion enfants (admin) | tout, plus la page **Administration** (en cours de reconstruction : pour l'instant, test de la connexion administrateur au NAS) |
+| `GestionEnfants-admin.apk` | Gestion enfants (admin) | tout, plus la page **Administration** : ajouter ou retirer les personnes du covoiturage et leur préparer un fichier de profil |
 
 Elles peuvent être installées sur le même téléphone.
 
@@ -39,7 +39,7 @@ Tout se fait dans **⚙️ Réglages**. Chaque catégorie s'ouvre d'une touche. 
    - adresse du Synology (WebDAV en HTTPS), compte, dossier partagé et code commun ;
    - les réveils.
 4. **🗓️ Lien avec mon planning**, seulement dans la version avec planning.
-5. **🔒 Sécurité et sauvegarde** : verrouillage par empreinte, sauvegarde chiffrée des réglages.
+5. **🔒 Sécurité et sauvegarde** : verrouillage par empreinte, sauvegarde chiffrée des réglages, et **import d'un profil** fourni par l'administrateur (il règle d'un coup le covoiturage, l'adresse du portail cantine et l'établissement Skolengo).
 6. Ajoute le **widget** sur l'écran d'accueil du téléphone.
 
 Les identifiants et mots de passe restent sur le téléphone, chiffrés par Android. Seul le fichier du covoiturage est partagé : il est chiffré avec le code commun et rangé sur ton propre Synology.
@@ -74,11 +74,17 @@ Les identifiants et mots de passe restent sur le téléphone, chiffrés par Andr
 - **Bus confirmé** : le jour passe automatiquement en « prend le bus ».
 - **⏰ Deux réveils** avant chacun de ses jours (par exemple 30 puis 10 minutes avant la sortie), avec une puissance au choix pour chacun : doux, normal ou fort.
 - **Version avec planning** : se déclarer automatiquement indisponible quand on travaille à l'heure de sortie (en option).
+- **🔔 Le soir** : rappel à celui qui va chercher les enfants le lendemain, ou alerte s'il n'y a personne. **Le dimanche soir** : résumé de la semaine (cantine, bus, covoiturage). Désactivables.
+- **Heure de sortie** : avec Skolengo connecté sur un téléphone, les fins de journée réelles sont partagées avec tout le covoiturage. Si le dernier cours est annulé, la page propose d'avancer l'heure (c'est toi qui confirmes).
 
 ### Professeurs absents (Skolengo)
 - **Connexion** : Réglages › 🧑‍🏫 Skolengo, chercher l'établissement puis se connecter avec son compte parent sur la page de l'établissement, comme dans l'appli Skolengo. L'appli ne voit jamais le mot de passe : elle garde seulement des jetons de connexion, chiffrés par Android.
 - **Vérification** : toutes les 30 minutes environ, l'appli lit l'emploi du temps des 14 prochains jours. Elle envoie une **notification** quand un cours est barré (professeur absent).
-- **Affichage** : les cours annulés sont listés et barrés dans la page Emploi du temps, et signalés dans le résumé du jour. L'heure de sortie du covoiturage n'est pas changée automatiquement.
+- **Affichage** : les cours annulés sont listés et barrés dans la page Emploi du temps, et signalés dans le résumé du jour.
+- **Emploi du temps réel** : les cours des 14 prochains jours (salle, professeur) remplacent la saisie à la main.
+- **Sortie plus tôt** : notification quand le dernier cours d'un jour est annulé ; le covoiturage propose la nouvelle heure sans la changer tout seul.
+- **Devoirs** : sous les cours du jour où ils sont à rendre, avec un rappel le soir pour le lendemain.
+- **Messages du collège** : notification des nouveaux messages de la messagerie Skolengo, et liste des derniers messages.
 - **Technique** : connexion OpenID Connect propre à l'établissement, puis l'API de l'appli mobile Skolengo (`api.skolengo.com/api/v1/bff-sko-app`, non officielle, décrite par le projet libre `scolengo-api`). Lecture seule.
 
 ### Emploi du temps
@@ -88,6 +94,13 @@ Les identifiants et mots de passe restent sur le téléphone, chiffrés par Andr
 
 ### Widget
 - Un calendrier réglable (taille, opacité, nombre de jours) : cantine, bus confirmé, et initiales de la personne qui fait le covoiturage.
+
+### Administration (version admin)
+- **Connexion au NAS** (DSM 7.2 et plus récent, avec la connexion chiffrée « Noise » de l'interface web) : le mot de passe administrateur n'est jamais enregistré ; la connexion reste ouverte 15 minutes.
+- **Réglages communs**, saisis une fois et enregistrés chiffrés : adresse WebDAV, code de partage, dossier et groupe du covoiturage, portail cantine, établissement Skolengo.
+- **Ajouter une personne** à partir de son prénom : création du compte, ajout au groupe, Lecture/Écriture sur le dossier (permissions normales **et autorisations de partage avancées**), accès limité au seul WebDAV, test d'écriture, puis **fichier de profil chiffré** à lui envoyer avec un mot de passe à part.
+- **Personnes du covoiturage** : nouveau fichier (nouveau mot de passe), dépannage (droits réels et correction en un geste), suppression. Les comptes administrateurs ne sont jamais touchés.
+- **À savoir** : sur Synology, les « autorisations de partage avancées » d'un dossier s'ajoutent aux permissions normales pour WebDAV. Un compte autorisé dans les permissions normales mais absent des autorisations avancées ne voit pas le dossier (erreur 405 à l'écriture). L'appli règle les deux.
 
 ### Sécurité et sauvegarde
 - **Verrouillage** par empreinte, visage ou code du téléphone, à l'ouverture et après une minute en arrière-plan.
