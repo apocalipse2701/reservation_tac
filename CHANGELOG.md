@@ -10,6 +10,12 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.14.0 — 05/12/2026
+
+- Administration, étape 5b : **fichier de profil**. Fabrique un fichier chiffré (adresse WebDAV, compte, mot de passe, dossier, code de partage du covoiturage) à envoyer à la personne, avec un mot de passe de fichier à lui donner à part. Rempli automatiquement après une création à l'étape 4.
+- Toutes les versions : retour de **Réglages › Sécurité et sauvegarde › Importer un profil**. L'import règle le covoiturage du téléphone d'un coup (même identité dans le covoiturage si elle était déjà réglée) sans toucher au reste des réglages.
+- Étape 4 : le code de partage apparaît dans les identifiants à recopier.
+
 ## 3.13.0 — 05/12/2026
 
 - Administration, étape 5a : limiter un compte au **seul WebDAV**. Les autres applications (DSM, File Station, Photos…) lui sont refusées. La case est cochée par défaut à la création d'un compte (étape 4), et disponible en option pour « Corriger les droits » (étape 3). Le test WebDAV final confirme que le covoiturage marche toujours.

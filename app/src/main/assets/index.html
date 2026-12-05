@@ -512,6 +512,12 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
   <section class="card cat cat-ambre" id="secCard">
     <h2>🔒 Sécurité et sauvegarde</h2>
     <div class="subbox">
+      <h3 class="sub3">📥 Importer un profil <small>fourni par l'administrateur</small></h3>
+      <p class="muted" style="margin:0 0 6px">L'administrateur t'a envoyé un fichier « profil-….bin » et son mot de passe : ton covoiturage (adresse, compte, dossier, code de partage) se règle d'un coup. Le reste de tes réglages ne change pas.</p>
+      <label for="prPwd">Mot de passe du fichier</label><input id="prPwd" type="text" autocapitalize="off" autocomplete="off">
+      <button class="btn btn-primary btn-small" id="prImport" type="button" style="margin-top:10px">📂 Choisir le fichier et importer</button>
+    </div>
+    <div class="subbox">
       <h3 class="sub3">Verrouillage par empreinte</h3>
       <p class="muted" id="lkState" style="margin:0 0 10px"></p>
       <button class="btn btn-ghost btn-small" id="lkBtn" type="button"></button>
@@ -795,6 +801,20 @@ Mardi
     <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="pv_restrict" checked style="width:auto"> Limiter ce compte au seul WebDAV (recommandé)</label>
     <button class="btn btn-primary" id="pvGo" type="button" style="margin-top:14px">Créer le compte</button>
     <div id="pvLog" class="hidden" style="margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(30,150,90,.08);font-size:14px;line-height:1.5"></div>
+  </section>
+  <section class="card cat cat-ambre">
+    <h2>📦 Étape 5b : fichier de profil</h2>
+    <p class="muted" style="margin:0 0 6px">Fabrique un fichier chiffré à envoyer à la personne. Elle l'importe dans son appli (Réglages › Sécurité et sauvegarde › Importer un profil) avec le mot de passe du fichier : son covoiturage est réglé d'un coup. Rempli automatiquement après une création à l'étape 4.</p>
+    <div class="row"><div><label for="pf_nom">Prénom</label><input id="pf_nom" type="text" autocomplete="off"></div>
+      <div><label for="pf_compte">Compte</label><input id="pf_compte" type="text" autocapitalize="off" autocomplete="off"></div></div>
+    <label for="pf_mdp">Mot de passe du compte</label><input id="pf_mdp" type="text" autocapitalize="off" autocomplete="off" spellcheck="false">
+    <label for="pf_code">Code de partage du covoiturage</label><input id="pf_code" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="celui de Réglages › Covoiturage">
+    <p class="muted" style="margin:4px 0 0;font-size:12px">Le même pour tout le monde : il chiffre les données du covoiturage. Tu le trouves dans ton appli habituelle (Réglages › Covoiturage › Afficher le code).</p>
+    <label for="pf_pwd">Mot de passe du fichier</label>
+    <div class="row"><div><input id="pf_pwd" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+      <div style="flex:0 0 auto"><button class="btn btn-ghost" id="pfGen" type="button">🎲 Nouveau</button></div></div>
+    <p class="muted" style="margin:4px 0 0;font-size:12px">Envoie-le par un autre moyen que le fichier (par exemple de vive voix ou par SMS).</p>
+    <button class="btn btn-primary" id="pfGo" type="button" style="margin-top:14px">📦 Enregistrer le fichier de profil</button>
   </section>
 </main>
 
@@ -1636,10 +1656,11 @@ window.__backupDone = function(json){
   busyMsg(false);
   var r = {}; try{ r = JSON.parse(json); }catch(e){}
   if(r.annule) return;
-  if(!r.ok){ alert("Sauvegarde : " + (r.erreur || "échec").replace("mot de passe de sauvegarde incorrect", "mot de passe incorrect")); return; }
+  if(!r.ok){ alert((profMode ? "Profil : " : "Sauvegarde : ") + (r.erreur || "échec").replace("mot de passe de sauvegarde incorrect", "mot de passe incorrect")); profMode = false; return; }
   $("bkPwd").value = "";
   if(r.n !== undefined){
-    alert("Réglages restaurés (" + r.n + " éléments). L'appli va se recharger.");
+    alert(profMode ? "Profil importé : ton covoiturage est réglé. L'appli va se recharger." : "Réglages restaurés (" + r.n + " éléments). L'appli va se recharger.");
+    profMode = false; $("prPwd").value = "";
     setTimeout(function(){ window.Android.reloadApp(); }, 400); return;
   }
   secRender(); alert(r.fichier ? "Sauvegarde enregistrée dans le fichier choisi." : "Sauvegarde enregistrée sur le Synology.");
@@ -1862,7 +1883,7 @@ window.__synoInspect = function(json){
   }
   $("inLog").innerHTML = (r.ok ? "<b>Résultat</b>" : "<b>❌ Échec</b>") + '<div style="margin-top:6px">' + lines + "</div>" + tab;
 };
-window.addEventListener("hashchange", function(){ if(location.hash !== "#admin"){ try{ $("st_mdp").value = ""; $("in_davPwd").value = ""; $("pvLog").innerHTML = ""; $("pvLog").classList.add("hidden"); window.__pvTxt = ""; }catch(e){} } });
+window.addEventListener("hashchange", function(){ if(location.hash !== "#admin"){ try{ $("pf_mdp").value = ""; $("st_mdp").value = ""; $("in_davPwd").value = ""; $("pvLog").innerHTML = ""; $("pvLog").classList.add("hidden"); window.__pvTxt = ""; }catch(e){} } });
 function pvPwd(){
   var A = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", out = "", b = new Uint32Array(16);
   try{ crypto.getRandomValues(b); }catch(e){ for(var i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 4294967296); }
@@ -1902,7 +1923,7 @@ window.__synoProvision = function(json){
   if(r.cree){
     var dav = $("in_dav").value.trim();
     try{ if(!dav){ var cv = JSON.parse(window.Android.carpoolSettings() || "{}"); dav = cv.adresse || ""; } }catch(e){}
-    var txt = "Covoiturage\nAdresse : " + (dav || "(celle du covoiturage)") + "\nIdentifiant : " + r.compte + "\nMot de passe : " + $("pv_mdp").value + "\nDossier : " + r.dossier;
+    var txt = "Covoiturage\nAdresse : " + (dav || "(celle du covoiturage)") + "\nIdentifiant : " + r.compte + "\nMot de passe : " + $("pv_mdp").value + "\nDossier : " + r.dossier + "\nCode de partage : " + ($("pf_code").value.trim() || "celui du covoiturage");
     ids = '<div style="margin-top:10px;padding:10px;border-radius:12px;background:rgba(255,255,255,.7)"><b>À recopier dans Réglages › Covoiturage de la personne</b>'
       + '<pre style="white-space:pre-wrap;font:14px/1.5 monospace;margin:6px 0">' + esc(txt) + '</pre>'
       + '<button class="btn btn-ghost btn-small" type="button" id="pvCopy">📋 Copier</button></div>';
@@ -1912,8 +1933,45 @@ window.__synoProvision = function(json){
     + '<div style="margin-top:6px">' + lines + "</div>" + ids;
   if(r.cree){
     $("pvCopy").addEventListener("click", function(){ try{ window.Android.copyText(window.__pvTxt); }catch(e){} alert("Copié."); });
+    $("pf_nom").value = $("pv_nom").value.trim(); $("pf_compte").value = r.compte; $("pf_mdp").value = $("pv_mdp").value;
     $("pv_mdp").value = pvPwd(); $("pv_compte").value = ""; $("pv_nom").value = ""; delete $("pv_compte").dataset.touched;
   }
+};
+/* --- Côté utilisateur : importer le profil donné par l'administrateur --- */
+var profMode = false;
+$("prImport").addEventListener("click", function(){
+  var p = $("prPwd").value.trim();
+  if(p.length < 6){ alert("Saisis le mot de passe du fichier, donné par l'administrateur."); return; }
+  if(!confirm("Importer le profil ? Les réglages du covoiturage de ce téléphone seront remplacés par ceux du fichier (le reste ne change pas).")) return;
+  profMode = true; window.Android.backupFile("load", p);
+});
+/* --- Admin, étape 5b : fichier de profil --- */
+function pfPwd(){ var A = "abcdefghijkmnpqrstuvwxyz23456789", o = "", b = new Uint32Array(10);
+  try{ crypto.getRandomValues(b); }catch(e){ for(var i = 0; i < 10; i++) b[i] = Math.floor(Math.random() * 4294967296); }
+  for(var j = 0; j < 10; j++) o += A[b[j] % A.length]; return o; }
+$("pf_pwd").value = pfPwd();
+$("pfGen").addEventListener("click", function(){ $("pf_pwd").value = pfPwd(); });
+(function(){ try{ var cv = JSON.parse(window.Android.carpoolSettings() || "{}"); if(cv.code && window.Android.carpoolShowCode){ var cd = window.Android.carpoolShowCode(); if(cd && cd.length < 200) $("pf_code").value = cd; } }catch(e){} })();
+$("pfGo").addEventListener("click", function(){
+  var dav = $("in_dav").value.trim();
+  try{ if(!dav){ var cv = JSON.parse(window.Android.carpoolSettings() || "{}"); dav = cv.adresse || ""; } }catch(e){}
+  var u = {nom: $("pf_nom").value.trim(), identifiant: $("pf_compte").value.trim(), motDePasse: $("pf_mdp").value, code: $("pf_code").value.trim(),
+    adresse: dav, dossier: $("in_dossier").value.trim() || "Covoiturage"};
+  if(!u.adresse){ alert("Indique l'adresse WebDAV (étapes 2 et 3, test WebDAV)."); return; }
+  if(!u.identifiant || !u.motDePasse){ alert("Indique le compte et son mot de passe."); return; }
+  if(!u.code){ alert("Indique le code de partage du covoiturage : sans lui, la personne ne pourra pas lire le covoiturage."); return; }
+  var p = $("pf_pwd").value.trim();
+  if(p.length < 8){ alert("Mot de passe du fichier : au moins 8 caractères."); return; }
+  window.__pfPwd = p;
+  window.Android.profileExport(JSON.stringify(u), p, "profil-" + (u.nom || u.identifiant).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-") + ".bin");
+});
+window.__profileDone = function(json){
+  var r = {}; try{ r = JSON.parse(json); }catch(e){}
+  if(r.annule) return;
+  if(!r.ok){ alert("Fichier de profil : " + (r.erreur || "échec")); return; }
+  alert("Fichier de profil enregistré.\n\nEnvoie-le à la personne, et donne-lui à part le mot de passe du fichier : " + window.__pfPwd
+    + "\n\nElle l'importe dans Réglages › Sécurité et sauvegarde › Importer un profil.");
+  $("pf_mdp").value = ""; $("pf_pwd").value = pfPwd();
 };
 /* Aide : état de la configuration */
 function helpRender(){

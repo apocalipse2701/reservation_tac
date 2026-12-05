@@ -109,6 +109,21 @@ final class Backup {
             if (k.equals("__portal")) {
                 JSONArray l = secrets.optJSONArray(k);
                 if (l != null && l.length() == 2) Vault.save(c, l.optString(0), l.optString(1));
+            } else if (k.equals("carpool") && "profil".equals(all.optString("type"))) {
+                // profil fourni par l'administrateur : on complète le covoiturage du téléphone (même identité dans le covoiturage)
+                try {
+                    JSONObject add = new JSONObject(secrets.optString(k));
+                    JSONObject o = Carpool.secret(c);
+                    if (o == null) o = new JSONObject();
+                    for (String f : new String[]{"adresse", "identifiant", "motDePasse", "dossier", "code"})
+                        if (!add.optString(f).isEmpty()) o.put(f, add.optString(f));
+                    if (o.optString("nom").isEmpty() && !add.optString("nom").isEmpty()) o.put("nom", add.optString("nom"));
+                    Vault.putSecret(c, k, o.toString());
+                    c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("carpool_401").apply();
+                    Carpool.save(c, new JSONObject().put("nom", o.optString("nom")).put("badge", o.optString("badge")).put("adresse", o.optString("adresse"))
+                            .put("identifiant", o.optString("identifiant")).put("dossier", o.optString("dossier")).toString());
+                } catch (Exception ignored) {
+                }
             } else Vault.putSecret(c, k, secrets.optString(k));
             n++;
         }

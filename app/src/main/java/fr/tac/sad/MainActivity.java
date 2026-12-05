@@ -37,7 +37,8 @@ public class MainActivity extends Activity {
     private boolean unlocked = false, prompting = false;
     private long pausedAt = 0;
     private android.view.View lockView;
-    private static final int REQ_UNLOCK = 61, REQ_BACKUP_SAVE = 62, REQ_BACKUP_OPEN = 63, REQ_TEXT_OPEN = 64, REQ_SKOLENGO = 66;
+    private String pendingProfile, pendingProfilePassword;
+    private static final int REQ_UNLOCK = 61, REQ_BACKUP_SAVE = 62, REQ_BACKUP_OPEN = 63, REQ_TEXT_OPEN = 64, REQ_PROFILE_SAVE = 65, REQ_SKOLENGO = 66;
     private String pendingBackupPassword;
 
     boolean lockOn() {
@@ -274,6 +275,34 @@ public class MainActivity extends Activity {
             String r = SkolengoLoginActivity.RESULT;
             if (r == null) r = "{\"ok\":false,\"annule\":true}";
             web.evaluateJavascript("window.__skoDone && window.__skoDone(" + JSONObject.quote(r) + ")", null);
+        }
+        if (requestCode == REQ_PROFILE_SAVE) {
+            final String prof = pendingProfile, pwd = pendingProfilePassword;
+            pendingProfile = null;
+            pendingProfilePassword = null;
+            final Uri uri = resultCode == RESULT_OK && data != null ? data.getData() : null;
+            final Context app = getApplicationContext();
+            new Thread(() -> {
+                JSONObject r = new JSONObject();
+                try {
+                    if (uri == null || prof == null) r.put("ok", false).put("annule", true);
+                    else {
+                        byte[] b = Profile.build(app, prof, pwd);
+                        try (OutputStream o = getContentResolver().openOutputStream(uri, "wt")) {
+                            o.write(b);
+                        }
+                        r.put("ok", true);
+                    }
+                } catch (Exception e) {
+                    try {
+                        r.put("ok", false).put("erreur", e.getMessage() == null ? "erreur" : e.getMessage());
+                    } catch (Exception ignored) {
+                    }
+                }
+                final String js = "window.__profileDone && window.__profileDone(" + JSONObject.quote(r.toString()) + ")";
+                web.post(() -> web.evaluateJavascript(js, null));
+            }).start();
+            return;
         }
         if (requestCode == REQ_TEXT_OPEN) {
             final Uri uri = resultCode == RESULT_OK && data != null ? data.getData() : null;
@@ -679,6 +708,18 @@ public class MainActivity extends Activity {
                 final String js = "window.__synoTest && window.__synoTest(" + JSONObject.quote(r) + ")";
                 web.post(() -> web.evaluateJavascript(js, null));
             }).start();
+        }
+
+        /** Étape 5b : enregistre le fichier de profil chiffré d'un membre (choix de l'emplacement par Android). */
+        @JavascriptInterface
+        public void profileExport(final String json, final String password, final String fileName) {
+            if (!BuildConfig.ADMIN) return;
+            runOnUiThread(() -> {
+                pendingProfile = json;
+                pendingProfilePassword = password;
+                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, fileName), REQ_PROFILE_SAVE);
+            });
         }
 
         /** Étape 4 : création complète d'un compte ; résultat dans window.__synoProvision(json). */
