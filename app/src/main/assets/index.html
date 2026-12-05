@@ -794,6 +794,10 @@ Mardi
     <p class="muted" style="margin:0 0 6px">Tape son prénom : l'appli crée son compte sur le NAS, règle tout, vérifie que ça marche et prépare le fichier à lui envoyer.</p>
     <div class="row"><div><input id="ad_prenom" type="text" autocomplete="off" placeholder="Prénom, ex. Claire"></div>
       <div style="flex:0 0 auto"><button class="btn btn-primary" id="adAdd" type="button">Ajouter</button></div></div>
+    <details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Choisir son mot de passe NAS (facultatif)</summary>
+      <input id="ad_npwd" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="vide = créé automatiquement" style="margin-top:6px">
+      <p class="muted" style="margin:4px 0 0;font-size:12px">Au moins 10 caractères, avec majuscules, minuscules et chiffres. La personne n'a pas à le taper : il est mis dans son fichier de profil.</p>
+    </details>
     <div id="adAddOut" class="hidden" style="margin-top:12px"></div>
   </section>
 
@@ -1922,7 +1926,9 @@ function adAdd(){
   if(!who){ alert("Tape le prénom de la personne."); return; }
   if(adNeedConn() || adNeedCfg()) return;
   var base = "covoit" + adSlug(who); if(base.length < 7){ alert("Prénom trop court ou sans lettres."); return; }
-  AD.add = {who: who, base: base, n: 1, pwd: adPwd()};
+  var own = $("ad_npwd").value;
+  if(own && (own.length < 10 || !/[A-Z]/.test(own) || !/[a-z]/.test(own) || !/[0-9]/.test(own))){ alert("Mot de passe NAS : au moins 10 caractères, avec majuscules, minuscules et chiffres (ou laisse vide)."); return; }
+  AD.add = {who: who, base: base, n: 1, pwd: own || adPwd()};
   adAddTry();
 }
 function adAddTry(){
@@ -1943,7 +1949,7 @@ window.__synoProvision = function(json){
   if(!r.ok || !r.cree){ $("adAddOut").innerHTML = "<b>❌ " + esc(t.who) + " n'a pas pu être ajouté(e).</b>" + adDetails(r) + (r.erreur ? "<div>" + esc(r.erreur) + "</div>" : ""); adShowConn(); return; }
   var webdavOk = (r.journal || []).some(function(l){ return /écriture dans .* réussie/.test(l); });
   t.ok = r.reel === "rw" && webdavOk; t.journal = r;
-  $("ad_prenom").value = "";
+  $("ad_prenom").value = ""; $("ad_npwd").value = ""; t.nasPwd = t.pwd;
   adLoadList();
   adSaveFile(t, "add");
 };
@@ -1968,7 +1974,9 @@ window.__profileDone = function(json){
     + "<b>À faire :</b><ol style=\"margin:6px 0 0 18px;padding:0\"><li>Envoie à " + esc(t.who) + " le fichier <b>profil-" + esc(adSlug(t.who)) + ".bin</b> que tu viens d'enregistrer.</li>"
     + "<li>Donne-lui à part ce mot de passe : <b style=\"font-size:18px;letter-spacing:1px\">" + esc(t.filePwd) + "</b></li>"
     + "<li>Dans son appli : Réglages › Sécurité et sauvegarde › Importer un profil.</li></ol>"
-    + '<button class="btn btn-ghost btn-small" type="button" id="adCopyPwd" style="margin-top:8px">📋 Copier le mot de passe</button></div>' + adDetails(t.journal || {});
+    + '<button class="btn btn-ghost btn-small" type="button" id="adCopyPwd" style="margin-top:8px">📋 Copier le mot de passe</button></div>'
+    + (t.nasPwd ? '<p class="muted" style="margin:8px 0 0;font-size:13px">Pour info, son compte NAS : <b>' + esc(t.compte) + '</b>, mot de passe <code>' + esc(t.nasPwd) + '</code> (inutile de le lui donner).</p>' : "")
+    + adDetails(t.journal || {});
   var fp = t.filePwd; $("adCopyPwd").addEventListener("click", function(){ try{ window.Android.copyText(fp); }catch(e){} alert("Copié."); });
   t.pwd = ""; 
 };
@@ -1977,7 +1985,7 @@ window.__profileDone = function(json){
 function adNewFile(compte, who){
   if(adNeedConn() || adNeedCfg()) return;
   if(!confirm("Créer un nouveau fichier pour " + who + " ?\n\nSon mot de passe change : l'ancien fichier ne fonctionnera plus, il faudra importer le nouveau.")) return;
-  AD.renew = {who: who, compte: compte, pwd: adPwd()};
+  AD.renew = {who: who, compte: compte, pwd: adPwd()}; AD.renew.nasPwd = AD.renew.pwd;
   var old = document.getElementById("adFileOut"); if(old) old.remove();
   $("adList").insertAdjacentHTML("beforeend", '<div id="adFileOut" style="margin-top:12px">⏳ Nouveau mot de passe pour ' + esc(who) + "…</div>");
   AD.wait = "password";

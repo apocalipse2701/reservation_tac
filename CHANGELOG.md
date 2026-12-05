@@ -10,6 +10,10 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.16.2 — 05/12/2026
+
+- Administration, « Ajouter une personne » : champ facultatif pour **choisir son mot de passe NAS** (vide = créé automatiquement). Le compte et le mot de passe NAS sont rappelés « pour info » dans le résultat, après un ajout ou un nouveau fichier.
+
 ## 3.16.1 — 05/12/2026
 
 - Administration : les **Réglages du covoiturage** passent juste sous la connexion, avant « Ajouter une personne », puisqu'ils sont nécessaires d'abord. Leur titre indique « ✅ complets » ou « ⚠️ à remplir ».
