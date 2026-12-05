@@ -400,6 +400,7 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
 <main id="reglages" class="hidden">
   <button class="helpcta hidden" id="adminCta" type="button" data-go="admin"><span>🛠️</span><span><b>Administration</b><small>Ajouter ou retirer des personnes du covoiturage</small></span><span>›</span></button>
   <button class="helpcta" type="button" data-go="aide"><span>❓</span><span><b>Aide</b><small>Comment tout régler, étape par étape</small></span><span>›</span></button>
+  <button class="helpcta" type="button" data-go="etat"><span>🩺</span><span><b>État de l'appli</b><small id="etatSum">Ce qui marche, ce qui coince</small></span><span>›</span></button>
   <section class="card cat cat-violet">
     <h2>🎨 Couleurs de l'appli</h2>
     <div class="swatches" id="swatches"></div>
@@ -533,6 +534,7 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
       <p class="muted" style="margin:4px 0 0;font-size:12px">Retiens-le bien : sans lui, personne ne peut relire la sauvegarde.</p>
       <div class="row" style="margin-top:10px"><button class="btn btn-ghost btn-small" id="bkSyn" type="button">💾 Sur le Synology</button>
       <button class="btn btn-ghost btn-small" id="bkFile" type="button">📁 Dans un fichier</button></div>
+      <label class="check" style="margin-top:10px"><input type="checkbox" id="bkAuto"> <span>Sauvegarde automatique chaque semaine sur le Synology, avec ce mot de passe (gardé chiffré sur le téléphone)</span></label>
       <h3 class="sub3" style="margin-top:14px">Restaurer</h3>
       <div class="row" style="margin-top:6px"><button class="btn btn-ghost btn-small" id="bkSynR" type="button">♻️ Depuis le Synology</button>
       <button class="btn btn-ghost btn-small" id="bkFileR" type="button">📂 Depuis un fichier</button></div>
@@ -581,6 +583,11 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
         <button class="btn btn-cancel btn-small" id="cbCancel" type="button">❌ Tout annuler</button>
       </div>
       <button class="btn btn-ghost btn-small" id="cbClear" type="button" style="margin-top:8px">Effacer la sélection</button>
+      <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(0,0,0,.08)">
+        <b>⭐ Mes jours habituels</b>
+        <p class="muted" style="margin:4px 0 8px;font-size:13px">Les jours cochés ci-dessus sont retenus. Un bouton prépare toutes les réservations du mois suivant ; tu vérifies, puis tu touches « Valider ».</p>
+        <button class="btn btn-primary btn-small" id="cbNext" type="button">⭐ Préparer le mois prochain</button>
+      </div>
     </details>
     <button class="btn btn-ghost hidden" id="cMenu" type="button" style="margin-bottom:10px">🍴 Voir les menus de la cantine</button>
     <p class="muted" style="text-align:center"><span id="cCount"></span> · <a href="#" id="cRefresh">Actualiser</a></p>
@@ -758,6 +765,14 @@ Mardi
     <div id="skoMsgs"></div>
     <p class="muted" style="margin:8px 0 0;font-size:12px">Pour lire un message en entier ou répondre, ouvre l'appli Skolengo.</p>
   </section>
+  <section class="card hidden" id="skoNoteCard">
+    <h2 style="margin-bottom:6px">📝 Dernières notes <small>Skolengo</small></h2>
+    <div id="skoNotes"></div>
+  </section>
+  <section class="card hidden" id="skoAbsCard">
+    <h2 style="margin-bottom:6px">🗂️ Vie scolaire <small>absences et retards</small></h2>
+    <div id="skoAbs"></div>
+  </section>
   <section id="edtView" class="hidden">
     <div class="card cat cat-violet">
       <h2 id="edtTitle" style="margin-bottom:4px"></h2>
@@ -832,6 +847,11 @@ Mardi
       <div id="dpOut" class="hidden" style="margin-top:12px;font-size:14px;line-height:1.5"></div>
     </details>
   </section>
+</main>
+
+<main id="etat" class="hidden">
+  <section class="card"><div id="etatList"></div>
+    <p class="muted" style="margin:10px 0 0;font-size:12px">Mis à jour à chaque ouverture de cette page. Les vérifications en arrière-plan ont lieu toutes les 30 minutes environ.</p></section>
 </main>
 
 <main id="aide" class="hidden">
@@ -953,6 +973,8 @@ Mardi
         <li><b>🎒 Sortie plus tôt</b> : si le dernier cours d'un jour est annulé, une notification te prévient, et la page Covoiturage propose « Mettre 15h05 ». C'est toi qui décides : une permanence est parfois prévue.</li>
         <li><b>📚 Devoirs</b> : affichés sous les cours du jour où ils sont à rendre, et rappel le soir (à partir de 18 h) pour ceux du lendemain.</li>
         <li><b>✉️ Messages du collège</b> : notification quand un nouveau message arrive, et les derniers messages en bas de la page 🎒. Pour les lire en entier ou répondre : l'appli Skolengo.</li>
+        <li><b>📝 Notes</b> : notification à chaque nouvelle note (avec la moyenne de la matière), et les dernières notes dans la page 🎒.</li>
+        <li><b>🗂️ Vie scolaire</b> : alerte si l'enfant est noté absent ou en retard ; en cas d'erreur, contacte la vie scolaire.</li>
       </ul>
       <p>Si l'établissement n'utilise pas les devoirs ou la messagerie, ces parties restent simplement vides.</p>
       <p>Toutes les 3 semaines environ sans utilisation, Skolengo peut demander de se reconnecter : l'appli te prévient.</p>
@@ -972,6 +994,8 @@ Mardi
       <p><b>Verrouillage par empreinte</b> : Réglages › Sécurité et sauvegarde › « Activer le verrouillage ». L'appli demande alors ton empreinte, ton visage ou le code du téléphone à l'ouverture, et après une minute en arrière-plan. Il faut qu'un verrouillage soit déjà réglé sur le téléphone.</p>
       <p><b>Sauvegarde des réglages</b> : choisis un mot de passe de sauvegarde, puis « 💾 Sur le Synology » (dans le dossier du covoiturage) ou « 📁 Dans un fichier ». Tout est chiffré avec ce mot de passe : ne l'oublie pas.</p>
       <p><b>Importer un profil</b> : si l'administrateur t'a envoyé un fichier « profil-….bin », saisis le mot de passe du fichier, puis « 📂 Choisir le fichier et importer ». Seuls le covoiturage, l'adresse du portail cantine et l'établissement Skolengo sont réglés ; le reste ne change pas. Tes identifiants cantine et ta connexion Skolengo restent à faire toi-même.</p>
+      <p><b>Sauvegarde automatique</b> : saisis le mot de passe de sauvegarde puis coche « Sauvegarde automatique chaque semaine ». Il faut que le covoiturage soit réglé (la sauvegarde va dans son dossier).</p>
+      <p><b>🩺 État de l'appli</b> (en haut des Réglages) : montre ce qui coince (notifications coupées, réveils pas à l'heure exacte, économie de batterie, mot de passe refusé…) avec un bouton pour corriger.</p>
       <p><b>Nouveau téléphone</b> : installe l'appli, puis Réglages › Sécurité et sauvegarde › « ♻️ Depuis le Synology » (après avoir réglé le covoiturage) ou « 📂 Depuis un fichier », avec le même mot de passe. Tous les réglages reviennent : trajet, identité, portail, mail, covoiturage, planning, thème.</p>
     </details>
     <details class="hlp"><summary>🔄 Mises à jour</summary>
@@ -1508,13 +1532,14 @@ var VIEWS = {
   "covoit": {title: "Covoiturage", sub: "Qui va les chercher ?", show: ["covoit"]},
   "reglages": {title: "Réglages", sub: "Tous les réglages de l'appli", show: ["reglages"]},
   "aide": {title: "Aide", sub: "Comment régler l'appli", show: ["aide"]},
+  "etat": {title: "État de l'appli", sub: "Ce qui marche, ce qui coince", show: ["etat"]},
   "edt": {title: "Emploi du temps", sub: "Les cours, jour par jour", show: ["edt"]},
   "admin": {title: "Administration", sub: "Personnes du covoiturage", show: ["admin"]}
 };
 function route_(){
   var key = location.hash.replace("#", "");
   var v = VIEWS[key] || VIEWS[""];
-  ["home", "form", "footer", "doneView", "cantine", "covoit", "reglages", "aide", "edt", "admin"].forEach(function(id){ $(id).classList.toggle("hidden", v.show.indexOf(id) < 0); });
+  ["home", "form", "footer", "doneView", "cantine", "covoit", "reglages", "aide", "edt", "admin", "etat"].forEach(function(id){ $(id).classList.toggle("hidden", v.show.indexOf(id) < 0); });
   var sub = v.sub, P = window.perso();
   if(key === "bus" && P.route.label) sub = window.prettyLine(P.route.label);
   if(key === "covoit" && P.covKids) sub = "Récupérer " + P.covKids;
@@ -1660,7 +1685,9 @@ window.__skoChecked = function(json){
   var st = skoGet(), n = (st.lessons || []).filter(function(l){ return l.x; }).length;
   alert("Emploi du temps lu : " + (st.lessons || []).length + " cours sur 14 jours, dont " + n + " annulé" + (n > 1 ? "s" : "") + "."
     + "\nDevoirs : " + (st.hwErr ? "non lus (" + st.hwErr + ")" : (st.hw || []).length + " à venir")
-    + "\nMessages : " + (st.msgErr ? "non lus (" + st.msgErr + ")" : (st.msgs || []).length + " lus"));
+    + "\nMessages : " + (st.msgErr ? "non lus (" + st.msgErr + ")" : (st.msgs || []).length + " lus")
+    + "\nNotes : " + (st.noteErr ? "non lues (" + st.noteErr + ")" : (st.notes || []).filter(function(x){ return x.note; }).length + " cette période")
+    + "\nVie scolaire : " + (st.absErr ? "non lue (" + st.absErr + ")" : (st.abs || []).length + " absence(s)/retard(s)"));
 };
 $("skOut").addEventListener("click", function(){ if(!confirm("Se déconnecter de Skolengo ? Tu ne seras plus prévenu des cours annulés.")) return; window.Android.skoLogout(); skRender(); });
 window.addEventListener("hashchange", function(){ if(location.hash === "#reglages") skRender(); });
@@ -1676,8 +1703,21 @@ function secRender(){
   $("lkBtn").disabled = !st.possible;
   $("lkBtn").dataset.on = st.on ? "1" : "";
   var at = A.backupAt ? A.backupAt() : 0;
-  $("bkState").textContent = at ? "Dernière sauvegarde : " + new Date(at).toLocaleString("fr-FR", {weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"}) : "Aucune sauvegarde pour l'instant.";
+  var autoOn = !!(A.backupAutoOn && A.backupAutoOn()), aerr = A.getPref ? (A.getPref("backup_auto_err") || "") : "";
+  $("bkAuto").checked = autoOn;
+  $("bkState").textContent = (at ? "Dernière sauvegarde : " + new Date(at).toLocaleString("fr-FR", {weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"}) : "Aucune sauvegarde pour l'instant.")
+    + (autoOn ? " · automatique chaque semaine" + (aerr ? " (⚠️ dernier essai : " + aerr + ")" : "") : "");
 }
+$("bkAuto").addEventListener("change", function(){
+  if(this.checked){
+    var p = $("bkPwd").value;
+    if(p.length < 6){ this.checked = false; alert("Saisis d'abord le mot de passe de sauvegarde (6 caractères minimum), puis coche la case."); return; }
+    if(!(window.Android.carpoolSettings && JSON.parse(window.Android.carpoolSettings() || "{}").actif)){ this.checked = false; alert("La sauvegarde automatique va dans le dossier du covoiturage : règle d'abord le covoiturage."); return; }
+    window.Android.backupAuto(p); $("bkPwd").value = "";
+    alert("Sauvegarde automatique activée : une fois par semaine sur le Synology. Retiens bien ce mot de passe : il faudra le même pour restaurer.");
+  } else { window.Android.backupAuto(""); }
+  setTimeout(secRender, 1500);
+});
 var lkWant = false;
 $("lkBtn").addEventListener("click", function(){ lkWant = !$("lkBtn").dataset.on; window.Android.lockSet(lkWant); });
 window.__lockDone = function(ok){ secRender(); alert(!ok ? "Vérification annulée : rien n'a changé." : lkWant ? "Verrouillage activé." : "Verrouillage désactivé."); };
@@ -1838,7 +1878,26 @@ function edtRender(){
   $("edtWeekTxt").textContent = fromSko ? "" : hasAB && o.ref ? "Cette semaine est une semaine " + edtWeek(o, now) + "." : "";
   skoRenderMsgs(sk);
 }
+function skoRenderNotes(sk){
+  var n = ((sk && sk.on && sk.notes) || []).filter(function(x){ return x.note; }).sort(function(a, b){ return (b.d || "").localeCompare(a.d || ""); });
+  $("skoNoteCard").classList.toggle("hidden", !n.length);
+  $("skoNotes").innerHTML = n.slice(0, 8).map(function(x){
+    var p = (x.d || "").split("-"), lib = x.d ? new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("fr-FR", {day: "numeric", month: "short"}) : "";
+    var isNum = /^[0-9]/.test(x.note);
+    return '<div style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(0,0,0,.06)"><b style="flex:0 0 auto;min-width:54px;font-size:18px">' + esc(x.note) + (isNum && x.sur ? '<small style="font-weight:400">/' + esc(x.sur) + '</small>' : '') + '</b>'
+      + '<span style="flex:1;min-width:0"><b>' + esc(x.t) + '</b>' + (x.titre ? ' · ' + esc(x.titre) : '') + '<div class="muted" style="font-size:12px">' + esc([lib, x.moyClasse ? "classe " + x.moyClasse : "", x.moy ? "sa moyenne " + x.moy : ""].filter(Boolean).join(" · ")) + '</div></span></div>';
+  }).join("");
+  var today = new Date(); today.setDate(today.getDate() - 30); var lim = skoKey(today);
+  var a = ((sk && sk.on && sk.abs) || []).filter(function(x){ return x.d >= lim; }).sort(function(p, q){ return (q.d + q.s).localeCompare(p.d + p.s); });
+  $("skoAbsCard").classList.toggle("hidden", !a.length);
+  $("skoAbs").innerHTML = a.map(function(x){
+    var p = x.d.split("-"), lib = new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"});
+    return '<div style="padding:6px 0;border-bottom:1px solid rgba(0,0,0,.06)">' + (x.type === "retard" ? "⏰ Retard" : "⚠️ Absence") + ' · ' + esc(lib) + (x.s ? " " + esc(x.s.replace(":", "h")) + (x.e && x.type !== "retard" ? "-" + esc(x.e.replace(":", "h")) : "") : "")
+      + (x.motif ? '<div class="muted" style="font-size:12px">' + esc(x.motif) + '</div>' : '') + '</div>';
+  }).join("") + '<p class="muted" style="margin:6px 0 0;font-size:12px">30 derniers jours. En cas d\'erreur, contacte la vie scolaire.</p>';
+}
 function skoRenderMsgs(sk){
+  skoRenderNotes(sk);
   var m = (sk && sk.on && sk.msgs) || [];
   $("skoMsgCard").classList.toggle("hidden", !m.length);
   $("skoMsgs").innerHTML = m.slice(0, 6).map(function(x){
@@ -1880,6 +1939,44 @@ window.__textFileDone = function(t){
 $("edtAB").querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){ edtL = b.dataset.w; edtRender(); }); });
 window.addEventListener("hashchange", function(){ if(location.hash === "#edt"){ edtSel = null; edtRender(); } });
 if(location.hash === "#edt") edtRender();
+/* --- État de l'appli --- */
+function ago(t){ if(!t) return "jamais"; var m = Math.round((Date.now() - t) / 60000);
+  return m < 2 ? "à l'instant" : m < 60 ? "il y a " + m + " min" : m < 1440 ? "il y a " + Math.round(m / 60) + " h" : "il y a " + Math.round(m / 1440) + " j"; }
+function etatRender(){
+  var A = window.Android || {}, h = {};
+  try{ h = JSON.parse(A.appHealth ? A.appHealth() : "{}"); }catch(e){}
+  var items = [], bad = 0;
+  function it(ok, icon, title, txt, btn){ if(ok === false) bad++; items.push({ok: ok, icon: icon, title: title, txt: txt, btn: btn}); }
+  it(h.notif !== false, "🔔", "Notifications", h.notif === false ? "Désactivées : tu ne seras prévenu de rien (bus, cantine, covoiturage, Skolengo)." : "Autorisées.", h.notif === false ? ["Autoriser", "sys:notif"] : null);
+  it(h.exact !== false, "⏰", "Heure exacte des réveils", h.exact === false ? "Non autorisée : les réveils peuvent sonner en retard." : "Autorisée.", h.exact === false ? ["Autoriser", "sys:exact"] : null);
+  it(h.battery !== false ? true : null, "🔋", "Économie de batterie", h.battery === false ? "Android peut retarder les vérifications en arrière-plan. Conseillé : « Ne pas optimiser » pour cette appli." : "Les vérifications en arrière-plan ne sont pas freinées.", h.battery === false ? ["Régler", "sys:battery"] : null);
+  if(h.covOn) it(!(h.cov401 || h.covErr), "🚗", "Covoiturage", h.cov401 ? "Identifiant ou mot de passe refusé par le Synology : corrige-les." : h.covErr ? "Dernière erreur : " + h.covErr : (h.covOk ? "Lu " + ago(h.covOk) + "." : "Pas encore lu."), (h.cov401 || h.covErr) ? ["Réglages", "set:rgCov"] : null);
+  else it(null, "🚗", "Covoiturage", "Pas réglé.", ["Régler", "set:rgCov"]);
+  if(h.portalLogin) it(!(h.cantKo > h.cantOk), "🍽️", "Portail cantine", h.cantKo > h.cantOk ? "La dernière vérification n'a pas pu se connecter au portail (" + ago(h.cantKo) + ")." : (h.cantOk ? "Vérifié " + ago(h.cantOk) + "." : "Pas encore vérifié."), h.cantKo > h.cantOk ? ["Se reconnecter", "go:cantine"] : null);
+  else it(null, "🍽️", "Portail cantine", "Identifiants pas enregistrés : pas de surveillance des réponses.", ["Régler", "set:rgPortal"]);
+  it(h.busErr ? false : true, "🚌", "Réponses du bus (mail)", h.busErr ? "Boîte mail injoignable : " + h.busErr : h.busPending ? h.busPending + " demande(s) en attente de réponse" + (h.busOk ? " · boîte lue " + ago(h.busOk) : "") + "." : "Aucune demande en attente.", h.busErr ? ["Réglages", "set:busSetCard"] : null);
+  if(h.skoOn) it(!h.skoErr, "🧑‍🏫", "Skolengo", h.skoErr ? h.skoErr : (h.skoAt ? "Lu " + ago(h.skoAt) + "." : "Pas encore lu."), h.skoErr ? ["Reconnecter", "set:skoSet"] : null);
+  else it(null, "🧑‍🏫", "Skolengo", "Pas connecté.", ["Connecter", "set:skoSet"]);
+  if(h.planning401) it(false, "🗓️", "Lien avec le planning", "Identifiant ou mot de passe refusé.", ["Réglages", "set:rgPlan"]);
+  var old = h.backupAt && Date.now() - h.backupAt > 30 * 864e5;
+  it(h.backupErr ? false : (!h.backupAt || old) ? null : true, "💾", "Sauvegarde", (h.backupAt ? "Dernière : " + ago(h.backupAt) : "Aucune sauvegarde.") + (h.backupAuto ? " · automatique chaque semaine" : " · pas de sauvegarde automatique") + (h.backupErr ? " · ⚠️ " + h.backupErr : ""), (!h.backupAuto || h.backupErr) ? ["Régler", "set:bkState"] : null);
+  $("etatList").innerHTML = items.map(function(x, i){
+    var c = x.ok === false ? "#c0392b" : x.ok === null ? "#b9770e" : "#0E8A6A", mark = x.ok === false ? "❌" : x.ok === null ? "⚠️" : "✅";
+    return '<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid rgba(0,0,0,.06)"><span style="font-size:20px">' + x.icon + '</span><span style="flex:1;min-width:0"><b>' + esc(x.title) + '</b> <span style="color:' + c + '">' + mark + '</span><div class="muted" style="font-size:13px">' + esc(x.txt) + '</div></span>'
+      + (x.btn ? '<button class="btn btn-ghost btn-small" type="button" data-etat="' + esc(x.btn[1]) + '" style="flex:0 0 auto">' + esc(x.btn[0]) + '</button>' : '') + '</div>';
+  }).join("");
+  $("etatList").querySelectorAll("[data-etat]").forEach(function(b){ b.addEventListener("click", function(){
+    var v = b.getAttribute("data-etat"), k = v.split(":")[0], arg = v.slice(k.length + 1);
+    if(k === "sys"){ if(A.openSystem) A.openSystem(arg); }
+    else if(k === "go") location.hash = arg;
+    else { location.hash = "reglages"; setTimeout(function(){ if(window.openSetting) window.openSetting(arg); }, 200); }
+  }); });
+  $("etatSum").textContent = bad ? bad + " point" + (bad > 1 ? "s" : "") + " à régler" : "Tout va bien";
+}
+window.addEventListener("hashchange", function(){ if(location.hash === "#etat") etatRender(); if(location.hash === "#reglages") setTimeout(etatRender, 50); });
+setTimeout(etatRender, 800);
+document.addEventListener("visibilitychange", function(){ if(!document.hidden && location.hash === "#etat") etatRender(); });
+
 /* --- Version administrateur : ajout simple des personnes du covoiturage --- */
 function dsmUrl(v){
   v = (v || "").trim(); if(!v) return "";
@@ -2743,6 +2840,17 @@ function render(){
   if(typeof renderPlan === "function") renderPlan();
 }
 /* --- en lot : tout le mois affiché, jours de la semaine choisis --- */
+// jours habituels : retenus d'une fois sur l'autre
+(function(){ var h = prefGet("cantine_jours"); if(h && h.length) document.querySelectorAll("#cbDays input").forEach(function(i){ i.checked = h.indexOf(+i.value) >= 0; }); })();
+document.querySelectorAll("#cbDays input").forEach(function(i){ i.addEventListener("change", function(){
+  prefSet("cantine_jours", [].slice.call(document.querySelectorAll("#cbDays input:checked")).map(function(x){ return +x.value; })); }); });
+function batchNext(){
+  if(busyC) return;
+  if(Object.keys(changes).length && !confirm("Tu as des changements non validés. Les abandonner ?")) return;
+  var now = new Date(), target = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  changes = {}; month = target; $("cBatch").open = false;
+  show(false).then(function(){ if(month.getTime() === target.getTime()) batch("book"); });
+}
 function batch(kind){
   var wd = [].slice.call(document.querySelectorAll("#cbDays input:checked")).map(function(i){ return +i.value; });
   if(!wd.length){ alert("Coche au moins un jour de la semaine."); return; }
@@ -2763,6 +2871,7 @@ $("cMenu").addEventListener("click", function(){
 });
 showMenuLink();
 $("cbBook").addEventListener("click", function(){ batch("book"); });
+$("cbNext").addEventListener("click", batchNext);
 $("cbCancel").addEventListener("click", function(){ batch("cancel"); });
 $("cbClear").addEventListener("click", function(){ changes = {}; render(); });
 function toggle(id){
@@ -3152,6 +3261,31 @@ function editHour(day){
     if(all){ d.defaults[w] = v; delete y.heure; } else y.heure = v;
   }, me.nom + " : sortie de " + window.kidsCov() + " à " + v + " " + (all ? "tous les " + JOURS[w] : label(day)));
 }
+/* équité : trajets de chacun ce mois-ci (jours passés et prévus) */
+function fairCounts(monthKey){
+  var c = {};
+  Object.keys(data.members || {}).forEach(function(id){ c[id] = 0; });
+  Object.keys(data.days || {}).forEach(function(k){ var x = data.days[k]; if(k.slice(0, 7) === monthKey && x && x.qui && !x.off) c[x.qui] = (c[x.qui] || 0) + 1; });
+  return c;
+}
+function fairPick(day, x){
+  var c = fairCounts(day.slice(0, 7)), best = null;
+  Object.keys(c).forEach(function(id){
+    if((x.non || []).indexOf(id) >= 0 || !data.members[id]) return;
+    if(!best || c[id] < c[best]) best = id;
+  });
+  return best ? {id: best, nom: best === me.id ? "toi" : nameOf(best), n: c[best]} : null;
+}
+function fairCard(){
+  var mk = key(new Date()).slice(0, 7), c = fairCounts(mk), ids = Object.keys(c).filter(function(id){ return data.members[id]; });
+  if(ids.length < 2) return "";
+  ids.sort(function(a, b){ return c[b] - c[a]; });
+  var max = Math.max.apply(null, ids.map(function(i){ return c[i]; })) || 1;
+  return '<div class="card" style="margin-top:12px"><b>⚖️ Trajets ce mois-ci</b><div style="margin-top:8px">' + ids.map(function(id){
+    return '<div style="display:flex;align-items:center;gap:8px;margin:5px 0">' + avatar(id, 22) + '<span style="flex:0 0 90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(id === me.id ? "Toi" : nameOf(id))
+      + '</span><span style="flex:1;height:10px;border-radius:6px;background:rgba(0,0,0,.06);overflow:hidden"><span style="display:block;height:100%;width:' + Math.round(100 * c[id] / max) + '%;background:var(--accent,#0E8A6A)"></span></span><b style="flex:0 0 24px;text-align:right">' + c[id] + '</b></div>';
+  }).join("") + '</div><p class="muted" style="margin:6px 0 0;font-size:12px">Jours passés et prévus du mois. Sur un jour libre, l\'appli suggère la personne qui en a fait le moins.</p></div>';
+}
 function earlyHour(day, h){
   if(!confirm("Mettre la sortie à " + h + " " + label(day) + " ?\n\nLe dernier cours est annulé. Vérifie avec le collège qu'il n'y a pas de permanence.")) return;
   mutate(day, function(d){ var y = d.days[day] = d.days[day] || {}; y.off = false; y.heure = h; }, me.nom + " : sortie de " + window.kidsCov() + " à " + h + " " + label(day) + " (cours annulé)");
@@ -3329,6 +3463,7 @@ function render(){
     var nonIds = (x.non || []).filter(function(i){ return i !== x.qui; });
     var sub = nonIds.length ? '<div class="sub nonl">Ne peut pas : ' + nonIds.map(function(i){
       return '<span class="nonp">' + avatar(i, 20) + esc(nameOf(i) + ((x.nonAuto || []).indexOf(i) >= 0 ? " (planning)" : "")) + '</span>'; }).join(" ") + '</div>' : "";
+    if(!x.qui && !x.off && !hol && h){ var sg = fairPick(day, x); if(sg) sub += '<div class="sub" style="color:var(--muted)">⚖️ Suggestion équitable : <b>' + esc(sg.nom) + '</b> (' + sg.n + ' trajet' + (sg.n > 1 ? "s" : "") + ' ce mois-ci)</div>'; }
     var skd = data.sko && data.sko[day];
     if(skd && skd.n && skd.r !== skd.n && !x.off && !isBus(x) && h !== skd.r)
       sub += '<div class="sub" style="color:#b9770e;font-weight:650">⚠️ Dernier cours annulé (Skolengo) : ' + (skd.r ? "sortie à " + esc(skd.r) : "tous les cours sont annulés")
@@ -3341,7 +3476,7 @@ function render(){
       '<div class="kright">' + (isBus(x) ? '<span class="hr">🚌</span>' : (x.off && x.noSchool) ? '<span class="hr">🏫</span>' : (x.off && x.busLibre) ? '<span class="hr">🚌</span>' : '<button class="hr" data-a="hour" data-d="' + day + '">' + (h ? "🕔 " + esc(h) : "🕔 heure ?") + '</button>') + pic + '</div></div>' +
       (pic ? '' : '<div class="acts">' + acts + '</div>') + sub + '</div>';
   });
-  $("kDays").innerHTML = html;
+  $("kDays").innerHTML = html + fairCard();
   setTimeout(skoSync, 500);
   // état du lien avec le planning : ce que l'appli a pu décider
   var ks = $("kState"), txt = "", bad = false;

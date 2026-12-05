@@ -42,6 +42,23 @@ final class Backup {
     private static final byte[] MAGIC = {'G', 'E', 'B', '1'};
     private static final int ITER = 200_000;
     private static final String PREFS = "tac_sad";
+    static final String AUTO_KEY = "backup_auto_pwd";
+
+    /** Sauvegarde automatique : une fois par semaine, sur le Synology, avec le mot de passe choisi (gardé chiffré par Android). */
+    static void autoMaybe(Context c) {
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String pwd = Vault.getSecret(c, AUTO_KEY);
+        if (pwd == null || pwd.isEmpty()) return;
+        long last = Math.max(p.getLong("backup_at", 0), p.getLong("backup_auto_try", 0));
+        if (System.currentTimeMillis() - last < 7L * 24 * 3600 * 1000) return;
+        p.edit().putLong("backup_auto_try", System.currentTimeMillis()).apply();
+        try {
+            JSONObject r = new JSONObject(toSynology(c, pwd));
+            p.edit().putString("backup_auto_err", r.optBoolean("ok") ? "" : r.optString("erreur", "échec")).apply();
+        } catch (Exception e) {
+            p.edit().putString("backup_auto_err", String.valueOf(e.getMessage())).apply();
+        }
+    }
 
     // ------------------------------------------------------------------ contenu
 
@@ -59,7 +76,9 @@ final class Backup {
         JSONObject secrets = new JSONObject();
         for (String k : p.getAll().keySet()) {
             if (!k.startsWith("secret_")) continue;
-            String name = k.substring(7), v = Vault.getSecret(c, name);
+            String name = k.substring(7);
+            if (name.equals(AUTO_KEY)) continue;   // le mot de passe de la sauvegarde automatique ne voyage pas
+            String v = Vault.getSecret(c, name);
             if (v != null) secrets.put(name, v);
         }
         String[] login = Vault.load(c);

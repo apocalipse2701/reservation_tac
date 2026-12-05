@@ -63,10 +63,12 @@ Les identifiants et mots de passe restent sur le téléphone, chiffrés par Andr
 - **En lot** : réserver ou annuler d'un coup les jours de la semaine choisis du mois affiché.
 - **Menus** : le bouton apparaît si le portail publie une page de menus.
 - **Surveillance** : l'appli vérifie régulièrement les réponses du portail et prévient en cas de changement.
+- **Jours habituels** : retenus une fois, puis « ⭐ Préparer le mois prochain » sélectionne toutes les réservations du mois suivant, à valider.
 - **Version avec planning** : des conseils de réservation ou d'annulation selon le planning professionnel. C'est toujours toi qui valides.
 
 ### Covoiturage (plusieurs familles, plusieurs téléphones)
 - **Pour chaque jour** : « Je les récupère », « Je ne peux pas », « 👤 Quelqu'un d'autre », « 🚌 Rentre en bus » (sans réservation), « 🏫 Pas d'école ». Tout le monde est prévenu par notification.
+- **⚖️ Équité** : nombre de trajets de chacun ce mois-ci, et suggestion de la personne la moins sollicitée sur un jour libre.
 - **🔁 Échanges** : proposer d'échanger un de ses jours contre celui d'une autre personne, qui accepte ou refuse d'une touche.
 - **👥 Personnes** : ajouter quelqu'un qui n'a pas l'appli, modifier ou retirer n'importe quel membre (prénom, initiales, photo).
 - **🎒 Heures de sortie** : heures de fin des cours en semaines A et B.
@@ -85,6 +87,8 @@ Les identifiants et mots de passe restent sur le téléphone, chiffrés par Andr
 - **Sortie plus tôt** : notification quand le dernier cours d'un jour est annulé ; le covoiturage propose la nouvelle heure sans la changer tout seul.
 - **Devoirs** : sous les cours du jour où ils sont à rendre, avec un rappel le soir pour le lendemain.
 - **Messages du collège** : notification des nouveaux messages de la messagerie Skolengo, et liste des derniers messages.
+- **Notes** : notification à chaque nouvelle note, avec la moyenne de la matière ; dernières notes dans la page Emploi du temps.
+- **Vie scolaire** : alerte quand l'enfant est noté absent ou en retard.
 - **Technique** : connexion OpenID Connect propre à l'établissement, puis l'API de l'appli mobile Skolengo (`api.skolengo.com/api/v1/bff-sko-app`, non officielle, décrite par le projet libre `scolengo-api`). Lecture seule.
 
 ### Emploi du temps
@@ -105,7 +109,9 @@ Les identifiants et mots de passe restent sur le téléphone, chiffrés par Andr
 ### Sécurité et sauvegarde
 - **Verrouillage** par empreinte, visage ou code du téléphone, à l'ouverture et après une minute en arrière-plan.
 - **Sauvegarde chiffrée** de tous les réglages, avec un mot de passe que tu choisis, sur le Synology ou dans un fichier.
+- **Sauvegarde automatique** chaque semaine sur le Synology, en option.
 - **Restauration** sur un nouveau téléphone avec le même mot de passe. Sans lui, personne ne peut relire la sauvegarde.
+- **🩺 État de l'appli** : ce qui marche et ce qui coince (permissions Android, covoiturage, cantine, mail du bus, Skolengo, sauvegarde), avec un bouton pour corriger.
 
 ## Pour les développeurs
 

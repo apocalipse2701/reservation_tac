@@ -72,7 +72,8 @@ public class Skolengo extends JobService {
     static void forget(Context c) {
         Vault.removeSecret(c, SECRET);
         prefs(c).edit().remove("sko_lessons").remove("sko_seen").remove("sko_at").remove("sko_err").remove("sko_hw").remove("sko_hw_err")
-                .remove("sko_msgs").remove("sko_msg_seen").remove("sko_msg_err").remove("sko_inbox").remove("sko_early").remove("sko_hw_told").apply();
+                .remove("sko_msgs").remove("sko_msg_seen").remove("sko_msg_err").remove("sko_inbox").remove("sko_early").remove("sko_hw_told")
+                .remove("sko_notes").remove("sko_note_seen").remove("sko_note_err").remove("sko_abs").remove("sko_abs_seen").remove("sko_abs_err").remove("sko_period_fallback").apply();
         try {
             ((JobScheduler) c.getSystemService(JOB_SCHEDULER_SERVICE)).cancel(JOB_ID);
         } catch (Exception ignored) {
@@ -392,7 +393,157 @@ public class Skolengo extends JobService {
         } catch (Exception e) {
             prefs(c).edit().putString("sko_msg_err", String.valueOf(e.getMessage())).apply();
         }
+        // notes
+        try {
+            notes(c, st, sid, tell && on);
+        } catch (Exception e) {
+            prefs(c).edit().putString("sko_note_err", String.valueOf(e.getMessage())).apply();
+        }
+        // absences et retards
+        try {
+            absences(c, st, sid, tell && on);
+        } catch (Exception e) {
+            prefs(c).edit().putString("sko_abs_err", String.valueOf(e.getMessage())).apply();
+        }
         return news;
+    }
+
+    private static Map<String, JSONObject> included(JSONObject r) throws Exception {
+        Map<String, JSONObject> inc = new HashMap<>();
+        JSONArray in = r.optJSONArray("included");
+        if (in != null) for (int i = 0; i < in.length(); i++) inc.put(in.getJSONObject(i).optString("type") + "/" + in.getJSONObject(i).optString("id"), in.getJSONObject(i));
+        return inc;
+    }
+
+    private static JSONObject rel1(JSONObject o, String name, Map<String, JSONObject> inc) {
+        JSONObject r = o == null ? null : o.optJSONObject("relationships");
+        JSONObject d = r == null || r.optJSONObject(name) == null ? null : r.getJSONObject(name).optJSONObject("data");
+        return d == null ? null : inc.get(d.optString("type") + "/" + d.optString("id"));
+    }
+
+    private static String num(double v) {
+        if (Double.isNaN(v)) return "";
+        String t = String.format(Locale.FRANCE, "%.2f", v).replaceAll("0+$", "").replaceAll(",$", "");
+        return t;
+    }
+
+    /** Notes de la période en cours → sko_notes ; prévient des nouvelles. */
+    private static void notes(Context c, JSONObject st, String sid, boolean tell) throws Exception {
+        String pid = "";
+        JSONObject es = api(c, st, "/evaluations-settings?filter%5Bstudent.id%5D=" + enc(sid) + "&include=periods&page%5Blimit%5D=20&page%5Boffset%5D=0");
+        JSONArray in = es.optJSONArray("included");
+        String today = ymd(Calendar.getInstance()), lastStart = "";
+        if (in != null) for (int i = 0; i < in.length(); i++) {
+            JSONObject pr = in.getJSONObject(i), a = pr.optJSONObject("attributes");
+            if (a == null || !"period".equalsIgnoreCase(pr.optString("type"))) continue;
+            String sd = a.optString("startDate", ""), ed = a.optString("endDate", "");
+            if (!sd.isEmpty() && sd.compareTo(today) <= 0 && (ed.isEmpty() || ed.compareTo(today) >= 0)) pid = pr.optString("id");
+            if (pid.isEmpty() && sd.compareTo(lastStart) > 0 && sd.compareTo(today) <= 0) {
+                lastStart = sd;
+                pid = "";
+                prefs(c).edit().putString("sko_period_fallback", pr.optString("id")).apply();
+            }
+        }
+        if (pid.isEmpty()) pid = prefs(c).getString("sko_period_fallback", "");
+        if (pid.isEmpty()) throw new IOException("période de notes introuvable");
+        JSONObject r = api(c, st, "/evaluation-services?filter%5Bstudent.id%5D=" + enc(sid) + "&filter%5Bperiod.id%5D=" + enc(pid)
+                + "&include=subject,evaluations,evaluations.evaluationResult&page%5Blimit%5D=50&page%5Boffset%5D=0");
+        Map<String, JSONObject> inc = included(r);
+        JSONArray data = r.optJSONArray("data"), out = new JSONArray();
+        SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE);
+        day.setTimeZone(TimeZone.getTimeZone("Europe/Paris"));
+        if (data != null) for (int i = 0; i < data.length(); i++) {
+            JSONObject svc = data.getJSONObject(i), sa = svc.optJSONObject("attributes");
+            JSONObject subj = rel1(svc, "subject", inc);
+            String subject = subj == null || subj.optJSONObject("attributes") == null ? "" : subj.getJSONObject("attributes").optString("label", "");
+            double avg = sa == null || sa.isNull("studentAverage") ? Double.NaN : sa.optDouble("studentAverage", Double.NaN);
+            JSONObject rels = svc.optJSONObject("relationships");
+            JSONArray evs = rels == null || rels.optJSONObject("evaluations") == null ? null : rels.getJSONObject("evaluations").optJSONArray("data");
+            if (evs == null) continue;
+            for (int j = 0; j < evs.length(); j++) {
+                JSONObject ev = inc.get(evs.getJSONObject(j).optString("type") + "/" + evs.getJSONObject(j).optString("id"));
+                if (ev == null || ev.optJSONObject("attributes") == null) continue;
+                JSONObject ea = ev.getJSONObject("attributes");
+                JSONObject res = rel1(ev, "evaluationResult", inc);
+                JSONObject ra = res == null ? null : res.optJSONObject("attributes");
+                double mark = ra == null || ra.isNull("mark") ? Double.NaN : ra.optDouble("mark", Double.NaN);
+                String reason = ra == null ? "" : ra.optString("nonEvaluationReason", "");
+                if ("null".equals(reason)) reason = "";
+                Date dt = iso(ea.optString("dateTime"));
+                out.put(new JSONObject().put("id", ev.optString("id")).put("d", dt == null ? "" : day.format(dt)).put("t", subject)
+                        .put("titre", ea.optString("title", "").equals("null") ? "" : ea.optString("title", ""))
+                        .put("note", Double.isNaN(mark) ? reason : num(mark)).put("sur", num(ea.optDouble("scale", Double.NaN)))
+                        .put("moyClasse", num(ea.isNull("average") ? Double.NaN : ea.optDouble("average", Double.NaN))).put("moy", num(avg)));
+            }
+        }
+        JSONObject seen;
+        try {
+            seen = new JSONObject(prefs(c).getString("sko_note_seen", "{}"));
+        } catch (Exception ex) {
+            seen = new JSONObject();
+        }
+        boolean first = !prefs(c).contains("sko_note_seen");
+        JSONObject now = new JSONObject();
+        List<String> news = new ArrayList<>();
+        for (int i = 0; i < out.length(); i++) {
+            JSONObject n = out.getJSONObject(i);
+            if (n.optString("note").isEmpty()) continue;
+            String key = n.optString("id") + "@" + n.optString("note");
+            now.put(key, true);
+            if (!seen.has(key) && !first)
+                news.add("📝 " + n.optString("t") + " : " + n.optString("note") + (n.optString("sur").isEmpty() ? "" : "/" + n.optString("sur"))
+                        + (n.optString("titre").isEmpty() ? "" : " (" + n.optString("titre") + ")") + (n.optString("moy").isEmpty() ? "" : " · moyenne " + n.optString("moy")));
+        }
+        prefs(c).edit().putString("sko_notes", out.toString()).putString("sko_note_seen", now.toString()).remove("sko_note_err").apply();
+        String kid = Perso.get(c).optString("busKid", "");
+        if (tell && !news.isEmpty()) post(c, NOTIF_ID + 4, (news.size() == 1 ? "Nouvelle note" : news.size() + " nouvelles notes") + (kid.isEmpty() ? "" : " — " + kid), news, "edt", null);
+    }
+
+    /** Absences et retards signalés par la vie scolaire → sko_abs ; prévient des nouveaux. */
+    private static void absences(Context c, JSONObject st, String sid, boolean tell) throws Exception {
+        JSONObject r = api(c, st, "/absence-files?filter%5Bstudent.id%5D=" + enc(sid)
+                + "&include=currentState,currentState.absenceReason&page%5Blimit%5D=30&page%5Boffset%5D=0");
+        Map<String, JSONObject> inc = included(r);
+        JSONArray data = r.optJSONArray("data"), out = new JSONArray();
+        SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE), hm = new SimpleDateFormat("HH:mm", Locale.FRANCE);
+        TimeZone paris = TimeZone.getTimeZone("Europe/Paris");
+        day.setTimeZone(paris);
+        hm.setTimeZone(paris);
+        if (data != null) for (int i = 0; i < data.length(); i++) {
+            JSONObject f = data.getJSONObject(i);
+            JSONObject cs = rel1(f, "currentState", inc);
+            JSONObject a = cs == null ? null : cs.optJSONObject("attributes");
+            if (a == null) continue;
+            JSONObject reason = rel1(cs, "absenceReason", inc);
+            String why = reason == null || reason.optJSONObject("attributes") == null ? "" : reason.getJSONObject("attributes").optString("longLabel", reason.getJSONObject("attributes").optString("code", ""));
+            Date s0 = iso(a.optString("absenceStartDateTime")), e0 = iso(a.optString("absenceEndDateTime"));
+            String type = a.optString("absenceType", "");
+            out.put(new JSONObject().put("id", f.optString("id")).put("type", type.toUpperCase(Locale.ROOT).contains("LATE") ? "retard" : "absence")
+                    .put("d", s0 == null ? "" : day.format(s0)).put("s", s0 == null ? "" : hm.format(s0)).put("e", e0 == null ? "" : hm.format(e0))
+                    .put("motif", why).put("statut", a.optString("absenceFileStatus", "")).put("comment", a.optString("comment", "").equals("null") ? "" : a.optString("comment", "")));
+        }
+        JSONObject seen;
+        try {
+            seen = new JSONObject(prefs(c).getString("sko_abs_seen", "{}"));
+        } catch (Exception ex) {
+            seen = new JSONObject();
+        }
+        boolean first = !prefs(c).contains("sko_abs_seen");
+        JSONObject now = new JSONObject();
+        List<String> news = new ArrayList<>();
+        String kid = Perso.get(c).optString("busKid", "");
+        for (int i = 0; i < out.length(); i++) {
+            JSONObject x = out.getJSONObject(i);
+            now.put(x.optString("id"), true);
+            if (seen.has(x.optString("id")) || first) continue;
+            boolean late = "retard".equals(x.optString("type"));
+            news.add((late ? "⏰ " : "⚠️ ") + (kid.isEmpty() ? "Notée" : kid + " notée") + (late ? " en retard " : " absente ") + dayLabel(x.optString("d"))
+                    + (x.optString("s").isEmpty() ? "" : " " + hfr(x.optString("s")) + (x.optString("e").isEmpty() || late ? "" : "-" + hfr(x.optString("e"))))
+                    + (x.optString("motif").isEmpty() ? "" : " (" + x.optString("motif") + ")"));
+        }
+        prefs(c).edit().putString("sko_abs", out.toString()).putString("sko_abs_seen", now.toString()).remove("sko_abs_err").apply();
+        if (tell && !news.isEmpty()) post(c, NOTIF_ID + 5, "Vie scolaire" + (kid.isEmpty() ? "" : " — " + kid), news, "edt",
+                "Si c'est une erreur, contacte la vie scolaire du collège.");
     }
 
     private static String hfr(String hm) {

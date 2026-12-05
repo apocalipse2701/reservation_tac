@@ -177,9 +177,11 @@ public class Carpool extends JobService {
             c.getSharedPreferences("tac_sad", MODE_PRIVATE).edit().putString("carpool_cache", json).apply();
             try { PickupAlarm.sync(c, json); } catch (Exception ignored) { }
             r.put("ok", true).put("status", 200).put("data", json).put("etag", etag == null ? "" : etag);
+            c.getSharedPreferences("tac_sad", MODE_PRIVATE).edit().putLong("health_cov_ok", System.currentTimeMillis()).remove("health_cov_err").apply();
         } catch (Exception e) {
             error(r, e);
             certInfo(c, r, e);
+            if (secret(c) != null) c.getSharedPreferences("tac_sad", MODE_PRIVATE).edit().putString("health_cov_err", r.optString("erreur", String.valueOf(e.getMessage()))).apply();
         }
         return r.toString();
     }
@@ -553,6 +555,11 @@ public class Carpool extends JobService {
         }
         try {
             weekly(c);
+        } catch (Exception e) {
+            CrashLog.save(c, e);
+        }
+        try {
+            Backup.autoMaybe(c);
         } catch (Exception e) {
             CrashLog.save(c, e);
         }

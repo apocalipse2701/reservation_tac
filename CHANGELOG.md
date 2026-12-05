@@ -10,6 +10,15 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.19.0 — 05/12/2026
+
+- Skolengo, **notes** : notification à chaque nouvelle note (avec la moyenne de la matière), et dernières notes dans la page 🎒.
+- Skolengo, **absences et retards** : alerte quand la vie scolaire note l'enfant absent ou en retard, et liste des 30 derniers jours dans la page 🎒.
+- Cantine, **jours habituels** : les jours cochés dans « Réserver ou annuler en lot » sont retenus, et **⭐ Préparer le mois prochain** sélectionne toutes les réservations du mois suivant (tu vérifies, puis Valider).
+- Covoiturage, **équité** : tableau « Trajets ce mois-ci » par personne, et suggestion de la personne la moins sollicitée sur chaque jour libre.
+- **Sauvegarde automatique** chaque semaine sur le Synology (Réglages › Sécurité et sauvegarde), avec ton mot de passe gardé chiffré sur le téléphone.
+- **🩺 État de l'appli** (en haut des Réglages) : notifications, heure exacte des réveils, économie de batterie, covoiturage, portail cantine, mail du bus, Skolengo, planning et sauvegarde, avec un bouton pour corriger chaque point.
+
 ## 3.18.0 — 05/12/2026
 
 - Skolengo, **emploi du temps réel** : la page 🎒 affiche les vrais cours des 14 prochains jours (salle, professeur, annulations), sans saisie. Le résumé de l'accueil l'utilise aussi.

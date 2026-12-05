@@ -636,6 +636,68 @@ public class MainActivity extends Activity {
             new Thread(() -> backupDone("save".equals(mode) ? Backup.toSynology(MainActivity.this, password) : Backup.fromSynology(MainActivity.this, password))).start();
         }
 
+        /** État de l'appli : permissions Android et dernières réussites / erreurs de chaque service. */
+        @JavascriptInterface
+        public String appHealth() {
+            try {
+                JSONObject h = new JSONObject();
+                android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                h.put("notif", nm == null || nm.areNotificationsEnabled());
+                h.put("exact", android.os.Build.VERSION.SDK_INT < 31 || ((android.app.AlarmManager) getSystemService(ALARM_SERVICE)).canScheduleExactAlarms());
+                android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+                h.put("battery", pm == null || pm.isIgnoringBatteryOptimizations(getPackageName()));
+                h.put("covOn", Carpool.secret(MainActivity.this) != null).put("cov401", prefs.getBoolean("carpool_401", false))
+                        .put("covOk", prefs.getLong("health_cov_ok", 0)).put("covErr", prefs.getString("health_cov_err", ""));
+                h.put("portalLogin", Vault.has(MainActivity.this)).put("cantOk", prefs.getLong("health_cantine_ok", 0)).put("cantKo", prefs.getLong("health_cantine_ko", 0));
+                h.put("busPending", BusMail.pending(MainActivity.this).length()).put("busOk", prefs.getLong("health_busmail_ok", 0)).put("busErr", prefs.getString("health_busmail_err", ""));
+                h.put("skoOn", Skolengo.state(MainActivity.this) != null).put("skoAt", prefs.getLong("sko_at", 0)).put("skoErr", prefs.getString("sko_err", ""));
+                h.put("planning401", prefs.getBoolean("planning_401", false));
+                h.put("backupAt", prefs.getLong("backup_at", 0)).put("backupAuto", Vault.getSecret(MainActivity.this, Backup.AUTO_KEY) != null)
+                        .put("backupErr", prefs.getString("backup_auto_err", ""));
+                h.put("crash", prefs.getString("last_crash", "").isEmpty() ? "" : "oui");
+                return h.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        /** Ouvre le bon écran des réglages Android : "notif", "exact" (heure exacte des réveils) ou "battery". */
+        @JavascriptInterface
+        public void openSystem(String kind) {
+            runOnUiThread(() -> {
+                Intent i;
+                if ("notif".equals(kind)) i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                else if ("exact".equals(kind) && android.os.Build.VERSION.SDK_INT >= 31) i = new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName()));
+                else if ("battery".equals(kind)) i = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()));
+                else i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+                try {
+                    startActivity(i);
+                } catch (Exception e) {
+                    try {
+                        startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+                    } catch (Exception ignored) {
+                    }
+                }
+            });
+        }
+
+        /** Sauvegarde automatique hebdomadaire : password vide = désactivée. */
+        @JavascriptInterface
+        public void backupAuto(String password) {
+            if (password == null || password.isEmpty()) Vault.removeSecret(MainActivity.this, Backup.AUTO_KEY);
+            else {
+                Vault.putSecret(MainActivity.this, Backup.AUTO_KEY, password);
+                prefs.edit().putLong("backup_auto_try", 0).apply();
+                new Thread(() -> Backup.autoMaybe(MainActivity.this)).start();
+            }
+        }
+
+        @JavascriptInterface
+        public boolean backupAutoOn() {
+            String v = Vault.getSecret(MainActivity.this, Backup.AUTO_KEY);
+            return v != null && !v.isEmpty();
+        }
+
         @JavascriptInterface
         public void backupFile(final String mode, final String password) {
             runOnUiThread(() -> {
@@ -842,6 +904,8 @@ public class MainActivity extends Activity {
                 r.put("lessons", new org.json.JSONArray(prefs.getString("sko_lessons", "[]")));
                 r.put("hw", new org.json.JSONArray(prefs.getString("sko_hw", "[]"))).put("hwErr", prefs.getString("sko_hw_err", ""));
                 r.put("msgs", new org.json.JSONArray(prefs.getString("sko_msgs", "[]"))).put("msgErr", prefs.getString("sko_msg_err", ""));
+                r.put("notes", new org.json.JSONArray(prefs.getString("sko_notes", "[]"))).put("noteErr", prefs.getString("sko_note_err", ""));
+                r.put("abs", new org.json.JSONArray(prefs.getString("sko_abs", "[]"))).put("absErr", prefs.getString("sko_abs_err", ""));
                 return r.toString();
             } catch (Exception e) {
                 return "{}";

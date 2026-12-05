@@ -247,12 +247,14 @@ public class BusMail {
     static void checkAndTell(Context c) {
         try {
             List<String> news = check(c);
+            prefs(c).edit().putLong("health_busmail_ok", System.currentTimeMillis()).remove("health_busmail_err").apply();
             if (news.isEmpty()) return;
             MainActivity a = MainActivity.foreground;
             if (a != null) a.showCantineNews(news);
             else notify(c, news);
         } catch (Throwable t) {
             // boîte injoignable : nouvel essai au prochain passage
+            prefs(c).edit().putString("health_busmail_err", String.valueOf(t.getMessage())).apply();
         }
     }
 

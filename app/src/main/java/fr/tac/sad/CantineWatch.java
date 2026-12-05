@@ -214,7 +214,12 @@ public class CantineWatch extends JobService {
     /** Lit le planning (semaine en cours et suivantes) ; false si pas connecté. */
     private static boolean readAndObserve(Context c) {
         String[] r = Portal.request("GET", "activites/planning", null, null, null);
-        if (!Portal.isPlanning(r)) return false;
+        SharedPreferences hp = c.getSharedPreferences("tac_sad", Context.MODE_PRIVATE);
+        if (!Portal.isPlanning(r)) {
+            hp.edit().putLong("health_cantine_ko", System.currentTimeMillis()).apply();
+            return false;
+        }
+        hp.edit().putLong("health_cantine_ok", System.currentTimeMillis()).apply();
         List<JSONObject> evs = new ArrayList<>(Portal.parseEvents(r[2]));
         String csrf = Portal.csrf(r[2]);
         if (csrf != null) {
