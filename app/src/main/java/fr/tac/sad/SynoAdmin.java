@@ -416,7 +416,10 @@ final class SynoAdmin {
             s = null;
 
             // 5. test WebDAV avec le compte lui-même (facultatif)
-            if (davAddr != null && !davAddr.trim().isEmpty() && davPwd != null && !davPwd.isEmpty()) {
+            boolean noAddr = davAddr == null || davAddr.trim().isEmpty(), noPwd = davPwd == null || davPwd.isEmpty();
+            if (noAddr && !noPwd) log("⚠️ WebDAV non testé : aucune adresse WebDAV. Recopie celle de Réglages › Covoiturage de ton appli habituelle (l'appli admin a ses propres réglages)");
+            else if (!noAddr && noPwd && writeTest) log("⚠️ WebDAV non testé : saisis le mot de passe du compte « " + user + " »");
+            if (!noAddr && !noPwd) {
                 String sh2 = realShare != null ? realShare : share;
                 try {
                     URL root = new URL(PlanningLink.racine(davAddr));

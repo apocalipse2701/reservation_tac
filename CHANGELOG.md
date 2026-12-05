@@ -10,6 +10,10 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.10.1 — 05/12/2026
+
+- Administration, étape 2 : quand le test WebDAV ne peut pas se faire (adresse ou mot de passe manquant), l'appli le dit au lieu de l'ignorer en silence.
+
 ## 3.10.0 — 04/12/2026
 
 - Administration, étape 2 : « Vérifier les droits » d'un compte, sans rien modifier. L'appli affiche ses groupes, le nom exact du dossier partagé et ses droits réels sur chaque dossier (réglés sur le compte, venant de ses groupes, et le résultat).
