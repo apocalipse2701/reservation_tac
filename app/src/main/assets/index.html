@@ -779,6 +779,16 @@ Mardi
     <div id="adConnLog" class="hidden" style="margin-top:10px;font-size:14px;line-height:1.5"></div>
   </section>
 
+  <section class="card cat cat-gris">
+    <details id="adCfgBox"><summary style="cursor:pointer;font-weight:700">⚙️ Réglages du covoiturage <span id="adCfgState" class="muted" style="font-weight:400"></span></summary>
+      <p class="muted" style="margin:8px 0 6px">Les mêmes pour tout le monde. Recopie-les depuis ton appli habituelle (Réglages › Covoiturage). Ils sont enregistrés, chiffrés, dans cette appli.</p>
+      <label for="ad_dav">Adresse WebDAV du NAS</label><input id="ad_dav" type="text" autocapitalize="off" inputmode="url" placeholder="https://…:5006">
+      <label for="ad_code">Code de partage</label><input id="ad_code" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" style="font-family:monospace;letter-spacing:1px">
+      <p class="muted" style="margin:4px 0 0;font-size:12px">À saisir une seule fois : il est ensuite retenu. Les tirets se mettent tout seuls.</p>
+      <div class="row"><div><label for="ad_dossier">Dossier</label><input id="ad_dossier" type="text" autocapitalize="off" placeholder="Covoiturage"></div>
+        <div><label for="ad_groupe">Groupe</label><input id="ad_groupe" type="text" autocapitalize="off" placeholder="Covoiturage"></div></div>
+    </details>
+  </section>
   <section class="card cat cat-vert">
     <h2>➕ Ajouter une personne</h2>
     <p class="muted" style="margin:0 0 6px">Tape son prénom : l'appli crée son compte sur le NAS, règle tout, vérifie que ça marche et prépare le fichier à lui envoyer.</p>
@@ -792,15 +802,6 @@ Mardi
     <div id="adList"><p class="muted" style="margin:0">Connecte-toi pour voir la liste.</p></div>
   </section>
 
-  <section class="card cat cat-gris">
-    <details id="adCfgBox"><summary style="cursor:pointer;font-weight:700">⚙️ Réglages du covoiturage</summary>
-      <p class="muted" style="margin:8px 0 6px">Les mêmes pour tout le monde. Recopie-les depuis ton appli habituelle (Réglages › Covoiturage). Ils sont enregistrés, chiffrés, dans cette appli.</p>
-      <label for="ad_dav">Adresse WebDAV du NAS</label><input id="ad_dav" type="text" autocapitalize="off" inputmode="url" placeholder="https://…:5006">
-      <label for="ad_code">Code de partage</label><input id="ad_code" type="text" autocapitalize="off" autocomplete="off" spellcheck="false">
-      <div class="row"><div><label for="ad_dossier">Dossier</label><input id="ad_dossier" type="text" autocapitalize="off" placeholder="Covoiturage"></div>
-        <div><label for="ad_groupe">Groupe</label><input id="ad_groupe" type="text" autocapitalize="off" placeholder="Covoiturage"></div></div>
-    </details>
-  </section>
 
   <section class="card cat cat-indigo">
     <details><summary style="cursor:pointer;font-weight:700">🛠️ Dépannage d'un compte</summary>
@@ -1831,14 +1832,24 @@ function adCfgLoad(){
   AD.cfg = c;
   $("ad_dsm").value = c.dsm || ""; $("ad_admin").value = c.admin || ""; $("ad_dav").value = c.dav || ""; $("ad_code").value = c.code || "";
   $("ad_dossier").value = c.dossier || ""; $("ad_groupe").value = c.groupe || "";
-  if(!c.dav || !c.code) $("adCfgBox").open = true;
+  adCfgState();
 }
 function adCfgSave(){
   var c = {dsm: $("ad_dsm").value.trim(), admin: $("ad_admin").value.trim(), dav: $("ad_dav").value.trim(), code: $("ad_code").value.trim(),
     dossier: $("ad_dossier").value.trim(), groupe: $("ad_groupe").value.trim()};
   AD.cfg = c; try{ window.Android.synoCfgSave(JSON.stringify(c)); }catch(e){}
 }
-["ad_dav", "ad_code", "ad_dossier", "ad_groupe"].forEach(function(id){ $(id).addEventListener("change", adCfgSave); });
+["ad_dav", "ad_code", "ad_dossier", "ad_groupe"].forEach(function(id){ $(id).addEventListener("change", function(){ adCfgSave(); adCfgState(); }); });
+$("ad_code").addEventListener("input", function(){
+  var raw = $("ad_code").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if(raw.length <= 12 && /^[A-Z0-9]*$/.test(raw)){ var f = raw.replace(/(.{4})(?=.)/g, "$1-"); if(f !== $("ad_code").value) $("ad_code").value = f; }
+  if(raw.length === 12){ adCfgSave(); adCfgState(); }
+});
+function adCfgState(){
+  var ok = !!(AD.cfg.dav && AD.cfg.code);
+  $("adCfgState").textContent = ok ? "— ✅ complets" : "— ⚠️ à remplir";
+  if(!ok) $("adCfgBox").open = true;
+}
 function adBase(){
   return {dsm: dsmUrl($("ad_dsm").value), admin: $("ad_admin").value.trim(), motDePasse: $("ad_mdp").value, otp: $("ad_otp").value.trim(),
     dossier: AD.cfg.dossier || "Covoiturage", groupe: AD.cfg.groupe || "Covoiturage", davAdresse: AD.cfg.dav || ""};
@@ -1853,7 +1864,7 @@ function adNeedConn(){ if(adHas()) return false; alert("Connecte-toi d'abord au 
 function adNeedCfg(){
   adCfgSave();
   if(AD.cfg.dav && AD.cfg.code) return false;
-  $("adCfgBox").open = true; alert("Remplis d'abord les réglages du covoiturage (adresse WebDAV et code de partage), en bas de la page."); return true;
+  $("adCfgBox").open = true; alert("Remplis d'abord les réglages du covoiturage (adresse WebDAV et code de partage), juste au-dessus."); return true;
 }
 function adJournal(r){ return (r.journal || []).map(function(l){ return "<div>" + esc(l) + "</div>"; }).join(""); }
 function adDetails(r){ var j = adJournal(r); return j ? '<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Détails</summary><div style="font-size:13px;line-height:1.5;margin-top:4px">' + j + "</div></details>" : ""; }

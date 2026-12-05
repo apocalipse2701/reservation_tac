@@ -10,6 +10,11 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.16.1 — 05/12/2026
+
+- Administration : les **Réglages du covoiturage** passent juste sous la connexion, avant « Ajouter une personne », puisqu'ils sont nécessaires d'abord. Leur titre indique « ✅ complets » ou « ⚠️ à remplir ».
+- Code de partage : saisie facilitée (majuscules et tirets automatiques), retenu après la première saisie.
+
 ## 3.16.0 — 05/12/2026
 
 - Administration entièrement simplifiée, en une page :
