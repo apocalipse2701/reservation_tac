@@ -10,6 +10,10 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.14.1 — 05/12/2026
+
+- Administration, étape 5b : l'adresse WebDAV et le dossier se saisissent directement dans la carte du fichier de profil (préremplis avec ce qui est déjà connu). Intitulés plus clairs : « Prénom affiché dans le covoiturage », « Compte Synology (identifiant) ».
+
 ## 3.14.0 — 05/12/2026
 
 - Administration, étape 5b : **fichier de profil**. Fabrique un fichier chiffré (adresse WebDAV, compte, mot de passe, dossier, code de partage du covoiturage) à envoyer à la personne, avec un mot de passe de fichier à lui donner à part. Rempli automatiquement après une création à l'étape 4.

@@ -805,9 +805,11 @@ Mardi
   <section class="card cat cat-ambre">
     <h2>📦 Étape 5b : fichier de profil</h2>
     <p class="muted" style="margin:0 0 6px">Fabrique un fichier chiffré à envoyer à la personne. Elle l'importe dans son appli (Réglages › Sécurité et sauvegarde › Importer un profil) avec le mot de passe du fichier : son covoiturage est réglé d'un coup. Rempli automatiquement après une création à l'étape 4.</p>
-    <div class="row"><div><label for="pf_nom">Prénom</label><input id="pf_nom" type="text" autocomplete="off"></div>
-      <div><label for="pf_compte">Compte</label><input id="pf_compte" type="text" autocapitalize="off" autocomplete="off"></div></div>
-    <label for="pf_mdp">Mot de passe du compte</label><input id="pf_mdp" type="text" autocapitalize="off" autocomplete="off" spellcheck="false">
+    <label for="pf_nom">Prénom affiché dans le covoiturage</label><input id="pf_nom" type="text" autocomplete="off" placeholder="Claire">
+    <label for="pf_dav">Adresse WebDAV du NAS</label><input id="pf_dav" type="text" autocapitalize="off" inputmode="url" placeholder="celle de Réglages › Covoiturage de ResaSAD">
+    <div class="row"><div><label for="pf_compte">Compte Synology (identifiant)</label><input id="pf_compte" type="text" autocapitalize="off" autocomplete="off" placeholder="covoitclaire"></div>
+      <div><label for="pf_dossier">Dossier</label><input id="pf_dossier" type="text" autocapitalize="off" placeholder="Covoiturage"></div></div>
+    <label for="pf_mdp">Mot de passe du compte Synology</label><input id="pf_mdp" type="text" autocapitalize="off" autocomplete="off" spellcheck="false">
     <label for="pf_code">Code de partage du covoiturage</label><input id="pf_code" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="celui de Réglages › Covoiturage">
     <p class="muted" style="margin:4px 0 0;font-size:12px">Le même pour tout le monde : il chiffre les données du covoiturage. Tu le trouves dans ton appli habituelle (Réglages › Covoiturage › Afficher le code).</p>
     <label for="pf_pwd">Mot de passe du fichier</label>
@@ -1933,7 +1935,8 @@ window.__synoProvision = function(json){
     + '<div style="margin-top:6px">' + lines + "</div>" + ids;
   if(r.cree){
     $("pvCopy").addEventListener("click", function(){ try{ window.Android.copyText(window.__pvTxt); }catch(e){} alert("Copié."); });
-    $("pf_nom").value = $("pv_nom").value.trim(); $("pf_compte").value = r.compte; $("pf_mdp").value = $("pv_mdp").value;
+    $("pf_nom").value = $("pv_nom").value.trim(); $("pf_compte").value = r.compte; $("pf_mdp").value = $("pv_mdp").value; $("pf_dossier").value = r.dossier;
+    if(dav) $("pf_dav").value = dav;
     $("pv_mdp").value = pvPwd(); $("pv_compte").value = ""; $("pv_nom").value = ""; delete $("pv_compte").dataset.touched;
   }
 };
@@ -1950,14 +1953,21 @@ function pfPwd(){ var A = "abcdefghijkmnpqrstuvwxyz23456789", o = "", b = new Ui
   try{ crypto.getRandomValues(b); }catch(e){ for(var i = 0; i < 10; i++) b[i] = Math.floor(Math.random() * 4294967296); }
   for(var j = 0; j < 10; j++) o += A[b[j] % A.length]; return o; }
 $("pf_pwd").value = pfPwd();
+(function(){ var dav = "", dos = "";
+  try{ var P = JSON.parse(window.Android.getPref("syno_admin") || "{}"); dav = P.dav || ""; dos = P.dossier || ""; }catch(e){}
+  try{ if(!dav){ var cv = JSON.parse(window.Android.carpoolSettings() || "{}"); dav = cv.adresse || ""; if(!dos) dos = cv.dossier || ""; } }catch(e){}
+  $("pf_dav").value = dav; $("pf_dossier").value = dos; })();
+$("in_dav").addEventListener("change", function(){ if(!$("pf_dav").value.trim()) $("pf_dav").value = $("in_dav").value.trim(); });
+$("in_dossier").addEventListener("change", function(){ if(!$("pf_dossier").value.trim()) $("pf_dossier").value = $("in_dossier").value.trim(); });
 $("pfGen").addEventListener("click", function(){ $("pf_pwd").value = pfPwd(); });
 (function(){ try{ var cv = JSON.parse(window.Android.carpoolSettings() || "{}"); if(cv.code && window.Android.carpoolShowCode){ var cd = window.Android.carpoolShowCode(); if(cd && cd.length < 200) $("pf_code").value = cd; } }catch(e){} })();
 $("pfGo").addEventListener("click", function(){
-  var dav = $("in_dav").value.trim();
-  try{ if(!dav){ var cv = JSON.parse(window.Android.carpoolSettings() || "{}"); dav = cv.adresse || ""; } }catch(e){}
   var u = {nom: $("pf_nom").value.trim(), identifiant: $("pf_compte").value.trim(), motDePasse: $("pf_mdp").value, code: $("pf_code").value.trim(),
-    adresse: dav, dossier: $("in_dossier").value.trim() || "Covoiturage"};
-  if(!u.adresse){ alert("Indique l'adresse WebDAV (étapes 2 et 3, test WebDAV)."); return; }
+    adresse: $("pf_dav").value.trim(), dossier: $("pf_dossier").value.trim() || "Covoiturage"};
+  if(!u.adresse){ alert("Indique l'adresse WebDAV du NAS : la même que dans Réglages › Covoiturage de ResaSAD."); return; }
+  try{ var P = JSON.parse(window.Android.getPref("syno_admin") || "{}"); P.dav = u.adresse; if(!P.dossier) P.dossier = $("pf_dossier").value.trim();
+    window.Android.setPref("syno_admin", JSON.stringify(P)); }catch(e){}
+  if(!$("in_dav").value.trim()) $("in_dav").value = u.adresse;
   if(!u.identifiant || !u.motDePasse){ alert("Indique le compte et son mot de passe."); return; }
   if(!u.code){ alert("Indique le code de partage du covoiturage : sans lui, la personne ne pourra pas lire le covoiturage."); return; }
   var p = $("pf_pwd").value.trim();
