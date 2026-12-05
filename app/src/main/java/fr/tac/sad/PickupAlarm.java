@@ -140,6 +140,8 @@ final class PickupAlarm {
     static String hour(Context c, JSONObject d, JSONObject day, String k, Calendar cal) {
         String h = day.optString("heure", "");
         if (!h.isEmpty()) return h;
+        h = Carpool.skoEnd(d, k);
+        if (!h.isEmpty()) return h;
         JSONObject edt = d.optJSONObject("edt");
         int dow = cal.get(Calendar.DAY_OF_WEEK);
         if (edt != null) {

@@ -26,6 +26,7 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
@@ -437,6 +438,7 @@ public class Carpool extends JobService {
                 String h = day != null ? day.optString("heure", "") : "";
                 String qui = day != null ? day.optString("qui", "") : "";
                 JSONObject edt = d.optJSONObject("edt");
+                if (h.isEmpty()) h = skoEnd(d, k);
                 if (h.isEmpty() && edt != null) {
                     if (edt.optBoolean("vac", true) && Holidays.noSchool(c, k)) { if (qui.isEmpty()) continue; }
                     else h = edtHour(edt, cal, dow - 1);
@@ -462,6 +464,13 @@ public class Carpool extends JobService {
     }
 
     /** Heure de sortie d'après l'emploi du temps (semaines A/B alternées). */
+    /** Fin de journée d'après l'emploi du temps réel (Skolengo), partagée dans le covoiturage ; "" sinon. */
+    static String skoEnd(JSONObject d, String day) {
+        JSONObject sk = d.optJSONObject("sko");
+        JSONObject v = sk == null ? null : sk.optJSONObject(day);
+        return v == null ? "" : v.optString("n", "");
+    }
+
     static String edtHour(JSONObject edt, Calendar day, int n) {
         try {
             String[] r = edt.optString("ref").split("-");
@@ -537,6 +546,16 @@ public class Carpool extends JobService {
         updateWidget(c, json);
         JSONObject me = secret(c);
         String myId = me == null ? "" : me.optString("id");
+        try {
+            evening(c, new JSONObject(json), myId);
+        } catch (Exception e) {
+            CrashLog.save(c, e);
+        }
+        try {
+            weekly(c);
+        } catch (Exception e) {
+            CrashLog.save(c, e);
+        }
         SharedPreferences p = c.getSharedPreferences("tac_sad", MODE_PRIVATE);
         long seen = p.getLong("carpool_seen", 0), max = seen;
         JSONObject days = new JSONObject(json).optJSONObject("days");
@@ -555,6 +574,96 @@ public class Carpool extends JobService {
         if (lines.isEmpty()) return;
         p.edit().putLong("carpool_seen", max).apply();
         notify(c, lines);
+    }
+
+    private static String ymdOf(Calendar k) {
+        return String.format(Locale.FRANCE, "%04d-%02d-%02d", k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH));
+    }
+
+    /**
+     * Le soir (19 h – 23 h), une fois par jour, pour le lendemain (jour de semaine) :
+     * rappel à celui qui s'est engagé, ou alerte s'il n'y a personne.
+     */
+    private static void evening(Context c, JSONObject d, String myId) {
+        Calendar now = Calendar.getInstance();
+        int hr = now.get(Calendar.HOUR_OF_DAY);
+        if (hr < 19 || hr >= 23) return;
+        SharedPreferences p = c.getSharedPreferences("tac_sad", MODE_PRIVATE);
+        String today = ymdOf(now);
+        if (today.equals(p.getString("carpool_eve", ""))) return;
+        if ("0".equals(p.getString("carpool_eve_on", "1"))) return;
+        Calendar t = (Calendar) now.clone();
+        t.add(Calendar.DAY_OF_MONTH, 1);
+        int dow = t.get(Calendar.DAY_OF_WEEK);
+        p.edit().putString("carpool_eve", today).apply();
+        if (dow == Calendar.SATURDAY || dow == Calendar.SUNDAY) return;
+        String k = ymdOf(t);
+        JSONObject days = d.optJSONObject("days");
+        JSONObject day = days == null ? null : days.optJSONObject(k);
+        if (day == null) day = new JSONObject();
+        if (day.optBoolean("off")) return;   // bus, pas d'école, personne à chercher
+        String h = PickupAlarm.hour(c, d, day, k, t);
+        if (h == null || h.isEmpty()) return;
+        String qui = day.optString("qui", ""), kids = Perso.covKids(c);
+        String lib = new SimpleDateFormat("EEEE d", Locale.FRANCE).format(t.getTime());
+        String msg;
+        if (!qui.isEmpty() && qui.equals(myId)) msg = "🚗 Demain (" + lib + "), c'est toi qui récupères " + kids + " à " + h.replace(":", "h") + ".";
+        else if (qui.isEmpty() || "null".equals(qui)) msg = "❓ Personne n'est prévu pour récupérer " + kids + " demain (" + lib + ") à " + h.replace(":", "h") + ". Qui y va ?";
+        else return;
+        post(c, NOTIF_ID + 1, qui.isEmpty() || "null".equals(qui) ? "Covoiturage de demain : personne" : "Rappel covoiturage", msg);
+    }
+
+    /** Le dimanche à partir de 18 h, une fois : la semaine à venir (cantine, bus, covoiturage). */
+    private static void weekly(Context c) throws Exception {
+        Calendar now = Calendar.getInstance();
+        if (now.get(Calendar.DAY_OF_WEEK) != Calendar.SUNDAY || now.get(Calendar.HOUR_OF_DAY) < 18) return;
+        SharedPreferences p = c.getSharedPreferences("tac_sad", MODE_PRIVATE);
+        String today = ymdOf(now);
+        if (today.equals(p.getString("week_summary", "")) || "0".equals(p.getString("week_summary_on", "1"))) return;
+        p.edit().putString("week_summary", today).apply();
+        JSONObject w = new JSONObject(p.getString("widget_cal", "{}"));
+        JSONObject cant = w.optJSONObject("cantine"), bus = w.optJSONObject("bus"), cov = w.optJSONObject("covoit");
+        List<String> lines = new ArrayList<>();
+        Calendar t = (Calendar) now.clone();
+        SimpleDateFormat lib = new SimpleDateFormat("EEE d", Locale.FRANCE);
+        for (int i = 1; i <= 5; i++) {
+            t.add(Calendar.DAY_OF_MONTH, 1);
+            String k = ymdOf(t);
+            StringBuilder b = new StringBuilder();
+            if (Holidays.noSchool(c, k)) {
+                lines.add(lib.format(t.getTime()) + " : 🏖️ pas d'école");
+                continue;
+            }
+            JSONObject cd = cant == null ? null : cant.optJSONObject(k);
+            if (cd != null && cd.length() > 0) {
+                StringBuilder cs = new StringBuilder();
+                for (Iterator<String> it = cd.keys(); it.hasNext(); ) {
+                    String who = it.next(), v = cd.optString(who);
+                    cs.append(cs.length() == 0 ? "" : ", ").append(who).append(v.equals("ok") ? " ✅" : v.equals("wait") ? " ⏳" : v.equals("abs") ? " ❌" : " —");
+                }
+                b.append("🍽️ ").append(cs);
+            } else if (t.get(Calendar.DAY_OF_WEEK) == Calendar.WEDNESDAY) b.append("🍽️ pas de cantine");
+            JSONObject bd = bus == null ? null : bus.optJSONObject(k);
+            if (bd != null) b.append(b.length() == 0 ? "" : " · ").append("🚌 ").append(bd.optString("aller", "").replace(":", "h"))
+                    .append("ok".equals(bd.optString("st")) ? " ✅" : "wait".equals(bd.optString("st")) ? " ⏳" : " ❌");
+            String cv = cov == null ? null : cov.optString(k, null);
+            if (cv != null) b.append(b.length() == 0 ? "" : " · ").append("🚗 ").append("?".equals(cv) ? "personne ⚠️" : cv);
+            lines.add(lib.format(t.getTime()) + " : " + (b.length() == 0 ? "rien de prévu" : b));
+        }
+        post(c, NOTIF_ID + 2, "Ta semaine (" + Perso.covKids(c) + ")", String.join("\n", lines));
+    }
+
+    private static void post(Context c, int id, String title, String text) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        nm.createNotificationChannel(new NotificationChannel(CANAL, "Covoiturage", NotificationManager.IMPORTANCE_DEFAULT));
+        PendingIntent pi = PendingIntent.getActivity(c, 7 + id - NOTIF_ID, new Intent(c, MainActivity.class).putExtra("page", id == NOTIF_ID + 2 ? "home" : "covoit"),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        try {
+            nm.notify(id, new Notification.Builder(c, CANAL).setSmallIcon(R.drawable.ic_notif).setContentTitle(title)
+                    .setContentText(text.split("\n")[0]).setStyle(new Notification.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(true).build());
+        } catch (SecurityException ignored) {
+        }
     }
 
     private static void notify(Context c, List<String> lines) {

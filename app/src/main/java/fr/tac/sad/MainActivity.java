@@ -840,6 +840,8 @@ public class MainActivity extends Activity {
                 r.put("at", prefs.getLong("sko_at", 0)).put("err", prefs.getString("sko_err", ""))
                         .put("notif", !"false".equals(prefs.getString("sko_notif", null)));
                 r.put("lessons", new org.json.JSONArray(prefs.getString("sko_lessons", "[]")));
+                r.put("hw", new org.json.JSONArray(prefs.getString("sko_hw", "[]"))).put("hwErr", prefs.getString("sko_hw_err", ""));
+                r.put("msgs", new org.json.JSONArray(prefs.getString("sko_msgs", "[]"))).put("msgErr", prefs.getString("sko_msg_err", ""));
                 return r.toString();
             } catch (Exception e) {
                 return "{}";

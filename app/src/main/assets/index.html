@@ -650,6 +650,8 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
     <button class="btn btn-primary" id="kSave" type="button" style="padding:12px">Enregistrer</button>
   </div>
   <label class="check hidden" id="kAutoRow"><input type="checkbox" id="kAuto"> <span>Me déclarer « ne peut pas » quand mon planning dit que je travaille à l'heure de sortie</span></label>
+  <label class="check"><input type="checkbox" id="kEve"> <span>Le soir, me rappeler si c'est moi qui vais les chercher le lendemain, ou prévenir s'il n'y a personne</span></label>
+  <label class="check"><input type="checkbox" id="kWeek"> <span>Le dimanche soir, résumé de la semaine à venir (cantine, bus, covoiturage)</span></label>
   <div class="row" style="margin-top:12px">
     <button class="btn btn-ghost btn-small" id="kShow" type="button">Afficher mon code</button>
     <button class="btn btn-cancel btn-small" id="kReset" type="button">Repartir de zéro avec mon code</button>
@@ -750,6 +752,11 @@ Mardi
     <h2 style="margin-bottom:6px">🧑‍🏫 Cours annulés <small>Skolengo</small></h2>
     <div id="skoList"></div>
     <p class="muted" id="skoAt" style="margin:8px 0 0;font-size:12px"></p>
+  </section>
+  <section class="card hidden" id="skoMsgCard">
+    <h2 style="margin-bottom:6px">✉️ Messages du collège <small>Skolengo</small></h2>
+    <div id="skoMsgs"></div>
+    <p class="muted" style="margin:8px 0 0;font-size:12px">Pour lire un message en entier ou répondre, ouvre l'appli Skolengo.</p>
   </section>
   <section id="edtView" class="hidden">
     <div class="card cat cat-violet">
@@ -1629,7 +1636,9 @@ window.__skoChecked = function(json){
   skRender(); if(location.hash === "#edt") edtRender(); renderToday();
   if(!r.ok){ alert("Skolengo : " + (r.erreur || "échec")); return; }
   var st = skoGet(), n = (st.lessons || []).filter(function(l){ return l.x; }).length;
-  alert("Emploi du temps lu : " + (st.lessons || []).length + " cours sur 14 jours, dont " + n + " annulé" + (n > 1 ? "s" : "") + ".");
+  alert("Emploi du temps lu : " + (st.lessons || []).length + " cours sur 14 jours, dont " + n + " annulé" + (n > 1 ? "s" : "") + "."
+    + "\nDevoirs : " + (st.hwErr ? "non lus (" + st.hwErr + ")" : (st.hw || []).length + " à venir")
+    + "\nMessages : " + (st.msgErr ? "non lus (" + st.msgErr + ")" : (st.msgs || []).length + " lus"));
 };
 $("skOut").addEventListener("click", function(){ if(!confirm("Se déconnecter de Skolengo ? Tu ne seras plus prévenu des cours annulés.")) return; window.Android.skoLogout(); skRender(); });
 window.addEventListener("hashchange", function(){ if(location.hash === "#reglages") skRender(); });
@@ -1749,27 +1758,37 @@ function skoRenderCard(){
 function edtRender(){
   var o = edtGet(), kid = window.kidBus() || "l'enfant";
   var sk = skoRenderCard();
+  var hasFile = !!(o && o.list && o.list.length), hasSko = !!(sk.on && (sk.lessons || []).length);
   $("edtTitle").textContent = "Emploi du temps de " + kid;
-  $("edtEmpty").classList.toggle("hidden", !!(o && o.list && o.list.length));
-  $("edtView").classList.toggle("hidden", !(o && o.list && o.list.length));
-  if(!o || !o.list || !o.list.length) return;
+  $("edtEmpty").classList.toggle("hidden", hasFile || hasSko);
+  $("edtView").classList.toggle("hidden", !(hasFile || hasSko));
+  if(!hasFile && !hasSko) return;
+  if(!o) o = {list: []};
   var now = new Date();
-  if(edtSel === null){ var t = new Date(now); if(t.getHours() >= 17) t.setDate(t.getDate() + 1); while(t.getDay() === 0 || t.getDay() === 6) t.setDate(t.getDate() + 1); edtSel = t.getDay(); edtL = edtWeek(o, t); }
-  var hasAB = o.list.some(function(c){ return c.w; });
+  if(edtSel === null){ var t = new Date(now); if(t.getHours() >= 17) t.setDate(t.getDate() + 1); while(t.getDay() === 0 || t.getDay() === 6) t.setDate(t.getDate() + 1); edtSel = t.getDay(); edtL = hasFile ? edtWeek(o, t) : "A"; }
+  var sd = skoDateOf(edtSel), sdk = skoKey(sd);
+  var skDay = hasSko ? sk.lessons.filter(function(l){ return l.d === sdk; }).sort(function(a, b){ return a.s.localeCompare(b.s); }) : [];
+  var fromSko = skDay.length > 0 || (hasSko && !hasFile);
+  var hasAB = !fromSko && o.list.some(function(c){ return c.w; });
   $("edtAB").classList.toggle("hidden", !hasAB);
   $("edtAB").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", b.dataset.w === edtL); });
   $("edtTabs").innerHTML = EDT_DAYS.map(function(n, i){ return '<button type="button" class="' + (edtSel === i + 1 ? "on" : "") + '" data-d="' + (i + 1) + '">' + n.slice(0, 3) + '</button>'; }).join("");
   $("edtTabs").querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){ edtSel = +b.dataset.d; edtRender(); }); });
-  var cours = (o.list || []).filter(function(c){ return c.d === edtSel && (!c.w || !hasAB || c.w === edtL); });
-  var html = "";
-  // cours annulés (Skolengo) à la prochaine date de ce jour, si la semaine affichée est la bonne
-  var sd = skoDateOf(edtSel), canc = [];
-  if(sk.on && (!hasAB || !o.ref || edtWeek(o, sd) === edtL)){
-    canc = skoCanceled(sk, skoKey(sd));
-    if(canc.length) html += '<p class="skonote">⚠️ ' + esc(sd.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"})) + ' : ' + canc.length + ' cours annulé' + (canc.length > 1 ? "s" : "") + ' (Skolengo)</p>';
+  var cours, canc = [], html = "", dlib = sd.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"});
+  if(fromSko){
+    cours = skDay.map(function(l){ return {s: l.s, e: l.e, t: l.t + (l.lieu ? " · " + l.lieu : "") + (l.p ? " · " + l.p : ""), x: l.x}; });
+    html += '<p class="muted" style="margin:0 0 8px;font-size:13px">📡 Emploi du temps réel (Skolengo) · ' + esc(dlib) + '</p>';
+    canc = skDay.filter(function(l){ return l.x; });
+    if(canc.length) html += '<p class="skonote">⚠️ ' + canc.length + ' cours annulé' + (canc.length > 1 ? "s" : "") + ' ce jour-là</p>';
+  } else {
+    cours = o.list.filter(function(c){ return c.d === edtSel && (!c.w || !hasAB || c.w === edtL); });
+    if(sk.on && (!hasAB || !o.ref || edtWeek(o, sd) === edtL)){
+      canc = skoCanceled(sk, sdk);
+      if(canc.length) html += '<p class="skonote">⚠️ ' + esc(dlib) + ' : ' + canc.length + ' cours annulé' + (canc.length > 1 ? "s" : "") + ' (Skolengo)</p>';
+    }
   }
-  function isX(c){ return canc.some(function(l){ return l.s === c.s; }); }
-  if(!cours.length) html = '<p class="muted" style="text-align:center">Pas de cours ce jour-là.</p>';
+  function isX(c){ return fromSko ? !!c.x : canc.some(function(l){ return l.s === c.s; }); }
+  if(!cours.length) html += '<p class="muted" style="text-align:center">Pas de cours ce jour-là.</p>';
   cours.forEach(function(c, i){
     var prev = cours[i - 1];
     if(prev && prev.e < c.s){
@@ -1783,12 +1802,28 @@ function edtRender(){
   });
   if(cours.length){
     var kept = cours.filter(function(c){ return !isX(c); });
-    var endN = cours[cours.length - 1].e, endR = kept.length ? kept[kept.length - 1].e : "";
+    var endN = cours.reduce(function(m, c){ return c.e > m ? c.e : m; }, ""), endR = kept.reduce(function(m, c){ return c.e > m ? c.e : m; }, "");
     html += '<div class="eend">🏁 Sortie à ' + endN.replace(":", "h") + '</div>';
     if(canc.length && endR !== endN) html += '<p class="skonote">' + (endR ? "Avec les annulations, le dernier cours finit à " + endR.replace(":", "h") : "Tous les cours de ce jour sont annulés") + ' (à confirmer avec le collège : permanence possible).</p>';
   }
+  // devoirs à rendre ce jour-là
+  var hw = (sk.hw || []).filter(function(h){ return h.d === sdk; });
+  if(hw.length) html += '<div style="margin-top:14px"><b>📚 Devoirs pour ce jour</b>' + hw.map(function(h){
+    return '<div class="hwi' + (h.fait ? " done" : "") + '" style="margin-top:8px;padding:8px 10px;border-radius:12px;background:rgba(0,0,0,.04)' + (h.fait ? ";opacity:.55" : "") + '"><b>' + esc(h.t || "Devoir") + '</b>'
+      + (h.fait ? " ✅" : "") + (h.titre ? '<div>' + esc(h.titre) + '</div>' : '') + (h.txt && h.txt !== h.titre ? '<div class="muted" style="font-size:13px">' + esc(h.txt) + '</div>' : '') + '</div>';
+  }).join("") + '</div>';
   $("edtList").innerHTML = html;
-  $("edtWeekTxt").textContent = hasAB && o.ref ? "Cette semaine est une semaine " + edtWeek(o, now) + "." : "";
+  $("edtWeekTxt").textContent = fromSko ? "" : hasAB && o.ref ? "Cette semaine est une semaine " + edtWeek(o, now) + "." : "";
+  skoRenderMsgs(sk);
+}
+function skoRenderMsgs(sk){
+  var m = (sk && sk.on && sk.msgs) || [];
+  $("skoMsgCard").classList.toggle("hidden", !m.length);
+  $("skoMsgs").innerHTML = m.slice(0, 6).map(function(x){
+    var when = x.quand ? new Date(x.quand).toLocaleDateString("fr-FR", {day: "numeric", month: "short"}) : "";
+    return '<div style="padding:6px 0;border-bottom:1px solid rgba(0,0,0,.06)">' + (x.lu ? "" : "🔵 ") + (x.lu ? esc(x.sujet || "(sans objet)") : "<b>" + esc(x.sujet || "(sans objet)") + "</b>")
+      + '<div class="muted" style="font-size:12px">' + esc([x.de, when].filter(Boolean).join(" · ")) + '</div></div>';
+  }).join("");
 }
 function edtEditOpen(){
   var o = edtGet() || {};
@@ -2402,10 +2437,15 @@ function renderToday(){
   var cv = (w.covoit || {})[k], cvs = (w.covoitSans || {})[k] || "—", cvc = "no";
   if(cv !== undefined){ cv = String(cv).replace(/\s+\d{1,2}:\d{2}$/, ""); if(cv === "?"){ cvs = "Personne"; cvc = "warn"; } else { cvs = cv; cvc = "ok"; } }
   lines += line("covoit", "c-covoit", "🚗", "Retour", window.perso().covKids || "", cvs, cvc);
-  var eo = edtGet();
-  if(eo && eo.list && eo.list.length){
+  var eo = edtGet(), sgo = skoGet(), skl = (sgo.lessons || []).filter(function(l){ return l.d === skoKey(d); }).sort(function(a, b){ return a.s.localeCompare(b.s); });
+  var nhw = (sgo.hw || []).filter(function(h){ return h.d === skoKey(d) && !h.fait; }).length;
+  if(skl.length){
+    var skx0 = skl.filter(function(l){ return l.x; }), last = skl.reduce(function(m, l){ return l.e > m ? l.e : m; }, "");
+    lines += line("edt", "c-edt", "🎒", "Cours", (window.kidBus() || "") + (nhw ? " · 📚 " + nhw + " devoir" + (nhw > 1 ? "s" : "") : ""),
+      skl[0].s.replace(":", "h") + " → " + last.replace(":", "h") + (skx0.length ? " · ⚠️ " + skx0.length + " annulé" + (skx0.length > 1 ? "s" : "") : ""), skx0.length ? "warn" : "ok");
+  } else if(eo && eo.list && eo.list.length){
     var ec = edtDay(eo, d, edtWeek(eo, d));
-    var skx = skoCanceled(skoGet(), skoKey(d));
+    var skx = skoCanceled(sgo, skoKey(d));
     lines += line("edt", "c-edt", "🎒", "Cours", (window.kidBus() || "") + (edtWeek(eo, d) ? " · semaine " + edtWeek(eo, d) : ""),
       (ec.length ? ec[0].s.replace(":", "h") + " → " + ec[ec.length - 1].e.replace(":", "h") : "Pas de cours") + (skx.length ? " · ⚠️ " + skx.length + " annulé" + (skx.length > 1 ? "s" : "") : ""),
       skx.length ? "warn" : ec.length ? "ok" : "no");
@@ -2983,6 +3023,7 @@ function edtHour(d, day){
 }
 function hourOf(d, day){
   var x = d.days[day] || {}; if(x.heure) return x.heure;
+  if(d.sko && d.sko[day] && d.sko[day].n) return d.sko[day].n;   // emploi du temps réel (Skolengo, partagé)
   if(d.edt){ if(noSchool(d, day)) return ""; return edtHour(d, day); }
   var p = day.split("-"); return d.defaults[wd(new Date(+p[0], +p[1]-1, +p[2]))] || "";
 }
@@ -3087,6 +3128,28 @@ function editHour(day){
     var y = d.days[day] = d.days[day] || {}; y.off = false;
     if(all){ d.defaults[w] = v; delete y.heure; } else y.heure = v;
   }, me.nom + " : sortie de " + window.kidsCov() + " à " + v + " " + (all ? "tous les " + JOURS[w] : label(day)));
+}
+function earlyHour(day, h){
+  if(!confirm("Mettre la sortie à " + h + " " + label(day) + " ?\n\nLe dernier cours est annulé. Vérifie avec le collège qu'il n'y a pas de permanence.")) return;
+  mutate(day, function(d){ var y = d.days[day] = d.days[day] || {}; y.off = false; y.heure = h; }, me.nom + " : sortie de " + window.kidsCov() + " à " + h + " " + label(day) + " (cours annulé)");
+}
+/* emploi du temps réel (Skolengo) : fins de journée partagées avec tout le covoiturage */
+var skoSyncDone = "";
+function skoSync(){
+  if(!data || !window.Android || !window.Android.skoState) return;
+  var st = skoGet(); if(!st.on || !(st.lessons || []).length) return;
+  var today = skoKey(new Date()), m = {};
+  st.lessons.forEach(function(l){
+    if(!l.e || l.d < today) return;
+    var v = m[l.d] = m[l.d] || {n: "", r: ""};
+    if(l.e > v.n) v.n = l.e;
+    if(!l.x && l.e > v.r) v.r = l.e;
+  });
+  var cur = {}; Object.keys(data.sko || {}).forEach(function(k){ if(k >= today) cur[k] = data.sko[k]; });
+  var want = JSON.stringify(m);
+  if(want === JSON.stringify(cur) || want === skoSyncDone) return;
+  skoSyncDone = want;
+  mutate(null, function(d){ var o = {}; Object.keys(d.sko || {}).forEach(function(k){ if(k >= today) o[k] = d.sko[k]; }); Object.keys(m).forEach(function(k){ o[k] = m[k]; }); d.sko = o; }, "");
 }
 function reactivate(day){ mutate(day, function(d){ var y = d.days[day] = d.days[day] || {}; y.off = false; delete y.noSchool; delete y.busLibre; }, "Il faut aller chercher " + window.kidsCov() + " " + label(day) + " (" + me.nom + ")"); }
 function busNoResa(day){
@@ -3243,6 +3306,10 @@ function render(){
     var nonIds = (x.non || []).filter(function(i){ return i !== x.qui; });
     var sub = nonIds.length ? '<div class="sub nonl">Ne peut pas : ' + nonIds.map(function(i){
       return '<span class="nonp">' + avatar(i, 20) + esc(nameOf(i) + ((x.nonAuto || []).indexOf(i) >= 0 ? " (planning)" : "")) + '</span>'; }).join(" ") + '</div>' : "";
+    var skd = data.sko && data.sko[day];
+    if(skd && skd.n && skd.r !== skd.n && !x.off && !isBus(x) && h !== skd.r)
+      sub += '<div class="sub" style="color:#b9770e;font-weight:650">⚠️ Dernier cours annulé (Skolengo) : ' + (skd.r ? "sortie à " + esc(skd.r) : "tous les cours sont annulés")
+        + (skd.r ? ' <button class="btn btn-ghost btn-small" data-a="early" data-d="' + day + '" data-h="' + esc(skd.r) + '">Mettre ' + esc(skd.r) + '</button>' : "") + '</div>';
     if(showPlan){ var pl = window.planningForDay(day); if(pl) sub += '<div class="pl">🗓️ Planning : ' + esc(pl) + '</div>'; }
     if(showPlan && x.qui === me.id && !x.off && hasPlan() && busyAt(day, h) === true) sub += '<div class="sub" style="color:var(--danger);font-weight:650">⚠️ Ton planning dit que tu travailles à cette heure-là.</div>';
     // colonne de droite : heure de sortie, et dessous la photo de qui les récupère
@@ -3252,6 +3319,7 @@ function render(){
       (pic ? '' : '<div class="acts">' + acts + '</div>') + sub + '</div>';
   });
   $("kDays").innerHTML = html;
+  setTimeout(skoSync, 500);
   // état du lien avec le planning : ce que l'appli a pu décider
   var ks = $("kState"), txt = "", bad = false;
   if(A.hasPlanningLink && A.hasPlanningLink()){
@@ -3277,7 +3345,7 @@ function render(){
     b.addEventListener("click", function(){
       var d = b.getAttribute("data-d"), a = b.getAttribute("data-a");
       if(a === "claim") claim(d); else if(a === "cannot") cannot(d); else if(a === "release") release(d);
-      else if(a === "undo") undoCannot(d); else if(a === "hour") editHour(d); else if(a === "react") reactivate(d);
+      else if(a === "undo") undoCannot(d); else if(a === "hour") editHour(d); else if(a === "early") earlyHour(d, b.dataset.h); else if(a === "react") reactivate(d);
       else if(a === "other") pickFor(d); else if(a === "unset") unsetDay(d); else if(a === "noschool") noSchoolDay(d); else if(a === "busfree") busNoResa(d); else if(a === "swap") swapPick(d);
     });
   });
@@ -3512,6 +3580,7 @@ function openSet(){
   $("kAutoRow").classList.toggle("hidden", !hp);
   if(window.showMyPhoto) window.showMyPhoto();
   $("kAuto").checked = autoOn();
+  $("kEve").checked = A.getPref("carpool_eve_on") !== "0"; $("kWeek").checked = A.getPref("week_summary_on") !== "0";
   $("kSet").classList.add("show");
 }
 if(A && A.carpoolSettings){
@@ -3562,6 +3631,7 @@ if(A && A.carpoolSettings){
     }
     A.carpoolSave(JSON.stringify(v));
     try{ A.setPref("covoit_auto", $("kAuto").checked ? "1" : "0"); }catch(e){}
+    try{ A.setPref("carpool_eve_on", $("kEve").checked ? "1" : "0"); A.setPref("week_summary_on", $("kWeek").checked ? "1" : "0"); }catch(e){}
     A.askNotifications();
     $("kSet").classList.remove("show");
     if(window.refreshSettings) window.refreshSettings();

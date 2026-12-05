@@ -71,7 +71,8 @@ public class Skolengo extends JobService {
 
     static void forget(Context c) {
         Vault.removeSecret(c, SECRET);
-        prefs(c).edit().remove("sko_lessons").remove("sko_seen").remove("sko_at").remove("sko_err").apply();
+        prefs(c).edit().remove("sko_lessons").remove("sko_seen").remove("sko_at").remove("sko_err").remove("sko_hw").remove("sko_hw_err")
+                .remove("sko_msgs").remove("sko_msg_seen").remove("sko_msg_err").remove("sko_inbox").remove("sko_early").remove("sko_hw_told").apply();
         try {
             ((JobScheduler) c.getSystemService(JOB_SCHEDULER_SERVICE)).cancel(JOB_ID);
         } catch (Exception ignored) {
@@ -371,8 +372,216 @@ public class Skolengo extends JobService {
         }
         prefs(c).edit().putString("sko_lessons", out.toString()).putString("sko_seen", now.toString())
                 .putLong("sko_at", System.currentTimeMillis()).remove("sko_err").apply();
-        if (tell && !news.isEmpty() && !"false".equals(prefs(c).getString("sko_notif", null))) notify(c, news);
+        boolean on = !"false".equals(prefs(c).getString("sko_notif", null));
+        if (tell && !news.isEmpty() && on) notify(c, news);
+        // sortie anticipée : le dernier cours d'un jour à venir est annulé
+        try {
+            earlyExit(c, out, tell && on, first);
+        } catch (Exception ignored) {
+        }
+        // devoirs (module parfois désactivé par l'établissement : on ignore les erreurs)
+        try {
+            homework(c, st, sid, from, to, inc);
+            if (tell && on) homeworkReminder(c);
+        } catch (Exception e) {
+            prefs(c).edit().putString("sko_hw_err", String.valueOf(e.getMessage())).apply();
+        }
+        // messagerie
+        try {
+            messages(c, st, tell && on);
+        } catch (Exception e) {
+            prefs(c).edit().putString("sko_msg_err", String.valueOf(e.getMessage())).apply();
+        }
         return news;
+    }
+
+    private static String hfr(String hm) {
+        return hm.replace(":", "h");
+    }
+
+    private static String dayLabel(String ymd) {
+        try {
+            SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE), lib = new SimpleDateFormat("EEEE d MMMM", Locale.FRANCE);
+            return lib.format(day.parse(ymd));
+        } catch (Exception e) {
+            return ymd;
+        }
+    }
+
+    /** Fin normale / fin réelle de chaque jour ; prévient une fois par jour concerné. */
+    private static void earlyExit(Context c, JSONArray out, boolean tell, boolean first) throws Exception {
+        Map<String, String[]> ends = new HashMap<>();   // jour -> {fin normale, fin réelle}
+        for (int i = 0; i < out.length(); i++) {
+            JSONObject l = out.getJSONObject(i);
+            String d = l.optString("d"), e = l.optString("e");
+            if (e.isEmpty()) continue;
+            String[] v = ends.get(d);
+            if (v == null) v = new String[]{"", ""};
+            if (e.compareTo(v[0]) > 0) v[0] = e;
+            if (!l.optBoolean("x") && e.compareTo(v[1]) > 0) v[1] = e;
+            ends.put(d, v);
+        }
+        Calendar k = Calendar.getInstance();
+        String today = ymd(k);
+        JSONObject seen;
+        try {
+            seen = new JSONObject(prefs(c).getString("sko_early", "{}"));
+        } catch (Exception ex) {
+            seen = new JSONObject();
+        }
+        JSONObject keep = new JSONObject();
+        List<String> lines = new ArrayList<>();
+        String kid = Perso.get(c).optString("busKid", "");
+        for (Map.Entry<String, String[]> en : ends.entrySet()) {
+            String d = en.getKey(), norm = en.getValue()[0], real = en.getValue()[1];
+            if (d.compareTo(today) < 0 || real.equals(norm)) continue;
+            String key = d + "@" + real;
+            keep.put(key, true);
+            if (seen.has(key) || first) continue;
+            lines.add((kid.isEmpty() ? "Sortie" : kid + " sort") + " à " + (real.isEmpty() ? "?? (tous les cours annulés)" : hfr(real)) + " au lieu de " + hfr(norm) + " " + dayLabel(d));
+        }
+        prefs(c).edit().putString("sko_early", keep.toString()).apply();
+        if (!tell || lines.isEmpty()) return;
+        post(c, NOTIF_ID + 1, "🎒 Sortie plus tôt", lines, "covoit",
+                "Le dernier cours est annulé. Ouvre le covoiturage pour avancer l'heure si besoin (à confirmer avec le collège : permanence possible).");
+    }
+
+    /** Devoirs des 14 prochains jours → sko_hw. */
+    private static void homework(Context c, JSONObject st, String sid, Calendar from, Calendar to, Map<String, JSONObject> incAll) throws Exception {
+        JSONArray outHw = new JSONArray();
+        Map<String, JSONObject> inc = new HashMap<>();
+        for (int off = 0; off < 200; off += 50) {
+            JSONObject r = api(c, st, "/homework-assignments?include=subject,teacher,teacher.person"
+                    + "&filter%5Bstudent.id%5D=" + enc(sid)
+                    + "&filter%5BdueDate%5D%5BGE%5D=" + ymd(from) + "&filter%5BdueDate%5D%5BLE%5D=" + ymd(to)
+                    + "&fields%5Bhomework%5D=title,done,dueDateTime,html&fields%5Bsubject%5D=label,color"
+                    + "&page%5Blimit%5D=50&page%5Boffset%5D=" + off);
+            JSONArray in = r.optJSONArray("included");
+            if (in != null) for (int i = 0; i < in.length(); i++) inc.put(in.getJSONObject(i).optString("type") + "/" + in.getJSONObject(i).optString("id"), in.getJSONObject(i));
+            JSONArray data = r.optJSONArray("data");
+            if (data == null) break;
+            SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE);
+            day.setTimeZone(TimeZone.getTimeZone("Europe/Paris"));
+            for (int i = 0; i < data.length(); i++) {
+                JSONObject h = data.getJSONObject(i), a = h.optJSONObject("attributes");
+                if (a == null) continue;
+                Date due = iso(a.optString("dueDateTime"));
+                String subj = "";
+                JSONObject rel = h.optJSONObject("relationships");
+                if (rel != null && rel.optJSONObject("subject") != null && rel.getJSONObject("subject").optJSONObject("data") != null) {
+                    JSONObject sd = rel.getJSONObject("subject").getJSONObject("data");
+                    JSONObject sj = inc.get(sd.optString("type") + "/" + sd.optString("id"));
+                    if (sj != null && sj.optJSONObject("attributes") != null) subj = sj.getJSONObject("attributes").optString("label", "");
+                }
+                String txt = android.text.Html.fromHtml(a.optString("html", ""), android.text.Html.FROM_HTML_MODE_COMPACT).toString().replaceAll("\\s+", " ").trim();
+                if (txt.length() > 400) txt = txt.substring(0, 400) + "…";
+                outHw.put(new JSONObject().put("id", h.optString("id")).put("d", due == null ? "" : day.format(due)).put("t", subj)
+                        .put("titre", a.optString("title", "")).put("txt", txt).put("fait", a.optBoolean("done", false)));
+            }
+            if (data.length() < 50) break;
+        }
+        prefs(c).edit().putString("sko_hw", outHw.toString()).remove("sko_hw_err").apply();
+    }
+
+    /** Le soir (à partir de 18 h), une fois par jour : devoirs pour le prochain jour de classe. */
+    private static void homeworkReminder(Context c) throws Exception {
+        Calendar now = Calendar.getInstance();
+        if (now.get(Calendar.HOUR_OF_DAY) < 18) return;
+        String today = ymd(now);
+        if (today.equals(prefs(c).getString("sko_hw_told", ""))) return;
+        Calendar next = (Calendar) now.clone();
+        do next.add(Calendar.DAY_OF_MONTH, 1); while (next.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY || next.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY);
+        String nd = ymd(next);
+        JSONArray hw = new JSONArray(prefs(c).getString("sko_hw", "[]"));
+        List<String> lines = new ArrayList<>();
+        for (int i = 0; i < hw.length(); i++) {
+            JSONObject h = hw.getJSONObject(i);
+            if (!nd.equals(h.optString("d")) || h.optBoolean("fait")) continue;
+            String t = h.optString("titre");
+            lines.add("📚 " + (h.optString("t").isEmpty() ? "" : h.optString("t") + " : ") + (t.isEmpty() ? h.optString("txt") : t));
+        }
+        prefs(c).edit().putString("sko_hw_told", today).apply();
+        if (lines.isEmpty()) return;
+        String kid = Perso.get(c).optString("busKid", "");
+        post(c, NOTIF_ID + 2, "Devoirs pour " + dayLabel(nd) + (kid.isEmpty() ? "" : " — " + kid), lines, "edt", null);
+    }
+
+    /** Messagerie : derniers messages de la boîte de réception ; prévient des nouveaux. */
+    private static void messages(Context c, JSONObject st, boolean tell) throws Exception {
+        String inbox = prefs(c).getString("sko_inbox", "");
+        if (inbox.isEmpty()) {
+            JSONObject r = api(c, st, "/users-mail-settings/" + enc(st.optString("sub")) + "?include=folders");
+            JSONArray in = r.optJSONArray("included");
+            if (in != null) for (int i = 0; i < in.length(); i++) {
+                JSONObject f = in.getJSONObject(i), a = f.optJSONObject("attributes");
+                if (a != null && "INBOX".equalsIgnoreCase(a.optString("folderType", a.optString("type")))) inbox = f.optString("id");
+            }
+            if (inbox.isEmpty() && in != null) for (int i = 0; i < in.length(); i++) {   // à défaut : le dossier en première position
+                JSONObject f = in.getJSONObject(i), a = f.optJSONObject("attributes");
+                if (a != null && "folder".equalsIgnoreCase(f.optString("type")) && a.optInt("position", 99) == 0) inbox = f.optString("id");
+            }
+            if (inbox.isEmpty()) throw new IOException("boîte de réception introuvable");
+            prefs(c).edit().putString("sko_inbox", inbox).apply();
+        }
+        JSONObject r = api(c, st, "/communications?filter%5Bfolders.id%5D=" + enc(inbox)
+                + "&include=lastParticipation,lastParticipation.sender,lastParticipation.sender.person&page%5Blimit%5D=15&page%5Boffset%5D=0");
+        Map<String, JSONObject> inc = new HashMap<>();
+        JSONArray in = r.optJSONArray("included");
+        if (in != null) for (int i = 0; i < in.length(); i++) inc.put(in.getJSONObject(i).optString("type") + "/" + in.getJSONObject(i).optString("id"), in.getJSONObject(i));
+        JSONArray data = r.optJSONArray("data"), out = new JSONArray();
+        JSONObject seen;
+        try {
+            seen = new JSONObject(prefs(c).getString("sko_msg_seen", "{}"));
+        } catch (Exception ex) {
+            seen = new JSONObject();
+        }
+        boolean first = !prefs(c).contains("sko_msg_seen");
+        JSONObject now = new JSONObject();
+        List<String> news = new ArrayList<>();
+        if (data != null) for (int i = 0; i < data.length(); i++) {
+            JSONObject m = data.getJSONObject(i), a = m.optJSONObject("attributes");
+            if (a == null) continue;
+            String when = "", from = "";
+            JSONObject rel = m.optJSONObject("relationships");
+            JSONObject lp = rel == null || rel.optJSONObject("lastParticipation") == null ? null : rel.getJSONObject("lastParticipation").optJSONObject("data");
+            JSONObject p = lp == null ? null : inc.get(lp.optString("type") + "/" + lp.optString("id"));
+            if (p != null) {
+                JSONObject pa = p.optJSONObject("attributes");
+                if (pa != null) when = pa.optString("dateTime");
+                JSONObject pr = p.optJSONObject("relationships");
+                JSONObject sd = pr == null || pr.optJSONObject("sender") == null ? null : pr.getJSONObject("sender").optJSONObject("data");
+                JSONObject snd = sd == null ? null : inc.get(sd.optString("type") + "/" + sd.optString("id"));
+                if (snd != null) {
+                    JSONObject sr = snd.optJSONObject("relationships");
+                    JSONObject pd = sr == null || sr.optJSONObject("person") == null ? null : sr.getJSONObject("person").optJSONObject("data");
+                    JSONObject per = pd == null ? null : inc.get(pd.optString("type") + "/" + pd.optString("id"));
+                    JSONObject pe = per == null ? null : per.optJSONObject("attributes");
+                    if (pe != null) from = (pe.optString("title", "") + " " + pe.optString("firstName", "") + " " + pe.optString("lastName", "")).trim().replaceAll("\\s+", " ");
+                    else if (snd.optJSONObject("attributes") != null) from = snd.getJSONObject("attributes").optString("label", "");
+                }
+            }
+            String key = m.optString("id") + "@" + a.optInt("participationsNumber", 0);
+            now.put(key, true);
+            boolean unread = !a.optBoolean("read", true);
+            out.put(new JSONObject().put("id", m.optString("id")).put("sujet", a.optString("subject", "")).put("de", from).put("quand", when).put("lu", !unread));
+            if (unread && !seen.has(key) && !first) news.add("✉️ " + a.optString("subject", "(sans objet)") + (from.isEmpty() ? "" : " — " + from));
+        }
+        prefs(c).edit().putString("sko_msgs", out.toString()).putString("sko_msg_seen", now.toString()).remove("sko_msg_err").apply();
+        if (tell && !news.isEmpty()) post(c, NOTIF_ID + 3, news.size() == 1 ? "Nouveau message du collège" : news.size() + " nouveaux messages du collège", news, "edt", null);
+    }
+
+    private static void post(Context c, int id, String title, List<String> lines, String page, String extra) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        nm.createNotificationChannel(new NotificationChannel(CANAL, "Cours annulés (Skolengo)", NotificationManager.IMPORTANCE_HIGH));
+        PendingIntent pi = PendingIntent.getActivity(c, 11 + id - NOTIF_ID, new Intent(c, MainActivity.class).putExtra("page", page).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        String big = String.join("\n", lines) + (extra == null ? "" : "\n" + extra);
+        try {
+            nm.notify(id, new Notification.Builder(c, CANAL).setSmallIcon(R.drawable.ic_notif).setContentTitle(title).setContentText(lines.get(0))
+                    .setStyle(new Notification.BigTextStyle().bigText(big)).setContentIntent(pi).setAutoCancel(true).build());
+        } catch (SecurityException ignored) {
+        }
     }
 
     private static void notify(Context c, List<String> lines) {
