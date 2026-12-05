@@ -10,6 +10,11 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.13.0 — 05/12/2026
+
+- Administration, étape 5a : limiter un compte au **seul WebDAV**. Les autres applications (DSM, File Station, Photos…) lui sont refusées. La case est cochée par défaut à la création d'un compte (étape 4), et disponible en option pour « Corriger les droits » (étape 3). Le test WebDAV final confirme que le covoiturage marche toujours.
+- Le message « Touche Corriger les droits » n'apparaît plus pendant une correction ou une création, puisque l'appli corrige déjà elle-même.
+
 ## 3.12.0 — 05/12/2026
 
 - Administration, étape 4 : **Créer un compte** en un geste. L'appli crée le compte sur le NAS avec un mot de passe solide (modifiable), le met dans le groupe du covoiturage et règle ses droits (permissions normales et avancées). Elle teste ensuite la connexion WebDAV et l'écriture avec ce compte, puis affiche les identifiants à recopier, avec un bouton Copier.

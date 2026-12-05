@@ -692,7 +692,7 @@ public class MainActivity extends Activity {
                     String davAddr = a.optString("davAdresse");
                     if (davAddr.isEmpty()) { JSONObject cv = Carpool.secret(MainActivity.this); if (cv != null) davAddr = cv.optString("adresse"); }
                     r = SynoAdmin.provision(MainActivity.this, a.optString("dsm"), a.optString("admin"), a.optString("motDePasse"), a.optString("otp"),
-                            a.optString("compte"), a.optString("compteMdp"), a.optString("description"), a.optString("dossier"), a.optString("groupe"), davAddr);
+                            a.optString("compte"), a.optString("compteMdp"), a.optString("description"), a.optString("dossier"), a.optString("groupe"), davAddr, a.optBoolean("restreindre"));
                 } catch (Exception e) {
                     r = "{\"ok\":false,\"erreur\":\"paramètres incorrects\"}";
                 }
@@ -713,7 +713,7 @@ public class MainActivity extends Activity {
                     if (davAddr.isEmpty() && a.optBoolean("davMesReglages")) { JSONObject cv = Carpool.secret(MainActivity.this); if (cv != null) davAddr = cv.optString("adresse"); }
                     r = SynoAdmin.inspect(MainActivity.this, a.optString("dsm"), a.optString("admin"), a.optString("motDePasse"), a.optString("otp"),
                             a.optString("compte"), a.optString("dossier"), davAddr, a.optString("davMotDePasse"), a.optBoolean("ecriture"),
-                            a.optBoolean("corriger"), a.optString("groupe"));
+                            a.optBoolean("corriger"), a.optString("groupe"), a.optBoolean("restreindre"));
                 } catch (Exception e) {
                     r = "{\"ok\":false,\"erreur\":\"paramètres incorrects\"}";
                 }

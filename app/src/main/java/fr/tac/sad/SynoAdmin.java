@@ -351,6 +351,10 @@ final class SynoAdmin {
 
     /** Lit le compte, ses groupes, le dossier et les droits (normaux + avancés). Écrit dans le journal. */
     private static Analyse analyse(Context c, Session s, String user, String share, boolean table) throws Exception {
+        return analyse(c, s, user, share, table, true);
+    }
+
+    private static Analyse analyse(Context c, Session s, String user, String share, boolean table, boolean hint) throws Exception {
         Analyse a = new Analyse();
         JSONObject r = call(c, s, m("api", "SYNO.Core.User", "version", "1", "method", "list", "offset", "0", "limit", "-1", "type", js("local")));
         JSONArray us = r.optJSONObject("data") == null ? null : r.optJSONObject("data").optJSONArray("users");
@@ -444,7 +448,7 @@ final class SynoAdmin {
 
         a.finalEff = a.unite ? (a.eff.equals("na") || a.advEff.equals("na") ? "na" : a.eff.equals("rw") && a.advEff.equals("rw") ? "rw" : "ro") : a.eff;
         log((a.finalEff.equals("rw") ? "✅" : "❌") + " Droits RÉELS de « " + a.user + " » sur « " + a.share + " » : " + droit(a.finalEff));
-        if (!a.finalEff.equals("rw")) log("➡️ Touche « Corriger les droits » pour régler ça automatiquement.");
+        if (!a.finalEff.equals("rw") && hint) log("➡️ Touche « Corriger les droits » pour régler ça automatiquement.");
 
         // tableau de tous les dossiers (permissions normales)
         if (table) for (String n : shares) {
@@ -504,6 +508,85 @@ final class SynoAdmin {
         }
     }
 
+    /** Récupère les applications (app_id + nom) d'une réponse de SYNO.Core.AppPriv.App, quelle que soit sa forme. */
+    private static void collectApps(Object o, java.util.Map<String, String> out) {
+        if (o instanceof JSONArray) {
+            JSONArray a = (JSONArray) o;
+            for (int i = 0; i < a.length(); i++) collectApps(a.opt(i), out);
+        } else if (o instanceof JSONObject) {
+            JSONObject j = (JSONObject) o;
+            String id = j.optString("app_id", j.optString("id", ""));
+            if (!id.isEmpty() && id.startsWith("SYNO.")) {
+                String name = j.optString("app_name", j.optString("name", j.optString("title", j.optString("display_name", id))));
+                out.put(id, name);
+            }
+            java.util.Iterator<String> k = j.keys();
+            while (k.hasNext()) {
+                Object v = j.opt(k.next());
+                if (v instanceof JSONArray || v instanceof JSONObject) collectApps(v, out);
+            }
+        }
+    }
+
+    /** Étape 5a : le compte n'a droit qu'à WebDAV (toutes les autres applications refusées). */
+    private static void restrictApps(Context c, Session s, String user) {
+        try {
+            java.util.Map<String, String> apps = new java.util.LinkedHashMap<>();
+            for (String[] v : new String[][]{{"list", "3"}, {"list", "2"}, {"list", "1"}, {"get", "1"}}) {
+                try {
+                    JSONObject r = call(c, s, m("api", "SYNO.Core.AppPriv.App", "version", v[1], "method", v[0]));
+                    if (r.optBoolean("success")) collectApps(r.opt("data"), apps);
+                } catch (Exception ignored) {
+                }
+                if (!apps.isEmpty()) break;
+            }
+            if (apps.isEmpty()) {
+                log("⚠️ Applications : liste des applications du NAS non lue, aucune restriction appliquée");
+                return;
+            }
+            String webdav = null;
+            for (java.util.Map.Entry<String, String> e : apps.entrySet())
+                if ((e.getKey() + " " + e.getValue()).toLowerCase(java.util.Locale.ROOT).contains("webdav")) webdav = e.getKey();
+            if (webdav == null) {
+                log("⚠️ Applications : WebDAV introuvable parmi les " + apps.size() + " applications du NAS (" + android.text.TextUtils.join(", ", apps.values())
+                        + "), aucune restriction appliquée");
+                return;
+            }
+            JSONArray rules = new JSONArray();
+            for (String id : apps.keySet()) {
+                boolean allow = id.equals(webdav);
+                rules.put(new JSONObject().put("entity_type", "user").put("entity_name", user).put("app_id", id)
+                        .put("allow_ip", allow ? new JSONArray().put("0.0.0.0") : new JSONArray())
+                        .put("deny_ip", allow ? new JSONArray() : new JSONArray().put("0.0.0.0")));
+            }
+            Map<String, String> p = m("api", "SYNO.Core.AppPriv.Rule", "version", "1", "method", "set", "rules", rules.toString());
+            JSONObject r = call(c, s, p);
+            if (!r.optBoolean("success") && err(r) == 105) {
+                String tok = confirmToken(c, s, null);
+                if (tok != null) {
+                    p.put("SynoConfirmPWToken", tok);
+                    r = call(c, s, p);
+                }
+            }
+            if (!r.optBoolean("success")) {
+                log("❌ Applications : restriction refusée par DSM (code " + err(r) + ")");
+                return;
+            }
+            // vérification : la règle WebDAV du compte est bien enregistrée
+            JSONObject lr = call(c, s, m("api", "SYNO.Core.AppPriv.Rule", "version", "1", "method", "list", "app_id", js(webdav)));
+            boolean seen = false;
+            JSONArray rl = lr.optJSONObject("data") == null ? null : lr.optJSONObject("data").optJSONArray("rules");
+            if (rl != null) for (int i = 0; i < rl.length(); i++) {
+                JSONObject x = rl.getJSONObject(i);
+                if ("user".equals(x.optString("entity_type")) && user.equalsIgnoreCase(x.optString("entity_name"))) seen = true;
+            }
+            log((seen ? "✅" : "⚠️") + " Applications : seul WebDAV (« " + apps.get(webdav) + " ») est autorisé ; " + (apps.size() - 1)
+                    + " autres applications refusées (DSM, File Station, Photos…)" + (seen ? "" : " — règle WebDAV non relue, à vérifier dans DSM"));
+        } catch (Exception e) {
+            log("❌ Applications : " + e.getMessage());
+        }
+    }
+
     /** Étape 3 : met le compte dans le groupe et donne la Lecture/Écriture (permissions normales et avancées). */
     private static void fixRights(Context c, Session s, Analyse a, String group) {
         log("🔧 Correction des droits…");
@@ -541,7 +624,7 @@ final class SynoAdmin {
      * Étape 4 : crée un compte, le met dans le groupe, corrige ses droits sur le dossier, puis teste WebDAV avec lui.
      */
     static String provision(Context c, String dsm, String admin, String pwd, String otp, String user, String userPwd, String desc,
-                            String share, String group, String davAddr) {
+                            String share, String group, String davAddr, boolean restrict) {
         JSONObject res = new JSONObject();
         java.util.List<String> l = new java.util.ArrayList<>();
         LOG.set(l);
@@ -578,9 +661,10 @@ final class SynoAdmin {
             }
             log("✅ Compte « " + user + " » créé");
             Thread.sleep(1000);   // laisse DSM finir d'initialiser le compte
-            Analyse a = analyse(c, s, user, share, false);
+            Analyse a = analyse(c, s, user, share, false, false);
             if (a.user != null && a.share != null) {
                 fixRights(c, s, a, group == null || group.trim().isEmpty() ? "Covoiturage" : group);
+                if (restrict) restrictApps(c, s, a.user);
                 log("🔍 Vérification :");
                 a = analyse(c, s, a.user, a.share, false);
             }
@@ -617,11 +701,11 @@ final class SynoAdmin {
      */
     static String inspect(Context c, String dsm, String admin, String pwd, String otp, String user, String share,
                           String davAddr, String davPwd, boolean writeTest) {
-        return inspect(c, dsm, admin, pwd, otp, user, share, davAddr, davPwd, writeTest, false, null);
+        return inspect(c, dsm, admin, pwd, otp, user, share, davAddr, davPwd, writeTest, false, null, false);
     }
 
     static String inspect(Context c, String dsm, String admin, String pwd, String otp, String user, String share,
-                          String davAddr, String davPwd, boolean writeTest, boolean fix, String group) {
+                          String davAddr, String davPwd, boolean writeTest, boolean fix, String group, boolean restrict) {
         JSONObject res = new JSONObject();
         java.util.List<String> l = new java.util.ArrayList<>();
         LOG.set(l);
@@ -632,9 +716,10 @@ final class SynoAdmin {
             log("✅ Connexion administrateur OK");
             if (share == null || share.trim().isEmpty()) share = "Covoiturage";
             share = share.trim().replaceAll("^/+|/+$", "").split("/")[0];
-            Analyse a = analyse(c, s, user, share, !fix);
+            Analyse a = analyse(c, s, user, share, !fix, !fix);
             if (fix && a.user != null && a.share != null) {
                 fixRights(c, s, a, group);
+                if (restrict) restrictApps(c, s, a.user);
                 log("🔍 Nouvelle vérification :");
                 a = analyse(c, s, a.user, a.share, true);
             }
