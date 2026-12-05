@@ -692,7 +692,8 @@ public class MainActivity extends Activity {
                     String davAddr = a.optString("davAdresse");
                     if (davAddr.isEmpty() && a.optBoolean("davMesReglages")) { JSONObject cv = Carpool.secret(MainActivity.this); if (cv != null) davAddr = cv.optString("adresse"); }
                     r = SynoAdmin.inspect(MainActivity.this, a.optString("dsm"), a.optString("admin"), a.optString("motDePasse"), a.optString("otp"),
-                            a.optString("compte"), a.optString("dossier"), davAddr, a.optString("davMotDePasse"), a.optBoolean("ecriture"));
+                            a.optString("compte"), a.optString("dossier"), davAddr, a.optString("davMotDePasse"), a.optBoolean("ecriture"),
+                            a.optBoolean("corriger"), a.optString("groupe"));
                 } catch (Exception e) {
                     r = "{\"ok\":false,\"erreur\":\"paramètres incorrects\"}";
                 }

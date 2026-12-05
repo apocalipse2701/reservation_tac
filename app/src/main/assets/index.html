@@ -768,17 +768,19 @@ Mardi
     <div id="stLog" class="hidden" style="margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(132,84,214,.08);font-size:14px;line-height:1.5"></div>
   </section>
   <section class="card cat cat-indigo">
-    <h2>🔍 Étape 2 : droits d'un compte</h2>
-    <p class="muted" style="margin:0 0 6px">Lit, sans rien modifier, les groupes du compte et ses droits <b>réels</b> sur chaque dossier partagé (ceux de ses groupes compris). Utilise la connexion administrateur ci-dessus.</p>
+    <h2>🔍 Étapes 2 et 3 : droits d'un compte</h2>
+    <p class="muted" style="margin:0 0 6px"><b>Vérifier</b> lit, sans rien modifier, les droits <b>réels</b> du compte sur le dossier : permissions normales, celles de ses groupes et les autorisations de partage avancées. <b>Corriger</b> met le compte dans le groupe et donne la Lecture/Écriture au groupe (permissions normales et avancées), puis revérifie. Utilise la connexion administrateur ci-dessus.</p>
     <div class="row"><div><label for="in_compte">Compte à vérifier</label><input id="in_compte" type="text" autocapitalize="off" autocomplete="off" placeholder="covoitclaire"></div>
       <div><label for="in_dossier">Dossier du covoiturage</label><input id="in_dossier" type="text" autocapitalize="off" placeholder="Covoiturage"></div></div>
+    <label for="in_groupe">Groupe du covoiturage</label><input id="in_groupe" type="text" autocapitalize="off" placeholder="Covoiturage">
     <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Tester aussi la connexion WebDAV de ce compte (facultatif)</summary>
       <p class="muted" style="margin:6px 0;font-size:13px">L'appli se connecte avec le compte lui-même, comme le ferait son téléphone pour le covoiturage. Recopie l'adresse de Réglages › Covoiturage de ton appli habituelle (vide = celle des réglages du covoiturage de cette appli admin, s'il y en a).</p>
       <label for="in_dav">Adresse WebDAV</label><input id="in_dav" type="text" autocapitalize="off" inputmode="url">
       <label for="in_davPwd">Mot de passe de ce compte</label><input id="in_davPwd" type="password" autocomplete="off">
       <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="in_write" style="width:auto"> Tester l'écriture (un petit fichier test est créé puis supprimé aussitôt)</label>
     </details>
-    <button class="btn btn-primary" id="inGo" type="button" style="margin-top:14px">Vérifier les droits</button>
+    <div class="row" style="margin-top:14px"><button class="btn btn-ghost" id="inGo" type="button">Vérifier les droits</button>
+      <button class="btn btn-primary" id="inFix" type="button">🔧 Corriger les droits</button></div>
     <div id="inLog" class="hidden" style="margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(79,91,213,.08);font-size:14px;line-height:1.5"></div>
   </section>
 </main>
@@ -1810,25 +1812,30 @@ window.__synoTest = function(json){
   if(!r.ok && !(r.journal || []).length) lines = "<div>" + esc(r.erreur || "erreur inconnue") + "</div>";
   $("stLog").innerHTML = head + '<div style="margin-top:6px">' + lines + "</div>";
 };
-function inGo(){
-  var a = {dsm: dsmUrl($("st_dsm").value), admin: $("st_admin").value.trim(), motDePasse: $("st_mdp").value, otp: $("st_otp").value.trim(),
+function inGo(fix){
+  fix = fix === true;
+  var a = {corriger: fix, groupe: $("in_groupe").value.trim() || "Covoiturage", dsm: dsmUrl($("st_dsm").value), admin: $("st_admin").value.trim(), motDePasse: $("st_mdp").value, otp: $("st_otp").value.trim(),
     compte: $("in_compte").value.trim(), dossier: $("in_dossier").value.trim() || "Covoiturage",
     davAdresse: $("in_dav").value.trim(), davMesReglages: true, davMotDePasse: $("in_davPwd").value, ecriture: $("in_write").checked};
   if(!a.dsm || !a.admin || !a.motDePasse){ alert("Remplis d'abord la connexion administrateur (étape 1) : adresse, compte et mot de passe."); return; }
   if(!a.compte){ alert("Indique le compte à vérifier, par ex. covoitclaire."); return; }
-  try{ var P = JSON.parse(window.Android.getPref("syno_admin") || "{}"); P.compte = a.compte; P.dossier = $("in_dossier").value.trim(); P.dav = a.davAdresse;
+  if(fix && !confirm("Corriger les droits de « " + a.compte + " » sur « " + a.dossier + " » ?\n\nLe compte sera mis dans le groupe « " + a.groupe + " », et ce groupe recevra la Lecture/Écriture sur le dossier (permissions normales et, si elles sont activées, avancées).")) return;
+  try{ var P = JSON.parse(window.Android.getPref("syno_admin") || "{}"); P.compte = a.compte; P.dossier = $("in_dossier").value.trim(); P.groupe = $("in_groupe").value.trim(); P.dav = a.davAdresse;
     window.Android.setPref("syno_admin", JSON.stringify(P)); }catch(e){}
-  $("inGo").disabled = true; $("inGo").textContent = "Lecture des droits…";
-  $("inLog").classList.remove("hidden"); $("inLog").innerHTML = "⏳ Lecture en cours…";
+  $("inGo").disabled = true; $("inFix").disabled = true; (fix ? $("inFix") : $("inGo")).textContent = fix ? "Correction…" : "Lecture des droits…";
+  $("inLog").classList.remove("hidden"); $("inLog").innerHTML = fix ? "⏳ Correction en cours…" : "⏳ Lecture en cours…";
+  inLast = fix;
   window.Android.synoInspect(JSON.stringify(a));
 }
-$("inGo").addEventListener("click", inGo);
-(function(){ try{ var P = JSON.parse(window.Android.getPref("syno_admin") || "{}"); $("in_compte").value = P.compte || ""; $("in_dossier").value = P.dossier || ""; $("in_dav").value = P.dav || ""; }catch(e){} })();
+var inLast = false;
+$("inGo").addEventListener("click", function(){ inGo(false); });
+$("inFix").addEventListener("click", function(){ inGo(true); });
+(function(){ try{ var P = JSON.parse(window.Android.getPref("syno_admin") || "{}"); $("in_compte").value = P.compte || ""; $("in_dossier").value = P.dossier || ""; $("in_dav").value = P.dav || ""; $("in_groupe").value = P.groupe || ""; }catch(e){} })();
 var DROIT = {rw: "Lecture/Écriture", ro: "Lecture seule", na: "Pas d'accès", "-": "—", "?": "?"};
 window.__synoInspect = function(json){
-  $("inGo").disabled = false; $("inGo").textContent = "Vérifier les droits";
+  $("inGo").disabled = false; $("inGo").textContent = "Vérifier les droits"; $("inFix").disabled = false; $("inFix").textContent = "🔧 Corriger les droits";
   var r = {}; try{ r = JSON.parse(json); }catch(e){ r = {ok: false, erreur: "réponse illisible"}; }
-  if(!r.ok && window.offerTrust(r, inGo)){ $("inLog").innerHTML = "🔐 Certificat accepté, nouvel essai…"; return; }
+  if(!r.ok && window.offerTrust(r, function(){ inGo(inLast); })){ $("inLog").innerHTML = "🔐 Certificat accepté, nouvel essai…"; return; }
   $("st_otp").value = ""; $("in_davPwd").value = "";
   var lines = (r.journal || []).map(function(l){ return "<div>" + esc(l) + "</div>"; }).join("");
   if(!r.ok && !(r.journal || []).length) lines = "<div>❌ " + esc(r.erreur || "erreur inconnue") + "</div>";
@@ -1837,8 +1844,8 @@ window.__synoInspect = function(json){
     tab = '<div style="margin-top:10px;font-weight:700">Droits réels sur tous les dossiers</div><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:4px">'
       + '<tr style="text-align:left;color:var(--muted)"><th>Dossier</th><th>Compte</th><th>Groupes</th><th>Réel</th></tr>'
       + r.droits.map(function(d){ var ok = d.effectif === "rw" ? "✅ " : d.effectif === "ro" ? "👁️ " : d.effectif === "na" ? "⛔ " : "";
-        return "<tr><td>" + esc(d.dossier) + "</td><td>" + esc(DROIT[d.direct] || "?") + "</td><td>" + esc(DROIT[d.groupes] || d.groupes || "?") + "</td><td><b>" + ok + esc(DROIT[d.effectif] || "?") + "</b></td></tr>"; }).join("")
-      + "</table>";
+        return "<tr><td>" + esc(d.dossier) + (d.avancees ? " 🔒" : "") + "</td><td>" + esc(DROIT[d.direct] || "?") + "</td><td>" + esc(DROIT[d.groupes] || d.groupes || "?") + "</td><td><b>" + ok + esc(DROIT[d.effectif] || "?") + "</b></td></tr>"; }).join("")
+      + "</table>" + (r.droits.some(function(d){ return d.avancees; }) ? '<div class="muted" style="font-size:12px;margin-top:4px">🔒 = autorisations de partage avancées activées (elles s\'ajoutent à ces permissions).</div>' : "");
   }
   $("inLog").innerHTML = (r.ok ? "<b>Résultat</b>" : "<b>❌ Échec</b>") + '<div style="margin-top:6px">' + lines + "</div>" + tab;
 };

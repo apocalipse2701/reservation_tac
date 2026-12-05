@@ -310,153 +310,266 @@ final class SynoAdmin {
         }
     }
 
+    /** Résultat de l'analyse des droits d'un compte sur un dossier. */
+    private static final class Analyse {
+        String user, share;               // noms exacts sur le NAS (null si introuvable)
+        java.util.List<String> groups = new java.util.ArrayList<>();
+        java.util.List<String> allGroups = new java.util.ArrayList<>();
+        String direct = "-", inherit = "-", eff = "na";   // permissions normales
+        boolean unite;                    // autorisations de partage avancées activées
+        String advUser = "-", advGroups = "-", advEff = "rw";
+        String finalEff = "na";
+        JSONArray table = new JSONArray();
+    }
+
+    private static String rowRight(JSONObject it) {
+        return it.optBoolean("is_deny") ? "na" : it.optBoolean("is_writable") ? "rw" : it.optBoolean("is_readonly") ? "ro" : "-";
+    }
+
+    /** Combine des droits selon la règle DSM : Pas d'accès > Lecture/Écriture > Lecture seule. */
+    private static String combine(String... rights) {
+        boolean rw = false, ro = false;
+        for (String r : rights) {
+            if ("na".equals(r)) return "na";
+            if ("rw".equals(r)) rw = true;
+            if ("ro".equals(r)) ro = true;
+        }
+        return rw ? "rw" : ro ? "ro" : "-";
+    }
+
+    private static JSONArray permRows(Context c, Session s, String share, String type, boolean unite) throws Exception {
+        JSONObject pr = call(c, s, m("api", "SYNO.Core.Share.Permission", "version", "1", "method", "list", "name", share, "offset", "0", "limit", "1000",
+                "action", "enum", "is_unite_permission", String.valueOf(unite), "with_inherit", "true", "user_group_type", type));
+        JSONArray items = pr.optJSONObject("data") == null ? null : pr.optJSONObject("data").optJSONArray("items");
+        return items == null ? new JSONArray() : items;
+    }
+
+    private static JSONObject row(JSONArray items, String name) throws Exception {
+        for (int i = 0; i < items.length(); i++) if (items.getJSONObject(i).optString("name").equalsIgnoreCase(name)) return items.getJSONObject(i);
+        return null;
+    }
+
+    /** Lit le compte, ses groupes, le dossier et les droits (normaux + avancés). Écrit dans le journal. */
+    private static Analyse analyse(Context c, Session s, String user, String share, boolean table) throws Exception {
+        Analyse a = new Analyse();
+        JSONObject r = call(c, s, m("api", "SYNO.Core.User", "version", "1", "method", "list", "offset", "0", "limit", "-1", "type", js("local")));
+        JSONArray us = r.optJSONObject("data") == null ? null : r.optJSONObject("data").optJSONArray("users");
+        if (us != null) for (int i = 0; i < us.length(); i++) {
+            String n = us.getJSONObject(i).optString("name");
+            if (n.equalsIgnoreCase(user)) a.user = n;
+        }
+        if (a.user == null) {
+            log("❌ Aucun compte « " + user + " » sur le NAS");
+            return a;
+        }
+        log("✅ Compte « " + a.user + " » trouvé");
+
+        // groupes du compte, et liste de tous les groupes
+        try {
+            JSONObject gl = call(c, s, m("api", "SYNO.Core.Group", "version", "1", "method", "list", "offset", "0", "limit", "-1", "type", js("local")));
+            JSONArray gs = gl.optJSONObject("data") == null ? null : gl.optJSONObject("data").optJSONArray("groups");
+            if (gs != null) for (int i = 0; i < gs.length(); i++) a.allGroups.add(gs.getJSONObject(i).optString("name"));
+        } catch (Exception ignored) {
+        }
+        try {
+            r = call(c, s, m("api", "SYNO.Core.User.Group", "version", "1", "method", "get", "name", a.user));
+            collectNames(r.opt("data"), a.groups);
+        } catch (Exception ignored) {
+        }
+        if (a.groups.isEmpty()) for (String g : a.allGroups) {
+            try {
+                JSONObject mr = call(c, s, m("api", "SYNO.Core.Group.Member", "version", "1", "method", "list", "group", js(g), "offset", "0", "limit", "-1", "ingroup", "true"));
+                java.util.List<String> mem = new java.util.ArrayList<>();
+                collectNames(mr.opt("data"), mem);
+                for (String x : mem) if (x.equalsIgnoreCase(a.user)) a.groups.add(g);
+            } catch (Exception ignored) {
+            }
+        }
+        log(a.groups.isEmpty() ? "⚠️ Groupes du compte non lus" : "ℹ️ Groupes : " + android.text.TextUtils.join(", ", a.groups));
+
+        // dossiers partagés (avec l'état des autorisations avancées)
+        r = call(c, s, m("api", "SYNO.Core.Share", "version", "1", "method", "list", "shareType", "all", "additional", "[\"unite_permission\"]"));
+        JSONArray sh = r.optJSONObject("data") == null ? null : r.optJSONObject("data").optJSONArray("shares");
+        java.util.List<String> shares = new java.util.ArrayList<>();
+        java.util.Map<String, Boolean> unite = new java.util.HashMap<>();
+        if (sh != null) for (int i = 0; i < sh.length(); i++) {
+            JSONObject o = sh.getJSONObject(i);
+            shares.add(o.optString("name"));
+            Object u = o.has("unite_permission") ? o.opt("unite_permission") : o.optJSONObject("additional") != null ? o.optJSONObject("additional").opt("unite_permission") : null;
+            unite.put(o.optString("name"), Boolean.TRUE.equals(u) || "true".equals(String.valueOf(u)));
+        }
+        if (shares.isEmpty()) log("⚠️ Liste des dossiers partagés non lue (code " + err(r) + ")");
+        for (String n : shares) if (n.equals(share)) a.share = n;
+        if (a.share == null) for (String n : shares) if (n.equalsIgnoreCase(share)) {
+            a.share = n;
+            log("⚠️ Le dossier s'appelle « " + n + " » sur le NAS, pas « " + share + " » (majuscules) : à corriger dans les réglages du covoiturage");
+        }
+        if (a.share == null) {
+            if (!shares.isEmpty()) log("❌ Aucun dossier partagé « " + share + " ». Dossiers du NAS : " + android.text.TextUtils.join(", ", shares));
+            return a;
+        }
+        if (a.share.equals(share)) log("✅ Dossier partagé « " + share + " » trouvé");
+
+        // droits normaux
+        JSONObject it = row(permRows(c, s, a.share, "local_user", false), a.user);
+        if (it != null) {
+            a.direct = rowRight(it);
+            a.inherit = it.optString("inherit", "-");
+        }
+        a.eff = combine(a.direct, a.inherit);
+        if (a.eff.equals("-")) a.eff = "na";
+        log((a.eff.equals("rw") ? "✅" : "❌") + " Permissions normales sur « " + a.share + " » : " + droit(a.eff)
+                + " (réglé sur le compte : " + droit(a.direct) + " ; venant de ses groupes : " + droit(a.inherit) + ")");
+
+        // autorisations de partage avancées
+        a.unite = Boolean.TRUE.equals(unite.get(a.share));
+        if (a.unite) {
+            JSONObject au = row(permRows(c, s, a.share, "local_user", true), a.user);
+            a.advUser = au == null ? "-" : rowRight(au);
+            JSONArray gRows = permRows(c, s, a.share, "local_group", true);
+            java.util.List<String> gr = new java.util.ArrayList<>();
+            StringBuilder detail = new StringBuilder();
+            for (String g : a.groups) {
+                JSONObject gw = row(gRows, g);
+                String v = gw == null ? "-" : rowRight(gw);
+                gr.add(v);
+                if (!v.equals("-")) detail.append(detail.length() == 0 ? "" : ", ").append(g).append(" : ").append(droit(v));
+            }
+            a.advGroups = combine(gr.toArray(new String[0]));
+            a.advEff = combine(a.advUser, a.advGroups);
+            if (a.advEff.equals("-")) a.advEff = "na";
+            log((a.advEff.equals("rw") ? "✅" : "❌") + " Autorisations de partage AVANCÉES (activées sur ce dossier) : " + droit(a.advEff)
+                    + " (compte : " + droit(a.advUser) + (detail.length() > 0 ? " ; groupes : " + detail : " ; aucun de ses groupes n'est autorisé") + ")");
+        } else log("ℹ️ Autorisations de partage avancées : désactivées sur ce dossier");
+
+        a.finalEff = a.unite ? (a.eff.equals("na") || a.advEff.equals("na") ? "na" : a.eff.equals("rw") && a.advEff.equals("rw") ? "rw" : "ro") : a.eff;
+        log((a.finalEff.equals("rw") ? "✅" : "❌") + " Droits RÉELS de « " + a.user + " » sur « " + a.share + " » : " + droit(a.finalEff));
+        if (!a.finalEff.equals("rw")) log("➡️ Touche « Corriger les droits » pour régler ça automatiquement.");
+
+        // tableau de tous les dossiers (permissions normales)
+        if (table) for (String n : shares) {
+            try {
+                JSONObject t = row(permRows(c, s, n, "local_user", false), a.user);
+                if (t == null) {
+                    a.table.put(new JSONObject().put("dossier", n).put("effectif", "?"));
+                    continue;
+                }
+                String d = rowRight(t), inh = t.optString("inherit", "-"), e = combine(d, inh);
+                a.table.put(new JSONObject().put("dossier", n).put("direct", d).put("groupes", inh).put("effectif", e.equals("-") ? "na" : e)
+                        .put("avancees", Boolean.TRUE.equals(unite.get(n))));
+            } catch (Exception e) {
+                a.table.put(new JSONObject().put("dossier", n).put("effectif", "?"));
+            }
+        }
+        return a;
+    }
+
+    /** SYNO.Core.Share.Permission set : DSM l'exige dans une requête groupée (SYNO.Entry.Request). */
+    private static void setPerm(Context c, Session s, String share, String type, boolean unite, String name, String right) throws Exception {
+        JSONObject sub = new JSONObject().put("api", "SYNO.Core.Share.Permission").put("method", "set").put("version", 1)
+                .put("name", share).put("user_group_type", type).put("is_unite_permission", unite)
+                .put("permissions", new JSONArray().put(new JSONObject().put("name", name)
+                        .put("is_readonly", right.equals("ro")).put("is_writable", right.equals("rw")).put("is_deny", right.equals("na")).put("is_custom", false)));
+        Map<String, String> p = m("api", "SYNO.Entry.Request", "version", "1", "method", "request", "mode", "sequential", "stop_when_error", "false",
+                "compound", new JSONArray().put(sub).toString());
+        JSONObject r = call(c, s, p);
+        if (!r.optBoolean("success") && err(r) == 105) {
+            String tok = confirmToken(c, s, null);
+            if (tok != null) {
+                p.put("SynoConfirmPWToken", tok);
+                r = call(c, s, p);
+            }
+        }
+        JSONObject d = r.optJSONObject("data");
+        JSONArray res = d == null ? null : d.optJSONArray("result");
+        boolean ok = r.optBoolean("success") && res != null && res.length() > 0 && res.getJSONObject(0).optBoolean("success");
+        if (!ok) {
+            int code = res != null && res.length() > 0 && res.getJSONObject(0).optJSONObject("error") != null
+                    ? res.getJSONObject(0).optJSONObject("error").optInt("code") : err(r);
+            throw new IOException("réglage refusé par DSM (code " + code + ")");
+        }
+    }
+
+    /** Ajoute le compte au groupe (et attend la fin de la tâche DSM). */
+    private static void joinGroup(Context c, Session s, String user, String group) throws Exception {
+        JSONObject r = call(c, s, m("api", "SYNO.Core.User.Group", "version", "1", "method", "join", "name", user,
+                "join_group", new JSONArray().put(group).toString(), "leave_group", "[]"));
+        if (!r.optBoolean("success")) throw new IOException("ajout au groupe refusé (code " + err(r) + ")");
+        String task = r.optJSONObject("data") == null ? null : r.optJSONObject("data").optString("task_id", null);
+        if (task != null) for (int i = 0; i < 15; i++) {
+            Thread.sleep(700);
+            JSONObject st = call(c, s, m("api", "SYNO.Core.User.Group", "version", "1", "method", "join_status", "task_id", js(task)));
+            JSONObject d = st.optJSONObject("data");
+            if (d == null || d.optBoolean("finish", true)) break;
+        }
+    }
+
     /**
-     * Étape 2 : lit, sans rien modifier, les dossiers partagés, les groupes d'un compte et ses droits réels sur chaque dossier.
-     * Facultatif : teste aussi l'accès WebDAV avec le mot de passe du compte (et l'écriture d'un petit fichier test, aussitôt supprimé).
+     * Étape 2 (fix=false) : lit, sans rien modifier, les droits réels d'un compte sur le dossier du covoiturage.
+     * Étape 3 (fix=true) : corrige d'abord (groupe, permissions normales, autorisations avancées), puis revérifie.
+     * Facultatif : test WebDAV avec le compte lui-même (et écriture d'un petit fichier test, aussitôt supprimé).
      */
     static String inspect(Context c, String dsm, String admin, String pwd, String otp, String user, String share,
                           String davAddr, String davPwd, boolean writeTest) {
+        return inspect(c, dsm, admin, pwd, otp, user, share, davAddr, davPwd, writeTest, false, null);
+    }
+
+    static String inspect(Context c, String dsm, String admin, String pwd, String otp, String user, String share,
+                          String davAddr, String davPwd, boolean writeTest, boolean fix, String group) {
         JSONObject res = new JSONObject();
         java.util.List<String> l = new java.util.ArrayList<>();
         LOG.set(l);
         Session s = null;
         try {
             s = login(c, dsm, admin, pwd, otp);
+            lastPwd = pwd;
             log("✅ Connexion administrateur OK");
             if (share == null || share.trim().isEmpty()) share = "Covoiturage";
             share = share.trim().replaceAll("^/+|/+$", "").split("/")[0];
-
-            // 1. le compte existe-t-il ?
-            JSONObject r = call(c, s, m("api", "SYNO.Core.User", "version", "1", "method", "list", "offset", "0", "limit", "-1", "type", js("local")));
-            JSONArray us = r.optJSONObject("data") == null ? null : r.optJSONObject("data").optJSONArray("users");
-            String realUser = null;
-            if (us != null) for (int i = 0; i < us.length(); i++) {
-                String n = us.getJSONObject(i).optString("name");
-                if (n.equalsIgnoreCase(user)) realUser = n;
-            }
-            if (realUser == null) {
-                log("❌ Aucun compte « " + user + " » sur le NAS");
-                res.put("ok", true).put("journal", new JSONArray(l));
-                return res.toString();
-            }
-            user = realUser;
-            log("✅ Compte « " + user + " » trouvé");
-
-            // 2. ses groupes
-            java.util.List<String> groups = new java.util.ArrayList<>();
-            try {
-                r = call(c, s, m("api", "SYNO.Core.User.Group", "version", "1", "method", "get", "name", user));
-                collectNames(r.opt("data"), groups);
-            } catch (Exception ignored) {
-            }
-            if (groups.isEmpty()) {   // autre méthode : membres de chaque groupe
-                try {
-                    JSONObject gl = call(c, s, m("api", "SYNO.Core.Group", "version", "1", "method", "list", "offset", "0", "limit", "-1", "type", js("local")));
-                    JSONArray gs = gl.optJSONObject("data") == null ? null : gl.optJSONObject("data").optJSONArray("groups");
-                    if (gs != null) for (int i = 0; i < gs.length(); i++) {
-                        String g = gs.getJSONObject(i).optString("name");
-                        JSONObject mr = call(c, s, m("api", "SYNO.Core.Group.Member", "version", "1", "method", "list", "group", js(g), "offset", "0", "limit", "-1", "ingroup", "true"));
-                        java.util.List<String> mem = new java.util.ArrayList<>();
-                        collectNames(mr.opt("data"), mem);
-                        for (String x : mem) if (x.equalsIgnoreCase(user)) groups.add(g);
+            Analyse a = analyse(c, s, user, share, !fix);
+            if (fix && a.user != null && a.share != null) {
+                log("🔧 Correction des droits…");
+                String g = null;
+                if (group != null && !group.trim().isEmpty()) for (String x : a.allGroups) if (x.equalsIgnoreCase(group.trim())) g = x;
+                if (g == null && group != null && !group.trim().isEmpty()) log("⚠️ Pas de groupe « " + group.trim() + " » sur le NAS : les droits sont donnés au compte lui-même");
+                if (g != null) {
+                    boolean in = false;
+                    for (String x : a.groups) if (x.equalsIgnoreCase(g)) in = true;
+                    if (!in) try {
+                        joinGroup(c, s, a.user, g);
+                        log("✅ « " + a.user + " » ajouté au groupe « " + g + " »");
+                    } catch (Exception e) {
+                        log("❌ Ajout au groupe « " + g + " » : " + e.getMessage());
                     }
-                } catch (Exception ignored) {
                 }
-            }
-            log(groups.isEmpty() ? "⚠️ Groupes du compte non lus" : "ℹ️ Groupes : " + android.text.TextUtils.join(", ", groups));
-
-            // 3. dossiers partagés
-            r = call(c, s, m("api", "SYNO.Core.Share", "version", "1", "method", "list", "shareType", "all", "additional", "[]"));
-            JSONArray sh = r.optJSONObject("data") == null ? null : r.optJSONObject("data").optJSONArray("shares");
-            java.util.List<String> shares = new java.util.ArrayList<>();
-            if (sh != null) for (int i = 0; i < sh.length(); i++) shares.add(sh.getJSONObject(i).optString("name"));
-            if (shares.isEmpty()) log("⚠️ Liste des dossiers partagés non lue (code " + err(r) + ")");
-            String realShare = null;
-            for (String n : shares) if (n.equals(share)) realShare = n;
-            if (realShare == null) for (String n : shares) if (n.equalsIgnoreCase(share)) {
-                realShare = n;
-                log("⚠️ Le dossier s'appelle « " + n + " » sur le NAS, pas « " + share + " » (majuscules) : à corriger dans les réglages du covoiturage");
-            }
-            if (realShare == null && !shares.isEmpty()) log("❌ Aucun dossier partagé « " + share + " ». Dossiers du NAS : " + android.text.TextUtils.join(", ", shares));
-            else if (realShare != null && realShare.equals(share)) log("✅ Dossier partagé « " + share + " » trouvé");
-
-            // 4. droits réels du compte sur chaque dossier
-            JSONArray table = new JSONArray();
-            for (String n : shares) {
+                // permissions normales : le groupe en Lecture/Écriture ; le compte aussi s'il a un refus ou une lecture seule
                 try {
-                    JSONObject pr = call(c, s, m("api", "SYNO.Core.Share.Permission", "version", "1", "method", "list", "name", n, "offset", "0", "limit", "1000",
-                            "action", "enum", "is_unite_permission", "false", "with_inherit", "true", "user_group_type", "local_user"));
-                    JSONArray items = pr.optJSONObject("data") == null ? null : pr.optJSONObject("data").optJSONArray("items");
-                    JSONObject it = null;
-                    if (items != null) for (int i = 0; i < items.length(); i++)
-                        if (items.getJSONObject(i).optString("name").equalsIgnoreCase(user)) it = items.getJSONObject(i);
-                    if (it == null) {
-                        table.put(new JSONObject().put("dossier", n).put("effectif", "?"));
-                        continue;
-                    }
-                    String direct = it.optBoolean("is_deny") ? "na" : it.optBoolean("is_writable") ? "rw" : it.optBoolean("is_readonly") ? "ro" : "-";
-                    String inh = it.optString("inherit", "-");
-                    String eff = direct.equals("na") || inh.equals("na") ? "na" : direct.equals("rw") || inh.equals("rw") ? "rw"
-                            : direct.equals("ro") || inh.equals("ro") ? "ro" : "na";
-                    table.put(new JSONObject().put("dossier", n).put("direct", direct).put("groupes", inh).put("effectif", eff).put("custom", it.optBoolean("is_custom")));
-                    if (n.equals(realShare)) {
-                        log((eff.equals("rw") ? "✅" : "❌") + " Droits RÉELS de « " + user + " » sur « " + n + " » : " + droit(eff)
-                                + " (réglé sur le compte : " + droit(direct) + " ; venant de ses groupes : " + droit(inh) + ")"
-                                + (it.optBoolean("is_custom") ? " — ⚠️ droits personnalisés (ACL) sur ce dossier" : ""));
-                        if (!eff.equals("rw") && (inh.equals("na") || inh.equals("ro")))
-                            log("➡️ Un de ses groupes impose « " + droit(inh) + " » sur ce dossier, et ça l'emporte. Corrige les permissions du groupe concerné "
-                                    + (groups.isEmpty() ? "" : "(" + android.text.TextUtils.join(", ", groups) + ")") + " dans Panneau de configuration › Groupe.");
-                    }
+                    if (g != null) setPerm(c, s, a.share, "local_group", false, g, "rw");
+                    if (g == null || a.direct.equals("na") || a.direct.equals("ro")) setPerm(c, s, a.share, "local_user", false, a.user, "rw");
+                    log("✅ Permissions normales : Lecture/Écriture " + (g != null ? "pour le groupe « " + g + " »" : "pour le compte"));
                 } catch (Exception e) {
-                    table.put(new JSONObject().put("dossier", n).put("effectif", "?"));
+                    log("❌ Permissions normales : " + e.getMessage());
                 }
+                if (a.unite) try {
+                    if (g != null) setPerm(c, s, a.share, "local_group", true, g, "rw");
+                    if (g == null || a.advUser.equals("na") || a.advUser.equals("ro")) setPerm(c, s, a.share, "local_user", true, a.user, "rw");
+                    log("✅ Autorisations avancées : Lecture/Écriture " + (g != null ? "pour le groupe « " + g + " »" : "pour le compte"));
+                } catch (Exception e) {
+                    log("❌ Autorisations avancées : " + e.getMessage());
+                }
+                log("🔍 Nouvelle vérification :");
+                a = analyse(c, s, a.user, a.share, true);
             }
-            res.put("droits", table);
+            res.put("droits", a.table);
             logout(c, s);
             s = null;
-
-            // 5. test WebDAV avec le compte lui-même (facultatif)
-            boolean noAddr = davAddr == null || davAddr.trim().isEmpty(), noPwd = davPwd == null || davPwd.isEmpty();
-            if (noAddr && !noPwd) log("⚠️ WebDAV non testé : aucune adresse WebDAV. Recopie celle de Réglages › Covoiturage de ton appli habituelle (l'appli admin a ses propres réglages)");
-            else if (!noAddr && noPwd && writeTest) log("⚠️ WebDAV non testé : saisis le mot de passe du compte « " + user + " »");
-            if (!noAddr && !noPwd) {
-                String sh2 = realShare != null ? realShare : share;
-                try {
-                    URL root = new URL(PlanningLink.racine(davAddr));
-                    int[] st = new int[1];
-                    java.util.List<String> seen = Dav.list(c, root, user, davPwd, st);
-                    if (st[0] == 401) log("❌ WebDAV : identifiant ou mot de passe de « " + user + " » refusé (ou WebDAV non autorisé pour ce compte)");
-                    else if (st[0] == 403) log("❌ WebDAV : accès interdit à « " + user + " » (application WebDAV non autorisée pour ce compte ou un de ses groupes)");
-                    else if (seen == null) log("⚠️ WebDAV : réponse inattendue " + st[0] + " sur " + root);
-                    else {
-                        log("✅ WebDAV : « " + user + " » est connecté. Il voit : " + (seen.isEmpty() ? "aucun dossier" : android.text.TextUtils.join(", ", seen)));
-                        URL dirU = new URL(root, java.net.URLEncoder.encode(sh2, "UTF-8").replace("+", "%20") + "/");
-                        int[] st2 = new int[1];
-                        java.util.List<String> inside = Dav.list(c, dirU, user, davPwd, st2);
-                        if (inside != null) log((seen.contains(sh2) ? "✅" : "ℹ️") + " WebDAV : le dossier « " + sh2 + " » est accessible"
-                                + (seen.contains(sh2) ? "" : " en y allant directement (il est masqué dans la liste des dossiers)") + " ; il contient " + inside.size() + " élément(s)");
-                        else log("❌ WebDAV : le dossier « " + sh2 + " » est inaccessible pour ce compte (code " + st2[0] + ")"
-                                + (st2[0] == 404 || st2[0] == 403 ? ". Si les droits ci-dessus sont bons, le serveur WebDAV garde sans doute d'anciens droits en mémoire : "
-                                + "redémarre-le (Centre de paquets › WebDAV Server › Arrêter, puis Exécuter)" : ""));
-                        if (writeTest && (inside != null || st2[0] == 404)) {
-                            URL f = new URL(dirU, ".test-gestion-enfants.txt");
-                            Dav.Resp pu = Dav.request(c, f, "PUT", user, davPwd, null, "test".getBytes(StandardCharsets.UTF_8));
-                            if (pu.code >= 200 && pu.code < 300) {
-                                Dav.Resp de = Dav.request(c, f, "DELETE", user, davPwd, null, null);
-                                log("✅ WebDAV : écriture dans « " + sh2 + " » réussie (fichier test créé puis " + (de.code < 300 ? "supprimé" : "NON supprimé, code " + de.code) + ")");
-                            } else log("❌ WebDAV : écriture refusée dans « " + sh2 + " » (code " + pu.code + ")");
-                        }
-                    }
-                } catch (Exception e) {
-                    String msg = Tls.explain(e);
-                    log("⚠️ WebDAV : test impossible (" + (msg != null ? msg : e.getMessage()) + ")");
-                }
-            }
+            if (a.user != null) webdavTest(c, a.user, a.share != null ? a.share : share, davAddr, davPwd, writeTest);
             res.put("ok", true).put("dsm", dsm);
         } catch (Exception e) {
             fail(c, res, e, dsm);
             log("❌ " + res.optString("erreur"));
         } finally {
+            lastPwd = null;
             if (s != null) logout(c, s);
             LOG.remove();
             try {
@@ -465,6 +578,43 @@ final class SynoAdmin {
             }
         }
         return res.toString();
+    }
+
+    /** Test WebDAV avec le compte lui-même (facultatif). */
+    private static void webdavTest(Context c, String user, String sh2, String davAddr, String davPwd, boolean writeTest) {
+        boolean noAddr = davAddr == null || davAddr.trim().isEmpty(), noPwd = davPwd == null || davPwd.isEmpty();
+        if (noAddr && !noPwd) log("⚠️ WebDAV non testé : aucune adresse WebDAV. Recopie celle de Réglages › Covoiturage de ton appli habituelle (l'appli admin a ses propres réglages)");
+        else if (!noAddr && noPwd && writeTest) log("⚠️ WebDAV non testé : saisis le mot de passe du compte « " + user + " »");
+        if (noAddr || noPwd) return;
+        try {
+            URL root = new URL(PlanningLink.racine(davAddr));
+            int[] st = new int[1];
+            java.util.List<String> seen = Dav.list(c, root, user, davPwd, st);
+            if (st[0] == 401) log("❌ WebDAV : identifiant ou mot de passe de « " + user + " » refusé (ou WebDAV non autorisé pour ce compte)");
+            else if (st[0] == 403) log("❌ WebDAV : accès interdit à « " + user + " » (application WebDAV non autorisée pour ce compte ou un de ses groupes)");
+            else if (seen == null) log("⚠️ WebDAV : réponse inattendue " + st[0] + " sur " + root);
+            else {
+                log("✅ WebDAV : « " + user + " » est connecté. Il voit : " + (seen.isEmpty() ? "aucun dossier" : android.text.TextUtils.join(", ", seen)));
+                URL dirU = new URL(root, java.net.URLEncoder.encode(sh2, "UTF-8").replace("+", "%20") + "/");
+                int[] st2 = new int[1];
+                java.util.List<String> inside = Dav.list(c, dirU, user, davPwd, st2);
+                if (inside != null) log((seen.contains(sh2) ? "✅" : "ℹ️") + " WebDAV : le dossier « " + sh2 + " » est accessible"
+                        + (seen.contains(sh2) ? "" : " en y allant directement (il est masqué dans la liste des dossiers)") + " ; il contient " + inside.size() + " élément(s)");
+                else log("❌ WebDAV : le dossier « " + sh2 + " » est inaccessible pour ce compte (code " + st2[0] + ")"
+                        + (st2[0] == 404 || st2[0] == 403 || st2[0] == 405 ? ". Si les droits RÉELS ci-dessus sont bons, redémarre le serveur WebDAV (Centre de paquets › WebDAV Server › Arrêter, puis Exécuter)" : ""));
+                if (writeTest && (inside != null || st2[0] == 404)) {
+                    URL f = new URL(dirU, ".test-gestion-enfants.txt");
+                    Dav.Resp pu = Dav.request(c, f, "PUT", user, davPwd, null, "test".getBytes(StandardCharsets.UTF_8));
+                    if (pu.code >= 200 && pu.code < 300) {
+                        Dav.Resp de = Dav.request(c, f, "DELETE", user, davPwd, null, null);
+                        log("✅ WebDAV : écriture dans « " + sh2 + " » réussie (fichier test créé puis " + (de.code < 300 ? "supprimé" : "NON supprimé, code " + de.code) + ")");
+                    } else log("❌ WebDAV : écriture refusée dans « " + sh2 + " » (code " + pu.code + ")");
+                }
+            }
+        } catch (Exception e) {
+            String msg = Tls.explain(e);
+            log("⚠️ WebDAV : test impossible (" + (msg != null ? msg : e.getMessage()) + ")");
+        }
     }
 
     /** Récupère les noms (chaînes, ou objets avec « name ») d'une réponse, quelle que soit sa forme. */

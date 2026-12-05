@@ -10,6 +10,12 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.11.0 — 05/12/2026
+
+- Administration, étape 2 : la vérification lit aussi les **autorisations de partage avancées** du dossier (la cause du blocage de covoitclaire) et calcule les droits réels en tenant compte des deux couches.
+- Administration, étape 3 : nouveau bouton **🔧 Corriger les droits**. Il met le compte dans le groupe du covoiturage, donne la Lecture/Écriture au groupe (permissions normales et, si elles sont activées, avancées), puis revérifie et refait le test WebDAV si le mot de passe est saisi.
+- Les permissions sont envoyées comme le fait le Panneau de configuration de DSM (requête groupée), seule méthode acceptée par DSM.
+
 ## 3.10.2 — 05/12/2026
 
 - Administration, étape 2 : le test WebDAV essaie aussi d'ouvrir directement le dossier du covoiturage (même s'il n'apparaît pas dans la liste), puis d'y écrire, et indique quoi faire si le serveur WebDAV garde d'anciens droits en mémoire.
