@@ -783,6 +783,17 @@ Mardi
       <button class="btn btn-primary" id="inFix" type="button">🔧 Corriger les droits</button></div>
     <div id="inLog" class="hidden" style="margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(79,91,213,.08);font-size:14px;line-height:1.5"></div>
   </section>
+  <section class="card cat cat-vert">
+    <h2>➕ Étape 4 : créer un compte</h2>
+    <p class="muted" style="margin:0 0 6px">Crée le compte sur le NAS, le met dans le groupe du covoiturage, règle ses droits sur le dossier (comme l'étape 3), puis teste la connexion WebDAV et l'écriture avec lui. Utilise la connexion administrateur, le dossier, le groupe et l'adresse WebDAV indiqués plus haut.</p>
+    <div class="row"><div><label for="pv_compte">Nom du compte</label><input id="pv_compte" type="text" autocapitalize="off" autocomplete="off" placeholder="covoitprenom"></div>
+      <div><label for="pv_nom">Pour qui (prénom)</label><input id="pv_nom" type="text" autocomplete="off" placeholder="Claire"></div></div>
+    <label for="pv_mdp">Mot de passe du compte</label>
+    <div class="row"><div><input id="pv_mdp" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+      <div style="flex:0 0 auto"><button class="btn btn-ghost" id="pvGen" type="button">🎲 Nouveau</button></div></div>
+    <button class="btn btn-primary" id="pvGo" type="button" style="margin-top:14px">Créer le compte</button>
+    <div id="pvLog" class="hidden" style="margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(30,150,90,.08);font-size:14px;line-height:1.5"></div>
+  </section>
 </main>
 
 <main id="aide" class="hidden">
@@ -1849,7 +1860,58 @@ window.__synoInspect = function(json){
   }
   $("inLog").innerHTML = (r.ok ? "<b>Résultat</b>" : "<b>❌ Échec</b>") + '<div style="margin-top:6px">' + lines + "</div>" + tab;
 };
-window.addEventListener("hashchange", function(){ if(location.hash !== "#admin"){ try{ $("st_mdp").value = ""; $("in_davPwd").value = ""; }catch(e){} } });
+window.addEventListener("hashchange", function(){ if(location.hash !== "#admin"){ try{ $("st_mdp").value = ""; $("in_davPwd").value = ""; $("pvLog").innerHTML = ""; $("pvLog").classList.add("hidden"); window.__pvTxt = ""; }catch(e){} } });
+function pvPwd(){
+  var A = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", out = "", b = new Uint32Array(16);
+  try{ crypto.getRandomValues(b); }catch(e){ for(var i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 4294967296); }
+  for(var j = 0; j < 16; j++) out += A[b[j] % A.length];
+  return /[A-Z]/.test(out) && /[a-z]/.test(out) && /[0-9]/.test(out) ? out : pvPwd();
+}
+$("pv_mdp").value = pvPwd();
+$("pvGen").addEventListener("click", function(){ $("pv_mdp").value = pvPwd(); });
+$("pv_nom").addEventListener("input", function(){
+  if($("pv_compte").dataset.touched) return;
+  var n = $("pv_nom").value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+  $("pv_compte").value = n ? "covoit" + n : "";
+});
+$("pv_compte").addEventListener("input", function(){ $("pv_compte").dataset.touched = "1"; });
+function pvGo(){
+  var a = {dsm: dsmUrl($("st_dsm").value), admin: $("st_admin").value.trim(), motDePasse: $("st_mdp").value, otp: $("st_otp").value.trim(),
+    compte: $("pv_compte").value.trim(), compteMdp: $("pv_mdp").value, description: "Covoiturage" + ($("pv_nom").value.trim() ? " : " + $("pv_nom").value.trim() : ""),
+    dossier: $("in_dossier").value.trim() || "Covoiturage", groupe: $("in_groupe").value.trim() || "Covoiturage", davAdresse: $("in_dav").value.trim()};
+  if(!a.dsm || !a.admin || !a.motDePasse){ alert("Remplis d'abord la connexion administrateur (étape 1) : adresse, compte et mot de passe."); return; }
+  if(!/^[a-z0-9][a-z0-9._-]{2,31}$/i.test(a.compte)){ alert("Nom du compte : 3 à 32 caractères, lettres, chiffres, point, tiret ou souligné (sans espace ni accent)."); return; }
+  if(a.compteMdp.length < 10){ alert("Mot de passe du compte : au moins 10 caractères."); return; }
+  if(!confirm("Créer le compte « " + a.compte + " » sur le NAS, le mettre dans le groupe « " + a.groupe + " » et lui donner la Lecture/Écriture sur « " + a.dossier + " » ?")) return;
+  $("pvGo").disabled = true; $("pvGo").textContent = "Création…";
+  $("pvLog").classList.remove("hidden"); $("pvLog").innerHTML = "⏳ Création en cours…";
+  window.Android.synoProvision(JSON.stringify(a));
+}
+$("pvGo").addEventListener("click", pvGo);
+window.__synoProvision = function(json){
+  $("pvGo").disabled = false; $("pvGo").textContent = "Créer le compte";
+  var r = {}; try{ r = JSON.parse(json); }catch(e){ r = {ok: false, erreur: "réponse illisible"}; }
+  if(!r.ok && window.offerTrust(r, pvGo)){ $("pvLog").innerHTML = "🔐 Certificat accepté, nouvel essai…"; return; }
+  $("st_otp").value = "";
+  var lines = (r.journal || []).map(function(l){ return "<div>" + esc(l) + "</div>"; }).join("");
+  if(!r.ok && !(r.journal || []).length) lines = "<div>❌ " + esc(r.erreur || "erreur inconnue") + "</div>";
+  var ids = "";
+  if(r.cree){
+    var dav = $("in_dav").value.trim();
+    try{ if(!dav){ var cv = JSON.parse(window.Android.carpoolSettings() || "{}"); dav = cv.adresse || ""; } }catch(e){}
+    var txt = "Covoiturage\nAdresse : " + (dav || "(celle du covoiturage)") + "\nIdentifiant : " + r.compte + "\nMot de passe : " + $("pv_mdp").value + "\nDossier : " + r.dossier;
+    ids = '<div style="margin-top:10px;padding:10px;border-radius:12px;background:rgba(255,255,255,.7)"><b>À recopier dans Réglages › Covoiturage de la personne</b>'
+      + '<pre style="white-space:pre-wrap;font:14px/1.5 monospace;margin:6px 0">' + esc(txt) + '</pre>'
+      + '<button class="btn btn-ghost btn-small" type="button" id="pvCopy">📋 Copier</button></div>';
+    window.__pvTxt = txt;
+  }
+  $("pvLog").innerHTML = (r.cree ? (r.reel === "rw" ? "<b>✅ Compte créé et prêt.</b>" : "<b>⚠️ Compte créé, mais ses droits ne sont pas complets.</b>") : "<b>❌ Compte non créé</b>")
+    + '<div style="margin-top:6px">' + lines + "</div>" + ids;
+  if(r.cree){
+    $("pvCopy").addEventListener("click", function(){ try{ window.Android.copyText(window.__pvTxt); }catch(e){} alert("Copié."); });
+    $("pv_mdp").value = pvPwd(); $("pv_compte").value = ""; $("pv_nom").value = ""; delete $("pv_compte").dataset.touched;
+  }
+};
 /* Aide : état de la configuration */
 function helpRender(){
   var A = window.Android || {}, P = window.perso();

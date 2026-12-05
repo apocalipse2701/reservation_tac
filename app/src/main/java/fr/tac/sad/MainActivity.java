@@ -681,6 +681,26 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** Étape 4 : création complète d'un compte ; résultat dans window.__synoProvision(json). */
+        @JavascriptInterface
+        public void synoProvision(final String argsJson) {
+            if (!BuildConfig.ADMIN) return;
+            new Thread(() -> {
+                String r;
+                try {
+                    JSONObject a = new JSONObject(argsJson);
+                    String davAddr = a.optString("davAdresse");
+                    if (davAddr.isEmpty()) { JSONObject cv = Carpool.secret(MainActivity.this); if (cv != null) davAddr = cv.optString("adresse"); }
+                    r = SynoAdmin.provision(MainActivity.this, a.optString("dsm"), a.optString("admin"), a.optString("motDePasse"), a.optString("otp"),
+                            a.optString("compte"), a.optString("compteMdp"), a.optString("description"), a.optString("dossier"), a.optString("groupe"), davAddr);
+                } catch (Exception e) {
+                    r = "{\"ok\":false,\"erreur\":\"paramètres incorrects\"}";
+                }
+                final String js = "window.__synoProvision && window.__synoProvision(" + JSONObject.quote(r) + ")";
+                web.post(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
         /** Étape 2 : droits réels d'un compte (lecture seule) ; résultat dans window.__synoInspect(json). */
         @JavascriptInterface
         public void synoInspect(final String argsJson) {

@@ -504,6 +504,112 @@ final class SynoAdmin {
         }
     }
 
+    /** Étape 3 : met le compte dans le groupe et donne la Lecture/Écriture (permissions normales et avancées). */
+    private static void fixRights(Context c, Session s, Analyse a, String group) {
+        log("🔧 Correction des droits…");
+        String g = null;
+        if (group != null && !group.trim().isEmpty()) for (String x : a.allGroups) if (x.equalsIgnoreCase(group.trim())) g = x;
+        if (g == null && group != null && !group.trim().isEmpty()) log("⚠️ Pas de groupe « " + group.trim() + " » sur le NAS : les droits sont donnés au compte lui-même");
+        if (g != null) {
+            boolean in = false;
+            for (String x : a.groups) if (x.equalsIgnoreCase(g)) in = true;
+            if (!in) try {
+                joinGroup(c, s, a.user, g);
+                log("✅ « " + a.user + " » ajouté au groupe « " + g + " »");
+            } catch (Exception e) {
+                log("❌ Ajout au groupe « " + g + " » : " + e.getMessage());
+            }
+        }
+        // permissions normales : le groupe en Lecture/Écriture ; le compte aussi s'il a un refus ou une lecture seule
+        try {
+            if (g != null) setPerm(c, s, a.share, "local_group", false, g, "rw");
+            if (g == null || a.direct.equals("na") || a.direct.equals("ro")) setPerm(c, s, a.share, "local_user", false, a.user, "rw");
+            log("✅ Permissions normales : Lecture/Écriture " + (g != null ? "pour le groupe « " + g + " »" : "pour le compte"));
+        } catch (Exception e) {
+            log("❌ Permissions normales : " + e.getMessage());
+        }
+        if (a.unite) try {
+            if (g != null) setPerm(c, s, a.share, "local_group", true, g, "rw");
+            if (g == null || a.advUser.equals("na") || a.advUser.equals("ro")) setPerm(c, s, a.share, "local_user", true, a.user, "rw");
+            log("✅ Autorisations avancées : Lecture/Écriture " + (g != null ? "pour le groupe « " + g + " »" : "pour le compte"));
+        } catch (Exception e) {
+            log("❌ Autorisations avancées : " + e.getMessage());
+        }
+    }
+
+    /**
+     * Étape 4 : crée un compte, le met dans le groupe, corrige ses droits sur le dossier, puis teste WebDAV avec lui.
+     */
+    static String provision(Context c, String dsm, String admin, String pwd, String otp, String user, String userPwd, String desc,
+                            String share, String group, String davAddr) {
+        JSONObject res = new JSONObject();
+        java.util.List<String> l = new java.util.ArrayList<>();
+        LOG.set(l);
+        Session s = null;
+        try {
+            s = login(c, dsm, admin, pwd, otp);
+            lastPwd = pwd;
+            log("✅ Connexion administrateur OK");
+            if (share == null || share.trim().isEmpty()) share = "Covoiturage";
+            share = share.trim().replaceAll("^/+|/+$", "").split("/")[0];
+            Map<String, String> cp = m("api", "SYNO.Core.User", "version", "1", "method", "create",
+                    "name", js(user), "password", js(userPwd), "description", js(desc == null ? "" : desc), "email", js(""),
+                    "expired", js("normal"), "cannot_chg_passwd", "false", "passwd_never_expire", "true",
+                    "notify_by_email", "false", "send_password", "false");
+            JSONObject r = call(c, s, cp);
+            if (!r.optBoolean("success") && err(r) == 105) {
+                String tok = confirmToken(c, s, pwd);
+                if (tok != null) {
+                    cp.put("SynoConfirmPWToken", tok);
+                    r = call(c, s, cp);
+                }
+            }
+            if (!r.optBoolean("success")) {
+                int e = err(r);
+                String why = e == 3107 || e == 3108 || e == 3114 ? "le nom « " + user + " » existe déjà sur le NAS (ou il est réservé) : choisis-en un autre"
+                        : e == 3110 ? "le NAS a atteint son nombre maximum de comptes"
+                        : e == 3112 || e == 3113 ? "un autre administrateur modifie les utilisateurs dans DSM en ce moment : ferme cette page dans DSM, puis réessaie"
+                        : e == 3117 || e == 3118 ? "plus assez d'espace libre sur le volume du NAS"
+                        : e == 3121 || e == 3122 ? "le mot de passe ne respecte pas les règles de mot de passe du NAS (longueur, caractères)"
+                        : "le NAS a refusé la création (code " + e + ")";
+                log("❌ Création du compte : " + why);
+                res.put("ok", true).put("cree", false);
+                return res.toString();
+            }
+            log("✅ Compte « " + user + " » créé");
+            Thread.sleep(1000);   // laisse DSM finir d'initialiser le compte
+            Analyse a = analyse(c, s, user, share, false);
+            if (a.user != null && a.share != null) {
+                fixRights(c, s, a, group == null || group.trim().isEmpty() ? "Covoiturage" : group);
+                log("🔍 Vérification :");
+                a = analyse(c, s, a.user, a.share, false);
+            }
+            logout(c, s);
+            s = null;
+            if (a.user != null) {
+                if (davAddr == null || davAddr.trim().isEmpty()) log("⚠️ WebDAV non testé : indique l'adresse WebDAV (celle de Réglages › Covoiturage)");
+                else {
+                    Thread.sleep(1500);
+                    webdavTest(c, a.user, a.share != null ? a.share : share, davAddr, userPwd, true);
+                }
+            }
+            res.put("ok", true).put("cree", true).put("dsm", dsm).put("compte", user).put("dossier", a.share != null ? a.share : share)
+                    .put("reel", a.finalEff);
+        } catch (Exception e) {
+            fail(c, res, e, dsm);
+            log("❌ " + res.optString("erreur"));
+        } finally {
+            lastPwd = null;
+            if (s != null) logout(c, s);
+            LOG.remove();
+            try {
+                res.put("journal", new JSONArray(l));
+            } catch (Exception ignored) {
+            }
+        }
+        return res.toString();
+    }
+
     /**
      * Étape 2 (fix=false) : lit, sans rien modifier, les droits réels d'un compte sur le dossier du covoiturage.
      * Étape 3 (fix=true) : corrige d'abord (groupe, permissions normales, autorisations avancées), puis revérifie.
@@ -528,35 +634,7 @@ final class SynoAdmin {
             share = share.trim().replaceAll("^/+|/+$", "").split("/")[0];
             Analyse a = analyse(c, s, user, share, !fix);
             if (fix && a.user != null && a.share != null) {
-                log("🔧 Correction des droits…");
-                String g = null;
-                if (group != null && !group.trim().isEmpty()) for (String x : a.allGroups) if (x.equalsIgnoreCase(group.trim())) g = x;
-                if (g == null && group != null && !group.trim().isEmpty()) log("⚠️ Pas de groupe « " + group.trim() + " » sur le NAS : les droits sont donnés au compte lui-même");
-                if (g != null) {
-                    boolean in = false;
-                    for (String x : a.groups) if (x.equalsIgnoreCase(g)) in = true;
-                    if (!in) try {
-                        joinGroup(c, s, a.user, g);
-                        log("✅ « " + a.user + " » ajouté au groupe « " + g + " »");
-                    } catch (Exception e) {
-                        log("❌ Ajout au groupe « " + g + " » : " + e.getMessage());
-                    }
-                }
-                // permissions normales : le groupe en Lecture/Écriture ; le compte aussi s'il a un refus ou une lecture seule
-                try {
-                    if (g != null) setPerm(c, s, a.share, "local_group", false, g, "rw");
-                    if (g == null || a.direct.equals("na") || a.direct.equals("ro")) setPerm(c, s, a.share, "local_user", false, a.user, "rw");
-                    log("✅ Permissions normales : Lecture/Écriture " + (g != null ? "pour le groupe « " + g + " »" : "pour le compte"));
-                } catch (Exception e) {
-                    log("❌ Permissions normales : " + e.getMessage());
-                }
-                if (a.unite) try {
-                    if (g != null) setPerm(c, s, a.share, "local_group", true, g, "rw");
-                    if (g == null || a.advUser.equals("na") || a.advUser.equals("ro")) setPerm(c, s, a.share, "local_user", true, a.user, "rw");
-                    log("✅ Autorisations avancées : Lecture/Écriture " + (g != null ? "pour le groupe « " + g + " »" : "pour le compte"));
-                } catch (Exception e) {
-                    log("❌ Autorisations avancées : " + e.getMessage());
-                }
+                fixRights(c, s, a, group);
                 log("🔍 Nouvelle vérification :");
                 a = analyse(c, s, a.user, a.share, true);
             }

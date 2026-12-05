@@ -10,6 +10,11 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.12.0 — 05/12/2026
+
+- Administration, étape 4 : **Créer un compte** en un geste. L'appli crée le compte sur le NAS avec un mot de passe solide (modifiable), le met dans le groupe du covoiturage et règle ses droits (permissions normales et avancées). Elle teste ensuite la connexion WebDAV et l'écriture avec ce compte, puis affiche les identifiants à recopier, avec un bouton Copier.
+- Le nom du compte est proposé à partir du prénom (ex. « covoitzoe »).
+
 ## 3.11.0 — 05/12/2026
 
 - Administration, étape 2 : la vérification lit aussi les **autorisations de partage avancées** du dossier (la cause du blocage de covoitclaire) et calcule les droits réels en tenant compte des deux couches.
