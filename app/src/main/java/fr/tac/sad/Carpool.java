@@ -181,7 +181,10 @@ public class Carpool extends JobService {
         } catch (Exception e) {
             error(r, e);
             certInfo(c, r, e);
-            if (secret(c) != null) c.getSharedPreferences("tac_sad", MODE_PRIVATE).edit().putString("health_cov_err", r.optString("erreur", String.valueOf(e.getMessage()))).apply();
+            try {
+                if (secret(c) != null) c.getSharedPreferences("tac_sad", MODE_PRIVATE).edit().putString("health_cov_err", r.optString("erreur", String.valueOf(e.getMessage()))).apply();
+            } catch (Exception ignored) {
+            }
         }
         return r.toString();
     }
