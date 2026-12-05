@@ -710,6 +710,18 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** Une connexion administrateur est-elle encore ouverte (15 min) pour cette adresse et ce compte ? */
+        @JavascriptInterface
+        public boolean synoHasSession(String dsm, String admin) {
+            return BuildConfig.ADMIN && SynoAdmin.hasSession(dsm, admin);
+        }
+
+        @JavascriptInterface
+        public void synoLogout() {
+            if (!BuildConfig.ADMIN) return;
+            new Thread(() -> SynoAdmin.forget(MainActivity.this)).start();
+        }
+
         /** Étape 5c : comptes du covoiturage (liste, mot de passe, suppression) ; résultat dans window.__synoManage(json). */
         @JavascriptInterface
         public void synoManage(final String argsJson) {

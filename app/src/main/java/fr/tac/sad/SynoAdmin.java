@@ -248,6 +248,59 @@ final class SynoAdmin {
                 + "avec son port HTTPS (5001 par défaut) : par ex. https://192.168.1.10:5001. Le port " + port + " ne convient pas.");
     }
 
+    // ---- session administrateur gardée en mémoire (jamais sur le disque), 15 minutes après la dernière utilisation
+    private static final long IDLE = 15 * 60 * 1000L;
+    private static Session cached;
+    private static String cachedKey, cachedPwd;
+    private static long cachedAt;
+
+    private static String key(String dsm, String admin) {
+        return (dsm == null ? "" : dsm.trim().replaceAll("/+$", "").toLowerCase(java.util.Locale.ROOT)) + "|" + (admin == null ? "" : admin.trim().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** Ouvre (ou réutilise) la session administrateur. Sans mot de passe, seule une session encore ouverte convient. */
+    private static synchronized Session open(Context c, String dsm, String admin, String pwd, String otp) throws Exception {
+        String k = key(dsm, admin);
+        boolean noPwd = pwd == null || pwd.isEmpty();
+        if (cached != null && k.equals(cachedKey) && System.currentTimeMillis() - cachedAt < IDLE && (noPwd || pwd.equals(cachedPwd))) {
+            try {
+                JSONObject r = call(c, cached, m("api", "SYNO.Core.User", "version", "1", "method", "list", "offset", "0", "limit", "1", "type", js("local")));
+                if (r.optBoolean("success")) {
+                    cachedAt = System.currentTimeMillis();
+                    lastPwd = cachedPwd;
+                    log("ℹ️ Connexion administrateur toujours ouverte (réutilisée)");
+                    return cached;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (cached != null && !k.equals(cachedKey)) logout(c, cached);
+        cached = null;
+        if (noPwd) throw new IOException("la connexion administrateur a expiré (15 minutes sans utilisation) : saisis de nouveau le mot de passe à l'étape 1");
+        Session s = login(c, dsm, admin, pwd, otp);
+        cached = s;
+        cachedKey = k;
+        cachedPwd = pwd;
+        cachedAt = System.currentTimeMillis();
+        lastPwd = pwd;
+        return s;
+    }
+
+    private static void release(Context c, Session s) {
+        if (s != null && s != cached) logout(c, s);
+    }
+
+    static synchronized boolean hasSession(String dsm, String admin) {
+        return cached != null && key(dsm, admin).equals(cachedKey) && System.currentTimeMillis() - cachedAt < IDLE;
+    }
+
+    static synchronized void forget(Context c) {
+        if (cached != null) logout(c, cached);
+        cached = null;
+        cachedKey = null;
+        cachedPwd = null;
+    }
+
     private static void logout(Context c, Session s) {
         try {
             call(c, s, m("api", "SYNO.API.Auth", "version", String.valueOf(s.authVersion), "method", "logout", "session", "webui"), s.authPath);
@@ -263,7 +316,7 @@ final class SynoAdmin {
         LOG.set(l);
         Session s = null;
         try {
-            s = login(c, dsm, admin, pwd, otp);
+            s = open(c, dsm, admin, pwd, otp);
             log("✅ Session ouverte pour « " + admin + " »" + (s.token != null ? " (jeton de sécurité reçu)" : ""));
             try {
                 JSONObject r = call(c, s, m("api", "SYNO.DSM.Info", "version", "2", "method", "getinfo"));
@@ -287,10 +340,7 @@ final class SynoAdmin {
             fail(c, res, e, dsm);
             log("❌ " + res.optString("erreur"));
         } finally {
-            if (s != null) {
-                logout(c, s);
-                log("✅ Déconnexion de DSM");
-            }
+            if (s != null && s == cached) log("ℹ️ Connexion gardée 15 minutes pour les étapes suivantes (en mémoire seulement)");
             LOG.remove();
             try {
                 res.put("journal", new JSONArray(l));
@@ -630,8 +680,7 @@ final class SynoAdmin {
         LOG.set(l);
         Session s = null;
         try {
-            s = login(c, dsm, admin, pwd, otp);
-            lastPwd = pwd;
+            s = open(c, dsm, admin, pwd, otp);
             if (group == null || group.trim().isEmpty()) group = "Covoiturage";
             group = group.trim();
             // tous les comptes (description, état) et membres du groupe
@@ -674,7 +723,6 @@ final class SynoAdmin {
                     throw new IOException(e == 3121 || e == 3122 ? "le mot de passe ne respecte pas les règles du NAS" : "changement refusé par DSM (code " + e + ")");
                 }
                 log("✅ Nouveau mot de passe enregistré pour « " + real + " »");
-                logout(c, s);
                 s = null;
                 if (davAddr != null && !davAddr.trim().isEmpty()) {
                     Thread.sleep(1000);
@@ -720,7 +768,7 @@ final class SynoAdmin {
             log("❌ " + res.optString("erreur"));
         } finally {
             lastPwd = null;
-            if (s != null) logout(c, s);
+            release(c, s);
             LOG.remove();
             try {
                 res.put("journal", new JSONArray(l));
@@ -740,8 +788,7 @@ final class SynoAdmin {
         LOG.set(l);
         Session s = null;
         try {
-            s = login(c, dsm, admin, pwd, otp);
-            lastPwd = pwd;
+            s = open(c, dsm, admin, pwd, otp);
             log("✅ Connexion administrateur OK");
             if (share == null || share.trim().isEmpty()) share = "Covoiturage";
             share = share.trim().replaceAll("^/+|/+$", "").split("/")[0];
@@ -778,7 +825,6 @@ final class SynoAdmin {
                 log("🔍 Vérification :");
                 a = analyse(c, s, a.user, a.share, false);
             }
-            logout(c, s);
             s = null;
             if (a.user != null) {
                 if (davAddr == null || davAddr.trim().isEmpty()) log("⚠️ WebDAV non testé : indique l'adresse WebDAV (celle de Réglages › Covoiturage)");
@@ -794,7 +840,7 @@ final class SynoAdmin {
             log("❌ " + res.optString("erreur"));
         } finally {
             lastPwd = null;
-            if (s != null) logout(c, s);
+            release(c, s);
             LOG.remove();
             try {
                 res.put("journal", new JSONArray(l));
@@ -821,8 +867,7 @@ final class SynoAdmin {
         LOG.set(l);
         Session s = null;
         try {
-            s = login(c, dsm, admin, pwd, otp);
-            lastPwd = pwd;
+            s = open(c, dsm, admin, pwd, otp);
             log("✅ Connexion administrateur OK");
             if (share == null || share.trim().isEmpty()) share = "Covoiturage";
             share = share.trim().replaceAll("^/+|/+$", "").split("/")[0];
@@ -834,7 +879,6 @@ final class SynoAdmin {
                 a = analyse(c, s, a.user, a.share, true);
             }
             res.put("droits", a.table);
-            logout(c, s);
             s = null;
             if (a.user != null) webdavTest(c, a.user, a.share != null ? a.share : share, davAddr, davPwd, writeTest);
             res.put("ok", true).put("dsm", dsm);
@@ -843,7 +887,7 @@ final class SynoAdmin {
             log("❌ " + res.optString("erreur"));
         } finally {
             lastPwd = null;
-            if (s != null) logout(c, s);
+            release(c, s);
             LOG.remove();
             try {
                 res.put("journal", new JSONArray(l));

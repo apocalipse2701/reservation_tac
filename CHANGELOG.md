@@ -10,6 +10,10 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.15.1 — 05/12/2026
+
+- Administration : la connexion administrateur reste ouverte **15 minutes après la dernière action**. Il n'est plus nécessaire de ressaisir le mot de passe (ni le code 2 étapes) avant chaque étape. Elle est gardée en mémoire seulement, jamais enregistrée. Un bandeau « 🔓 Connecté au NAS » s'affiche à l'étape 1, avec un bouton **Se déconnecter**.
+
 ## 3.15.0 — 05/12/2026
 
 - Administration, étape 5c : **comptes du covoiturage**. La carte liste les comptes du groupe du covoiturage. Pour chacun :

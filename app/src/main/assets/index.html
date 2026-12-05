@@ -769,6 +769,7 @@ Mardi
     <div class="row"><div><label for="st_admin">Compte administrateur</label><input id="st_admin" type="text" autocapitalize="off" autocomplete="off"></div>
       <div><label for="st_mdp">Mot de passe</label><input id="st_mdp" type="password" autocomplete="off"></div></div>
     <label for="st_otp">Code 2 étapes (si activé)</label><input id="st_otp" type="text" inputmode="numeric" autocomplete="off">
+    <div id="stSess" class="hidden" style="margin-top:12px;padding:8px 12px;border-radius:12px;background:rgba(30,150,90,.10);font-size:14px">🔓 Connecté au NAS : la connexion reste ouverte 15 minutes après la dernière action (en mémoire seulement). <button class="btn btn-ghost btn-small" id="stOut" type="button" style="margin-left:6px">Se déconnecter</button></div>
     <button class="btn btn-primary" id="stGo" type="button" style="margin-top:14px">Tester la connexion</button>
     <p class="muted" style="margin:8px 0 0;font-size:12px">Le mot de passe n'est jamais enregistré : il sert pour ce test, puis l'appli se déconnecte de DSM.</p>
     <div id="stLog" class="hidden" style="margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(132,84,214,.08);font-size:14px;line-height:1.5"></div>
@@ -1832,17 +1833,24 @@ if(window.Android && window.Android.isAdmin && window.Android.isAdmin()){
   $("adminCta").classList.remove("hidden");
   try{ var stP = JSON.parse(window.Android.getPref("syno_admin") || "{}"); $("st_dsm").value = stP.dsm || ""; $("st_admin").value = stP.admin || ""; }catch(e){}
 }
+function stHas(){ try{ return !!window.Android.synoHasSession(dsmUrl($("st_dsm").value), $("st_admin").value.trim()); }catch(e){ return false; } }
+function adminReady(a){ return a.dsm && a.admin && (a.motDePasse || stHas()); }
+function stSess(){ var on = stHas(); $("stSess").classList.toggle("hidden", !on); }
+$("stOut").addEventListener("click", function(){ try{ window.Android.synoLogout(); }catch(e){} $("st_mdp").value = ""; setTimeout(stSess, 300); });
+setInterval(function(){ if(location.hash === "#admin") stSess(); }, 30000);
+window.addEventListener("hashchange", function(){ if(location.hash === "#admin") setTimeout(stSess, 50); });
 function stGo(){
   var a = {dsm: dsmUrl($("st_dsm").value), admin: $("st_admin").value.trim(), motDePasse: $("st_mdp").value, otp: $("st_otp").value.trim()};
   if(!a.dsm){ alert("Indique l'adresse de DSM, par ex. https://192.168.1.10:5001"); return; }
-  if(!a.admin || !a.motDePasse){ alert("Indique le compte administrateur et son mot de passe."); return; }
-  try{ window.Android.setPref("syno_admin", JSON.stringify({dsm: $("st_dsm").value.trim(), admin: a.admin})); }catch(e){}
+  if(!a.admin || (!a.motDePasse && !stHas())){ alert("Indique le compte administrateur et son mot de passe."); return; }
+  try{ var P0 = JSON.parse(window.Android.getPref("syno_admin") || "{}"); P0.dsm = $("st_dsm").value.trim(); P0.admin = a.admin; window.Android.setPref("syno_admin", JSON.stringify(P0)); }catch(e){}
   $("stGo").disabled = true; $("stGo").textContent = "Connexion au NAS…";
   $("stLog").classList.remove("hidden"); $("stLog").innerHTML = "⏳ Test en cours…";
   window.Android.synoTest(JSON.stringify(a));
 }
 $("stGo").addEventListener("click", stGo);
 window.__synoTest = function(json){
+  setTimeout(stSess, 50);
   $("stGo").disabled = false; $("stGo").textContent = "Tester la connexion";
   var r = {}; try{ r = JSON.parse(json); }catch(e){ r = {ok: false, erreur: "réponse illisible"}; }
   if(!r.ok && window.offerTrust(r, stGo)){ $("stLog").innerHTML = "🔐 Certificat accepté, nouvel essai…"; return; }
@@ -1859,7 +1867,7 @@ function inGo(fix){
   var a = {corriger: fix, restreindre: fix && $("in_restrict").checked, groupe: $("in_groupe").value.trim() || "Covoiturage", dsm: dsmUrl($("st_dsm").value), admin: $("st_admin").value.trim(), motDePasse: $("st_mdp").value, otp: $("st_otp").value.trim(),
     compte: $("in_compte").value.trim(), dossier: $("in_dossier").value.trim() || "Covoiturage",
     davAdresse: $("in_dav").value.trim(), davMesReglages: true, davMotDePasse: $("in_davPwd").value, ecriture: $("in_write").checked};
-  if(!a.dsm || !a.admin || !a.motDePasse){ alert("Remplis d'abord la connexion administrateur (étape 1) : adresse, compte et mot de passe."); return; }
+  if(!adminReady(a)){ alert("Connecte-toi d'abord à l'étape 1 : adresse, compte et mot de passe administrateur (la connexion reste ouverte 15 minutes)."); return; }
   if(!a.compte){ alert("Indique le compte à vérifier, par ex. covoitclaire."); return; }
   if(fix && !confirm("Corriger les droits de « " + a.compte + " » sur « " + a.dossier + " » ?\n\nLe compte sera mis dans le groupe « " + a.groupe + " », et ce groupe recevra la Lecture/Écriture sur le dossier (permissions normales et, si elles sont activées, avancées)." + (a.restreindre ? "\n\nIl sera aussi limité au seul WebDAV." : ""))) return;
   try{ var P = JSON.parse(window.Android.getPref("syno_admin") || "{}"); P.compte = a.compte; P.dossier = $("in_dossier").value.trim(); P.groupe = $("in_groupe").value.trim(); P.dav = a.davAdresse;
@@ -1875,6 +1883,7 @@ $("inFix").addEventListener("click", function(){ inGo(true); });
 (function(){ try{ var P = JSON.parse(window.Android.getPref("syno_admin") || "{}"); $("in_compte").value = P.compte || ""; $("in_dossier").value = P.dossier || ""; $("in_dav").value = P.dav || ""; $("in_groupe").value = P.groupe || ""; }catch(e){} })();
 var DROIT = {rw: "Lecture/Écriture", ro: "Lecture seule", na: "Pas d'accès", "-": "—", "?": "?"};
 window.__synoInspect = function(json){
+  setTimeout(stSess, 50);
   $("inGo").disabled = false; $("inGo").textContent = "Vérifier les droits"; $("inFix").disabled = false; $("inFix").textContent = "🔧 Corriger les droits";
   var r = {}; try{ r = JSON.parse(json); }catch(e){ r = {ok: false, erreur: "réponse illisible"}; }
   if(!r.ok && window.offerTrust(r, function(){ inGo(inLast); })){ $("inLog").innerHTML = "🔐 Certificat accepté, nouvel essai…"; return; }
@@ -1911,7 +1920,7 @@ function pvGo(){
     compte: $("pv_compte").value.trim(), compteMdp: $("pv_mdp").value, description: "Covoiturage" + ($("pv_nom").value.trim() ? " : " + $("pv_nom").value.trim() : ""),
     dossier: $("in_dossier").value.trim() || "Covoiturage", groupe: $("in_groupe").value.trim() || "Covoiturage", davAdresse: $("in_dav").value.trim(),
     restreindre: $("pv_restrict").checked};
-  if(!a.dsm || !a.admin || !a.motDePasse){ alert("Remplis d'abord la connexion administrateur (étape 1) : adresse, compte et mot de passe."); return; }
+  if(!adminReady(a)){ alert("Connecte-toi d'abord à l'étape 1 : adresse, compte et mot de passe administrateur (la connexion reste ouverte 15 minutes)."); return; }
   if(!/^[a-z0-9][a-z0-9._-]{2,31}$/i.test(a.compte)){ alert("Nom du compte : 3 à 32 caractères, lettres, chiffres, point, tiret ou souligné (sans espace ni accent)."); return; }
   if(a.compteMdp.length < 10){ alert("Mot de passe du compte : au moins 10 caractères."); return; }
   if(!confirm("Créer le compte « " + a.compte + " » sur le NAS, le mettre dans le groupe « " + a.groupe + " » et lui donner la Lecture/Écriture sur « " + a.dossier + " »" + (a.restreindre ? ", limité au seul WebDAV" : "") + " ?")) return;
@@ -1921,6 +1930,7 @@ function pvGo(){
 }
 $("pvGo").addEventListener("click", pvGo);
 window.__synoProvision = function(json){
+  setTimeout(stSess, 50);
   $("pvGo").disabled = false; $("pvGo").textContent = "Créer le compte";
   var r = {}; try{ r = JSON.parse(json); }catch(e){ r = {ok: false, erreur: "réponse illisible"}; }
   if(!r.ok && window.offerTrust(r, pvGo)){ $("pvLog").innerHTML = "🔐 Certificat accepté, nouvel essai…"; return; }
@@ -1997,7 +2007,7 @@ function mgArgs(op, compte, mdp){
 }
 var mgLast = null, mgNewPwd = "";
 function mgRun(a){
-  if(!a.dsm || !a.admin || !a.motDePasse){ alert("Remplis d'abord la connexion administrateur (étape 1) : adresse, compte et mot de passe."); return; }
+  if(!adminReady(a)){ alert("Connecte-toi d'abord à l'étape 1 : adresse, compte et mot de passe administrateur (la connexion reste ouverte 15 minutes)."); return; }
   mgLast = a; $("mgList").disabled = true;
   $("mgOut").classList.remove("hidden");
   if(a.op === "list") $("mgOut").innerHTML = "⏳ Lecture des comptes…";
@@ -2007,6 +2017,7 @@ function mgRun(a){
 $("mgList").addEventListener("click", function(){ mgRun(mgArgs("list")); });
 function mgName(desc, nom){ var m = /^Covoiturage\s*:\s*(.+)$/i.exec(desc || ""); return m ? m[1].trim() : ""; }
 window.__synoManage = function(json){
+  setTimeout(stSess, 50);
   $("mgList").disabled = false;
   var r = {}; try{ r = JSON.parse(json); }catch(e){ r = {ok: false, erreur: "réponse illisible"}; }
   if(!r.ok && window.offerTrust(r, function(){ mgRun(mgLast); })){ $("mgOut").innerHTML = "🔐 Certificat accepté, nouvel essai…"; return; }
