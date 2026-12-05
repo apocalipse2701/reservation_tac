@@ -621,6 +621,116 @@ final class SynoAdmin {
     }
 
     /**
+     * Étape 5c : comptes du groupe du covoiturage. op = "list" (liste), "password" (nouveau mot de passe), "delete" (suppression).
+     */
+    static String manage(Context c, String dsm, String admin, String pwd, String otp, String op, String user, String newPwd,
+                         String group, String share, String davAddr) {
+        JSONObject res = new JSONObject();
+        java.util.List<String> l = new java.util.ArrayList<>();
+        LOG.set(l);
+        Session s = null;
+        try {
+            s = login(c, dsm, admin, pwd, otp);
+            lastPwd = pwd;
+            if (group == null || group.trim().isEmpty()) group = "Covoiturage";
+            group = group.trim();
+            // tous les comptes (description, état) et membres du groupe
+            JSONObject r = call(c, s, m("api", "SYNO.Core.User", "version", "1", "method", "list", "offset", "0", "limit", "-1", "type", js("local"),
+                    "additional", "[\"description\",\"expired\"]"));
+            JSONArray us = r.optJSONObject("data") == null ? new JSONArray() : r.optJSONObject("data").optJSONArray("users");
+            if (us == null) us = new JSONArray();
+            java.util.List<String> mem = new java.util.ArrayList<>(), admins = new java.util.ArrayList<>();
+            try {
+                JSONObject mr = call(c, s, m("api", "SYNO.Core.Group.Member", "version", "1", "method", "list", "group", js(group), "offset", "0", "limit", "-1", "ingroup", "true"));
+                collectNames(mr.opt("data"), mem);
+                JSONObject ar = call(c, s, m("api", "SYNO.Core.Group.Member", "version", "1", "method", "list", "group", js("administrators"), "offset", "0", "limit", "-1", "ingroup", "true"));
+                collectNames(ar.opt("data"), admins);
+            } catch (Exception ignored) {
+            }
+            String real = null;
+            if (user != null) for (int i = 0; i < us.length(); i++) if (us.getJSONObject(i).optString("name").equalsIgnoreCase(user)) real = us.getJSONObject(i).optString("name");
+
+            if ("password".equals(op) || "delete".equals(op)) {
+                if (real == null) throw new IOException("aucun compte « " + user + " » sur le NAS");
+                boolean isAdmin = real.equalsIgnoreCase(admin);
+                for (String a : admins) if (a.equalsIgnoreCase(real)) isAdmin = true;
+                if (isAdmin) throw new IOException("« " + real + " » est un compte administrateur : l'appli n'y touche pas");
+                boolean inGroup = false;
+                for (String x : mem) if (x.equalsIgnoreCase(real)) inGroup = true;
+                if (!inGroup) throw new IOException("« " + real + " » n'est pas dans le groupe « " + group + " » : l'appli ne gère que les comptes du covoiturage");
+            }
+            if ("password".equals(op)) {
+                Map<String, String> p = m("api", "SYNO.Core.User", "version", "1", "method", "set", "name", js(real), "new_name", js(real), "password", js(newPwd));
+                r = call(c, s, p);
+                if (!r.optBoolean("success") && err(r) == 105) {
+                    String tok = confirmToken(c, s, null);
+                    if (tok != null) {
+                        p.put("SynoConfirmPWToken", tok);
+                        r = call(c, s, p);
+                    }
+                }
+                if (!r.optBoolean("success")) {
+                    int e = err(r);
+                    throw new IOException(e == 3121 || e == 3122 ? "le mot de passe ne respecte pas les règles du NAS" : "changement refusé par DSM (code " + e + ")");
+                }
+                log("✅ Nouveau mot de passe enregistré pour « " + real + " »");
+                logout(c, s);
+                s = null;
+                if (davAddr != null && !davAddr.trim().isEmpty()) {
+                    Thread.sleep(1000);
+                    webdavTest(c, real, share == null || share.trim().isEmpty() ? "Covoiturage" : share.trim(), davAddr, newPwd, true);
+                }
+                res.put("ok", true).put("compte", real);
+            } else if ("delete".equals(op)) {
+                Map<String, String> p = m("api", "SYNO.Core.User", "version", "1", "method", "delete", "name", new JSONArray().put(real).toString());
+                r = call(c, s, p);
+                if (!r.optBoolean("success") && err(r) == 105) {
+                    String tok = confirmToken(c, s, null);
+                    if (tok != null) {
+                        p.put("SynoConfirmPWToken", tok);
+                        r = call(c, s, p);
+                    }
+                }
+                if (!r.optBoolean("success")) {   // autre forme acceptée par certaines versions de DSM
+                    p.put("name", real);
+                    r = call(c, s, p);
+                }
+                if (!r.optBoolean("success")) throw new IOException("suppression refusée par DSM (code " + err(r) + ")");
+                log("✅ Compte « " + real + " » supprimé du NAS");
+                res.put("ok", true).put("compte", real);
+            } else {
+                JSONArray out = new JSONArray();
+                for (int i = 0; i < us.length(); i++) {
+                    JSONObject u = us.getJSONObject(i);
+                    String n = u.optString("name");
+                    boolean in = false;
+                    for (String x : mem) if (x.equalsIgnoreCase(n)) in = true;
+                    if (!in) continue;
+                    boolean adm = n.equalsIgnoreCase(admin);
+                    for (String a : admins) if (a.equalsIgnoreCase(n)) adm = true;
+                    JSONObject add = u.optJSONObject("additional");
+                    String desc = u.optString("description", add == null ? "" : add.optString("description"));
+                    String exp = u.optString("expired", add == null ? "" : add.optString("expired"));
+                    out.put(new JSONObject().put("nom", n).put("description", desc).put("desactive", "now".equals(exp)).put("admin", adm));
+                }
+                res.put("ok", true).put("comptes", out).put("groupe", group);
+            }
+        } catch (Exception e) {
+            fail(c, res, e, dsm);
+            log("❌ " + res.optString("erreur"));
+        } finally {
+            lastPwd = null;
+            if (s != null) logout(c, s);
+            LOG.remove();
+            try {
+                res.put("journal", new JSONArray(l));
+            } catch (Exception ignored) {
+            }
+        }
+        return res.toString();
+    }
+
+    /**
      * Étape 4 : crée un compte, le met dans le groupe, corrige ses droits sur le dossier, puis teste WebDAV avec lui.
      */
     static String provision(Context c, String dsm, String admin, String pwd, String otp, String user, String userPwd, String desc,

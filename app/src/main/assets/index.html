@@ -818,6 +818,12 @@ Mardi
     <p class="muted" style="margin:4px 0 0;font-size:12px">Envoie-le par un autre moyen que le fichier (par exemple de vive voix ou par SMS).</p>
     <button class="btn btn-primary" id="pfGo" type="button" style="margin-top:14px">📦 Enregistrer le fichier de profil</button>
   </section>
+  <section class="card cat cat-rose">
+    <h2>👥 Étape 5c : comptes du covoiturage</h2>
+    <p class="muted" style="margin:0 0 6px">Liste les comptes du groupe du covoiturage (indiqué aux étapes 2 et 3). Pour chacun : nouveau mot de passe (puis fichier de profil à renvoyer) ou suppression. Les comptes administrateurs ne sont jamais modifiés.</p>
+    <button class="btn btn-primary" id="mgList" type="button" style="margin-top:6px">Afficher les comptes</button>
+    <div id="mgOut" class="hidden" style="margin-top:12px"></div>
+  </section>
 </main>
 
 <main id="aide" class="hidden">
@@ -1885,7 +1891,7 @@ window.__synoInspect = function(json){
   }
   $("inLog").innerHTML = (r.ok ? "<b>Résultat</b>" : "<b>❌ Échec</b>") + '<div style="margin-top:6px">' + lines + "</div>" + tab;
 };
-window.addEventListener("hashchange", function(){ if(location.hash !== "#admin"){ try{ $("pf_mdp").value = ""; $("st_mdp").value = ""; $("in_davPwd").value = ""; $("pvLog").innerHTML = ""; $("pvLog").classList.add("hidden"); window.__pvTxt = ""; }catch(e){} } });
+window.addEventListener("hashchange", function(){ if(location.hash !== "#admin"){ try{ $("mgOut").innerHTML = ""; $("mgOut").classList.add("hidden"); mgNewPwd = ""; $("pf_mdp").value = ""; $("st_mdp").value = ""; $("in_davPwd").value = ""; $("pvLog").innerHTML = ""; $("pvLog").classList.add("hidden"); window.__pvTxt = ""; }catch(e){} } });
 function pvPwd(){
   var A = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", out = "", b = new Uint32Array(16);
   try{ crypto.getRandomValues(b); }catch(e){ for(var i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 4294967296); }
@@ -1982,6 +1988,68 @@ window.__profileDone = function(json){
   alert("Fichier de profil enregistré.\n\nEnvoie-le à la personne, et donne-lui à part le mot de passe du fichier : " + window.__pfPwd
     + "\n\nElle l'importe dans Réglages › Sécurité et sauvegarde › Importer un profil.");
   $("pf_mdp").value = ""; $("pf_pwd").value = pfPwd();
+};
+/* --- Admin, étape 5c : comptes du covoiturage --- */
+function mgArgs(op, compte, mdp){
+  return {dsm: dsmUrl($("st_dsm").value), admin: $("st_admin").value.trim(), motDePasse: $("st_mdp").value, otp: $("st_otp").value.trim(),
+    op: op, compte: compte || "", compteMdp: mdp || "", groupe: $("in_groupe").value.trim() || "Covoiturage",
+    dossier: $("pf_dossier").value.trim() || $("in_dossier").value.trim() || "Covoiturage", davAdresse: $("pf_dav").value.trim() || $("in_dav").value.trim()};
+}
+var mgLast = null, mgNewPwd = "";
+function mgRun(a){
+  if(!a.dsm || !a.admin || !a.motDePasse){ alert("Remplis d'abord la connexion administrateur (étape 1) : adresse, compte et mot de passe."); return; }
+  mgLast = a; $("mgList").disabled = true;
+  $("mgOut").classList.remove("hidden");
+  if(a.op === "list") $("mgOut").innerHTML = "⏳ Lecture des comptes…";
+  else { var w = document.getElementById("mgWait"); if(w) w.textContent = a.op === "delete" ? "⏳ Suppression…" : "⏳ Changement du mot de passe…"; }
+  window.Android.synoManage(JSON.stringify(a));
+}
+$("mgList").addEventListener("click", function(){ mgRun(mgArgs("list")); });
+function mgName(desc, nom){ var m = /^Covoiturage\s*:\s*(.+)$/i.exec(desc || ""); return m ? m[1].trim() : ""; }
+window.__synoManage = function(json){
+  $("mgList").disabled = false;
+  var r = {}; try{ r = JSON.parse(json); }catch(e){ r = {ok: false, erreur: "réponse illisible"}; }
+  if(!r.ok && window.offerTrust(r, function(){ mgRun(mgLast); })){ $("mgOut").innerHTML = "🔐 Certificat accepté, nouvel essai…"; return; }
+  $("st_otp").value = "";
+  var lines = (r.journal || []).map(function(l){ return "<div>" + esc(l) + "</div>"; }).join("");
+  if(r.op === "list"){
+    if(!r.ok){ $("mgOut").innerHTML = "<div>❌ " + esc(r.erreur || "échec") + "</div>"; return; }
+    var c = r.comptes || [];
+    $("mgOut").innerHTML = (c.length ? "" : '<p class="muted">Aucun compte dans le groupe « ' + esc(r.groupe) + ' ».</p>') + c.map(function(u){
+      return '<div class="subbox" style="margin:8px 0;padding:10px 12px"><div><b>' + esc(u.nom) + "</b>" + (u.description ? ' <span class="muted">— ' + esc(u.description) + "</span>" : "")
+        + (u.desactive ? ' <span style="color:#c0392b">(désactivé)</span>' : "") + (u.admin ? ' <span class="muted">(administrateur)</span>' : "") + "</div>"
+        + (u.admin ? "" : '<div class="row" style="margin-top:8px"><button class="btn btn-ghost btn-small" type="button" data-mgpwd="' + esc(u.nom) + '" data-mgdesc="' + esc(u.description || "") + '">🔑 Nouveau mot de passe</button>'
+        + '<button class="btn btn-ghost btn-small" type="button" data-mgdel="' + esc(u.nom) + '">🗑️ Supprimer</button></div>') + "</div>";
+    }).join("") + '<div id="mgWait" class="muted" style="margin-top:6px"></div><div id="mgLog" style="font-size:14px;line-height:1.5"></div>';
+    $("mgOut").querySelectorAll("[data-mgpwd]").forEach(function(b){ b.addEventListener("click", function(){
+      var n = b.getAttribute("data-mgpwd"), d = b.getAttribute("data-mgdesc");
+      window.askText("Nouveau mot de passe pour « " + n + " » (tu peux le modifier) :", pvPwd(), function(v){
+        if(v.length < 10){ alert("Au moins 10 caractères."); return; }
+        mgNewPwd = v; mgLast = null; window.__mgDesc = d; mgRun(mgArgs("password", n, v));
+      });
+    }); });
+    $("mgOut").querySelectorAll("[data-mgdel]").forEach(function(b){ b.addEventListener("click", function(){
+      var n = b.getAttribute("data-mgdel");
+      if(!confirm("Supprimer définitivement le compte « " + n + " » du NAS ?\n\nLa personne ne pourra plus accéder au covoiturage avec ce compte. Cette action ne peut pas être annulée.")) return;
+      mgRun(mgArgs("delete", n));
+    }); });
+    return;
+  }
+  var w = document.getElementById("mgWait"); if(w) w.textContent = "";
+  var box = document.getElementById("mgLog") || $("mgOut");
+  if(!r.ok){ box.innerHTML = "<div>❌ " + esc(r.erreur || "échec") + "</div>" + lines; return; }
+  if(r.op === "password"){
+    box.innerHTML = lines + '<div style="margin-top:8px;padding:10px;border-radius:12px;background:rgba(255,255,255,.7)">Nouveau mot de passe de <b>' + esc(r.compte) + "</b> : <code>" + esc(mgNewPwd) + "</code>"
+      + '<div class="row" style="margin-top:8px"><button class="btn btn-ghost btn-small" type="button" id="mgCopy">📋 Copier</button><button class="btn btn-primary btn-small" type="button" id="mgProf">📦 Préparer le fichier de profil</button></div></div>';
+    var np = mgNewPwd, cpt = r.compte;
+    $("mgCopy").addEventListener("click", function(){ try{ window.Android.copyText(np); }catch(e){} alert("Copié."); });
+    $("mgProf").addEventListener("click", function(){
+      $("pf_compte").value = cpt; $("pf_mdp").value = np; var nm = mgName(window.__mgDesc); if(nm) $("pf_nom").value = nm;
+      $("pf_compte").scrollIntoView({behavior: "smooth", block: "center"});
+    });
+  } else {
+    alert("Compte « " + r.compte + " » supprimé du NAS."); mgRun(mgArgs("list"));
+  }
 };
 /* Aide : état de la configuration */
 function helpRender(){

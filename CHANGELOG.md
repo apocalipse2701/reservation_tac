@@ -10,6 +10,13 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.15.0 — 05/12/2026
+
+- Administration, étape 5c : **comptes du covoiturage**. La carte liste les comptes du groupe du covoiturage. Pour chacun :
+  - **🔑 Nouveau mot de passe** : mot de passe proposé et modifiable, test WebDAV avec le nouveau mot de passe, puis bouton « Préparer le fichier de profil » qui remplit l'étape 5b ;
+  - **🗑️ Supprimer** : suppression du compte, après confirmation.
+- Les comptes administrateurs et les comptes hors du groupe ne sont jamais modifiés.
+
 ## 3.14.1 — 05/12/2026
 
 - Administration, étape 5b : l'adresse WebDAV et le dossier se saisissent directement dans la carte du fichier de profil (préremplis avec ce qui est déjà connu). Intitulés plus clairs : « Prénom affiché dans le covoiturage », « Compte Synology (identifiant) ».

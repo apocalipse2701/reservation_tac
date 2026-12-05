@@ -710,6 +710,25 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** Étape 5c : comptes du covoiturage (liste, mot de passe, suppression) ; résultat dans window.__synoManage(json). */
+        @JavascriptInterface
+        public void synoManage(final String argsJson) {
+            if (!BuildConfig.ADMIN) return;
+            new Thread(() -> {
+                String r;
+                try {
+                    JSONObject a = new JSONObject(argsJson);
+                    r = SynoAdmin.manage(MainActivity.this, a.optString("dsm"), a.optString("admin"), a.optString("motDePasse"), a.optString("otp"),
+                            a.optString("op"), a.optString("compte"), a.optString("compteMdp"), a.optString("groupe"), a.optString("dossier"), a.optString("davAdresse"));
+                    r = new JSONObject(r).put("op", a.optString("op")).toString();
+                } catch (Exception e) {
+                    r = "{\"ok\":false,\"erreur\":\"paramètres incorrects\"}";
+                }
+                final String js = "window.__synoManage && window.__synoManage(" + JSONObject.quote(r) + ")";
+                web.post(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
         /** Étape 5b : enregistre le fichier de profil chiffré d'un membre (choix de l'emplacement par Android). */
         @JavascriptInterface
         public void profileExport(final String json, final String password, final String fileName) {
