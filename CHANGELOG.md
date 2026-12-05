@@ -10,6 +10,10 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.16.3 — 05/12/2026
+
+- Administration, dépannage : on peut taper le **prénom** (ex. « Util1 ») au lieu du nom de compte (« covoitutil1 »). Nouveau bouton 🛠️ à côté de chaque personne de la liste, qui lance directement la vérification de son compte.
+
 ## 3.16.2 — 05/12/2026
 
 - Administration, « Ajouter une personne » : champ facultatif pour **choisir son mot de passe NAS** (vide = créé automatiquement). Le compte et le mot de passe NAS sont rappelés « pour info » dans le résultat, après un ajout ou un nouveau fichier.

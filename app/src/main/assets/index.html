@@ -808,9 +808,9 @@ Mardi
 
 
   <section class="card cat cat-indigo">
-    <details><summary style="cursor:pointer;font-weight:700">🛠️ Dépannage d'un compte</summary>
+    <details id="dpBox"><summary style="cursor:pointer;font-weight:700">🛠️ Dépannage d'un compte</summary>
       <p class="muted" style="margin:8px 0 6px">Si quelqu'un n'arrive pas à enregistrer dans le covoiturage : vérifie ses droits réels sur le dossier, puis corrige-les en un geste. Avec son mot de passe, l'appli teste aussi la connexion et l'écriture comme son téléphone.</p>
-      <div class="row"><div><label for="dp_compte">Compte</label><input id="dp_compte" type="text" autocapitalize="off" autocomplete="off"></div>
+      <div class="row"><div><label for="dp_compte">Prénom ou compte</label><input id="dp_compte" type="text" autocapitalize="off" autocomplete="off"></div>
         <div><label for="dp_mdp">Son mot de passe (facultatif)</label><input id="dp_mdp" type="password" autocomplete="off"></div></div>
       <div class="row" style="margin-top:12px"><button class="btn btn-ghost" id="dpCheck" type="button">Vérifier</button>
         <button class="btn btn-primary" id="dpFix" type="button">🔧 Corriger</button></div>
@@ -1909,14 +1909,18 @@ function adRenderList(r){
   AD.listed = true;
   if(!r.ok){ $("adList").innerHTML = "<p>❌ " + esc(r.erreur || "échec") + "</p>"; return; }
   var c = (r.comptes || []).filter(function(u){ return !u.admin; });
+  AD.people = c.map(function(u){ return {nom: u.nom, who: adFirst(u.description) || u.nom}; });
   if(!c.length){ $("adList").innerHTML = '<p class="muted" style="margin:0">Personne pour l\'instant.</p>'; return; }
   $("adList").innerHTML = c.map(function(u){
     var who = adFirst(u.description) || u.nom;
     return '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.06)"><div style="flex:1;min-width:0"><b>' + esc(who) + '</b><div class="muted" style="font-size:12px">' + esc(u.nom)
       + (u.desactive ? " · désactivé" : "") + '</div></div><button class="btn btn-ghost btn-small" type="button" data-adfile="' + esc(u.nom) + '" data-adwho="' + esc(who) + '">📦 Nouveau fichier</button>'
+      + '<button class="btn btn-ghost btn-small" type="button" title="Dépannage" data-addp="' + esc(u.nom) + '">🛠️</button>'
       + '<button class="btn btn-ghost btn-small" type="button" data-addel="' + esc(u.nom) + '" data-adwho="' + esc(who) + '">🗑️</button></div>';
   }).join("");
   $("adList").querySelectorAll("[data-adfile]").forEach(function(b){ b.addEventListener("click", function(){ adNewFile(b.getAttribute("data-adfile"), b.getAttribute("data-adwho")); }); });
+  $("adList").querySelectorAll("[data-addp]").forEach(function(b){ b.addEventListener("click", function(){
+    $("dp_compte").value = b.getAttribute("data-addp"); $("dpBox").open = true; $("dpBox").scrollIntoView({behavior: "smooth", block: "start"}); dpRun(false); }); });
   $("adList").querySelectorAll("[data-addel]").forEach(function(b){ b.addEventListener("click", function(){ adDelete(b.getAttribute("data-addel"), b.getAttribute("data-adwho")); }); });
 }
 
@@ -2014,7 +2018,10 @@ window.__synoManage = function(json){
 /* dépannage */
 function dpRun(fix){
   if(adNeedConn()) return;
-  var c = $("dp_compte").value.trim(); if(!c){ alert("Indique le compte."); return; }
+  var c = $("dp_compte").value.trim(); if(!c){ alert("Indique le prénom ou le compte."); return; }
+  var lc = c.toLowerCase(), hit = (AD.people || []).filter(function(x){ return x.nom.toLowerCase() === lc || x.who.toLowerCase() === lc; })[0];
+  if(!hit) hit = (AD.people || []).filter(function(x){ return x.nom.toLowerCase() === "covoit" + adSlug(c); })[0];
+  if(hit){ c = hit.nom; $("dp_compte").value = c; }
   adCfgSave();
   if(fix && !confirm("Corriger les droits de « " + c + " » ? Il sera mis dans le groupe « " + (AD.cfg.groupe || "Covoiturage") + " », qui aura la Lecture/Écriture sur le dossier.")) return;
   var a = Object.assign(adBase(), {compte: c, corriger: fix, restreindre: false, davMotDePasse: $("dp_mdp").value, ecriture: !!$("dp_mdp").value});
