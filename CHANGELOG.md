@@ -10,6 +10,11 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.17.0 — 05/12/2026
+
+- Fichier de profil : il contient aussi l'**adresse du portail cantine** et l'**établissement Skolengo** (sans aucun identifiant). À l'import, le portail est réglé, et Réglages › Skolengo propose directement « Se connecter à <collège> » : la personne n'a plus qu'à se connecter avec son propre compte.
+- Administration : « Réglages communs » (ex-« Réglages du covoiturage ») avec le portail cantine (prérempli) et la recherche de l'établissement Skolengo.
+
 ## 3.16.3 — 05/12/2026
 
 - Administration, dépannage : on peut taper le **prénom** (ex. « Util1 ») au lieu du nom de compte (« covoitutil1 »). Nouveau bouton 🛠️ à côté de chaque personne de la liste, qui lance directement la vérification de son compte.

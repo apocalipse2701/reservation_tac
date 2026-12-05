@@ -498,6 +498,8 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
     <h2>🧑‍🏫 Skolengo</h2>
     <p class="muted" id="skState" style="margin:0 0 8px"></p>
     <div id="skOff">
+      <div id="skHint" class="hidden" style="margin-bottom:12px"><button class="btn btn-primary" id="skHintGo" type="button" style="width:100%"></button>
+        <p class="muted" style="margin:6px 0 0;font-size:12px">Établissement préréglé par l'administrateur. Ou cherche-en un autre ci-dessous.</p></div>
       <label for="skQ">Établissement (nom ou ville)</label>
       <div class="row" style="align-items:center"><input id="skQ" type="text" placeholder="ex. collège, Charleville"><button class="btn btn-ghost btn-small narrow" id="skSearch" type="button" style="flex:0 0 auto">Rechercher</button></div>
       <div id="skSchools" style="margin-top:8px"></div>
@@ -780,13 +782,19 @@ Mardi
   </section>
 
   <section class="card cat cat-gris">
-    <details id="adCfgBox"><summary style="cursor:pointer;font-weight:700">⚙️ Réglages du covoiturage <span id="adCfgState" class="muted" style="font-weight:400"></span></summary>
-      <p class="muted" style="margin:8px 0 6px">Les mêmes pour tout le monde. Recopie-les depuis ton appli habituelle (Réglages › Covoiturage). Ils sont enregistrés, chiffrés, dans cette appli.</p>
+    <details id="adCfgBox"><summary style="cursor:pointer;font-weight:700">⚙️ Réglages communs <span id="adCfgState" class="muted" style="font-weight:400"></span></summary>
+      <p class="muted" style="margin:8px 0 6px">Les mêmes pour tout le monde, mis dans chaque fichier de profil. Pour le covoiturage, recopie-les depuis ton appli habituelle (Réglages › Covoiturage). Ils sont enregistrés, chiffrés, dans cette appli.</p>
       <label for="ad_dav">Adresse WebDAV du NAS</label><input id="ad_dav" type="text" autocapitalize="off" inputmode="url" placeholder="https://…:5006">
       <label for="ad_code">Code de partage</label><input id="ad_code" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" style="font-family:monospace;letter-spacing:1px">
       <p class="muted" style="margin:4px 0 0;font-size:12px">À saisir une seule fois : il est ensuite retenu. Les tirets se mettent tout seuls.</p>
       <div class="row"><div><label for="ad_dossier">Dossier</label><input id="ad_dossier" type="text" autocapitalize="off" placeholder="Covoiturage"></div>
         <div><label for="ad_groupe">Groupe</label><input id="ad_groupe" type="text" autocapitalize="off" placeholder="Covoiturage"></div></div>
+      <label for="ad_portal" style="margin-top:14px">Portail cantine</label><input id="ad_portal" type="text" autocapitalize="off" inputmode="url">
+      <label style="margin-top:14px">Établissement Skolengo</label>
+      <div id="adSkoCur" class="muted" style="margin:2px 0 6px">Aucun (facultatif)</div>
+      <div class="row" style="align-items:center"><input id="ad_skoQ" type="text" placeholder="nom ou ville du collège"><button class="btn btn-ghost btn-small narrow" id="adSkoSearch" type="button" style="flex:0 0 auto">Rechercher</button></div>
+      <div id="adSkoList" style="margin-top:6px"></div>
+      <p class="muted" style="margin:6px 0 0;font-size:12px">Mis dans chaque fichier de profil : la personne n'a plus qu'à se connecter avec son propre compte (aucun identifiant n'est transmis).</p>
     </details>
   </section>
   <section class="card cat cat-vert">
@@ -1575,6 +1583,9 @@ var skSchoolsList = [];
 function skRender(){
   var st = skoGet();
   $("skOff").classList.toggle("hidden", !!st.on); $("skOn").classList.toggle("hidden", !st.on);
+  var hint = null; try{ hint = JSON.parse(window.Android.getPref("sko_school_hint") || "null"); }catch(e){}
+  $("skHint").classList.toggle("hidden", !hint || !!st.on);
+  if(hint){ $("skHintGo").textContent = "Se connecter à " + hint.name; $("skHintGo").onclick = function(){ window.Android.skoLogin(JSON.stringify(hint)); }; }
   if(!st.on){ $("skState").textContent = "Pas connecté. Connecte ton compte parent Skolengo pour être prévenu quand un professeur est absent (cours barré dans l'emploi du temps)."; return; }
   var k = st.student || {};
   $("skState").textContent = "✅ Connecté : " + (st.school || "") + " — " + ((k.firstName || "") + " " + (k.lastName || "")).trim() +
@@ -1836,14 +1847,15 @@ function adCfgLoad(){
   AD.cfg = c;
   $("ad_dsm").value = c.dsm || ""; $("ad_admin").value = c.admin || ""; $("ad_dav").value = c.dav || ""; $("ad_code").value = c.code || "";
   $("ad_dossier").value = c.dossier || ""; $("ad_groupe").value = c.groupe || "";
+  $("ad_portal").value = c.portail || (window.perso().portal || DEFAULT_PORTAL); adSkoShow();
   adCfgState();
 }
 function adCfgSave(){
   var c = {dsm: $("ad_dsm").value.trim(), admin: $("ad_admin").value.trim(), dav: $("ad_dav").value.trim(), code: $("ad_code").value.trim(),
-    dossier: $("ad_dossier").value.trim(), groupe: $("ad_groupe").value.trim()};
+    dossier: $("ad_dossier").value.trim(), groupe: $("ad_groupe").value.trim(), portail: $("ad_portal").value.trim(), sko: (AD.cfg || {}).sko || null};
   AD.cfg = c; try{ window.Android.synoCfgSave(JSON.stringify(c)); }catch(e){}
 }
-["ad_dav", "ad_code", "ad_dossier", "ad_groupe"].forEach(function(id){ $(id).addEventListener("change", function(){ adCfgSave(); adCfgState(); }); });
+["ad_dav", "ad_code", "ad_dossier", "ad_groupe", "ad_portal"].forEach(function(id){ $(id).addEventListener("change", function(){ adCfgSave(); adCfgState(); }); });
 $("ad_code").addEventListener("input", function(){
   var raw = $("ad_code").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
   if(raw.length <= 12 && /^[A-Z0-9]*$/.test(raw)){ var f = raw.replace(/(.{4})(?=.)/g, "$1-"); if(f !== $("ad_code").value) $("ad_code").value = f; }
@@ -1872,6 +1884,27 @@ function adNeedCfg(){
 }
 function adJournal(r){ return (r.journal || []).map(function(l){ return "<div>" + esc(l) + "</div>"; }).join(""); }
 function adDetails(r){ var j = adJournal(r); return j ? '<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Détails</summary><div style="font-size:13px;line-height:1.5;margin-top:4px">' + j + "</div></details>" : ""; }
+
+/* établissement Skolengo à mettre dans les profils */
+function adSkoShow(){ var k = (AD.cfg || {}).sko;
+  $("adSkoCur").innerHTML = k ? "✅ <b>" + esc(k.name) + "</b> " + esc((k.zipCode || "") + " " + (k.city || "")) + ' <button class="btn btn-ghost btn-small" type="button" id="adSkoClear">Retirer</button>' : "Aucun (facultatif)";
+  if(k) $("adSkoClear").addEventListener("click", function(){ AD.cfg.sko = null; adCfgSave(); adSkoShow(); }); }
+var skoSchoolsUser = window.__skoSchools;
+window.__skoSchools = function(json){
+  if(!AD.skoPick) return skoSchoolsUser(json);
+  AD.skoPick = false;
+  var r = {}; try{ r = JSON.parse(json); }catch(e){}
+  if(!r.ok){ $("adSkoList").innerHTML = ""; alert("Skolengo : " + (r.erreur || "recherche impossible")); return; }
+  var L = (r.schools || []).filter(function(x){ return x.wellKnown; });
+  $("adSkoList").innerHTML = L.length ? L.map(function(x, i){ return '<button class="prow" type="button" data-ask="' + i + '"><span class="pn">' + esc(x.name) + "<small>" + esc((x.zipCode || "") + " " + (x.city || "")) + '</small></span><span class="hgo">›</span></button>'; }).join("")
+    : '<p class="muted">Aucun établissement trouvé. Essaie avec la ville.</p>';
+  $("adSkoList").querySelectorAll("[data-ask]").forEach(function(b){ b.addEventListener("click", function(){
+    AD.cfg.sko = L[+b.dataset.ask]; adCfgSave(); adSkoShow(); $("adSkoList").innerHTML = ""; $("ad_skoQ").value = ""; }); });
+};
+$("adSkoSearch").addEventListener("click", function(){
+  var q = $("ad_skoQ").value.trim(); if(q.length < 3){ alert("Tape au moins 3 lettres (nom ou ville)."); return; }
+  AD.skoPick = true; $("adSkoList").innerHTML = '<p class="muted">Recherche…</p>'; window.Android.skoSearch(q);
+});
 
 /* connexion */
 function adConnect(){
@@ -1959,7 +1992,8 @@ window.__synoProvision = function(json){
 };
 function adSaveFile(t, from){
   t.filePwd = adFilePwd(); AD.file = t; AD.fileFrom = from;
-  var prof = {nom: t.who, adresse: AD.cfg.dav, identifiant: t.compte, motDePasse: t.pwd, dossier: AD.cfg.dossier || "Covoiturage", code: AD.cfg.code};
+  var prof = {nom: t.who, adresse: AD.cfg.dav, identifiant: t.compte, motDePasse: t.pwd, dossier: AD.cfg.dossier || "Covoiturage", code: AD.cfg.code,
+    portail: AD.cfg.portail || DEFAULT_PORTAL, skolengo: AD.cfg.sko || undefined};
   window.Android.profileExport(JSON.stringify(prof), t.filePwd, "profil-" + adSlug(t.who) + ".bin");
 }
 window.__profileDone = function(json){

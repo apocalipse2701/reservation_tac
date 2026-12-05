@@ -103,6 +103,22 @@ final class Backup {
             }
             n++;
         }
+        JSONObject extra = "profil".equals(all.optString("type")) ? all.optJSONObject("extra") : null;
+        if (extra != null) {   // profil : portail cantine et établissement Skolengo préenregistrés
+            String portail = extra.optString("portail");
+            if (!portail.isEmpty()) try {
+                JSONObject perso = new JSONObject(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("perso", "{}"));
+                perso.put("portal", portail);
+                ed.putString("perso", perso.toString());
+                n++;
+            } catch (Exception ignored) {
+            }
+            JSONObject sko = extra.optJSONObject("skolengo");
+            if (sko != null && !sko.optString("wellKnown").isEmpty()) {
+                ed.putString("sko_school_hint", sko.toString());
+                n++;
+            }
+        }
         ed.commit();
         if (secrets != null) for (Iterator<String> it = secrets.keys(); it.hasNext(); ) {
             String k = it.next();
