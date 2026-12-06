@@ -999,12 +999,14 @@ public class MainActivity extends Activity {
             if (uri == null) return;
             final String u = uri.startsWith("http") ? uri : One.base(MainActivity.this) + (uri.startsWith("/") ? "" : "/") + uri;
             if (!u.startsWith(One.base(MainActivity.this))) return;
-            runOnUiThread(() -> {
+            // ouverte dans l'appli, avec la session ONE (rouverte si besoin)
+            new Thread(() -> {
                 try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)));
+                    One.ensureSession(MainActivity.this);
                 } catch (Exception ignored) {
                 }
-            });
+                runOnUiThread(() -> startActivity(new Intent(MainActivity.this, OneWebActivity.class).putExtra("url", u)));
+            }).start();
         }
 
         @JavascriptInterface

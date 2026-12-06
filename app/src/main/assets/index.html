@@ -2165,7 +2165,7 @@ function ecWhen(ms){ return ms ? new Date(ms).toLocaleDateString("fr-FR", {weekd
 function ecCounts(o){
   var wk = Date.now() - 7 * 864e5, f = o.feed || [];
   return {fil: f.filter(function(x){ return x.quand >= wk; }).length, carnet: f.filter(function(x){ return ecKind(x.type) === "carnet" && x.quand >= wk; }).length,
-    devoirs: f.filter(function(x){ return ecKind(x.type) === "devoirs" && x.quand >= wk; }).length, msgs: (o.msgs || []).filter(function(x){ return !x.lu; }).length};
+    devoirs: (o.hw || []).length ? (o.hw || []).filter(function(x){ var t = skoKey(new Date()), l = new Date(); l.setDate(l.getDate() + 7); return x.d >= t && x.d <= skoKey(l); }).length : f.filter(function(x){ return ecKind(x.type) === "devoirs" && x.quand >= wk; }).length, msgs: (o.msgs || []).filter(function(x){ return !x.lu; }).length};
 }
 function ecTile(o){
   o = o || oneGet(); var t = $("tileEcole"); if(!t) return;
@@ -2188,14 +2188,25 @@ function ecRender(){
       return '<button type="button" class="mrow" data-onemsg="' + esc(x.id) + '">' + (x.lu ? esc(x.sujet || "(sans objet)") : "🔵 <b>" + esc(x.sujet || "(sans objet)") + "</b>") + (x.pj ? " 📎" : "")
         + '<div class="muted" style="font-size:12px">' + esc([x.de, ecWhen(x.quand)].filter(Boolean).join(" · ")) + ' · <span style="color:var(--brand)">Lire ›</span></div></button>';
     }).join("") : '<p class="muted" style="margin:0">' + (o.msgErr ? "⚠️ Messagerie indisponible : " + esc(o.msgErr) : "Aucun message.") + '</p>';
+  } else if(ecTab === "devoirs" && (o.hw || []).length){
+    // cahier de textes lu directement dans ONE, jour par jour (à venir d'abord, puis les jours passés)
+    var today = skoKey(new Date()), hw = o.hw.slice(), fut = hw.filter(function(x){ return x.d >= today; }).sort(function(a, b){ return a.d.localeCompare(b.d); }), past = hw.filter(function(x){ return x.d < today; });
+    var day = function(list){ var last = "", h = ""; list.forEach(function(x){
+      if(x.d !== last){ last = x.d; var p = x.d.split("-"); h += '<div style="margin:12px 0 4px;font-weight:800">' + esc(p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"}) : x.d) + '</div>'; }
+      var box = document.createElement("div"); box.appendChild(msgClean(x.html));
+      h += '<div style="padding:8px 10px;border-radius:12px;background:rgba(0,0,0,.04);margin-bottom:6px">' + (x.titre ? '<b>' + esc(x.titre) + '</b>' : '') + '<div class="mc" style="font-size:14px">' + box.innerHTML + '</div>' + (x.cahier ? '<div class="muted" style="font-size:12px">' + esc(x.cahier) + '</div>' : '') + '</div>';
+    }); return h; };
+    html = (fut.length ? '<div style="font-weight:800;color:var(--brand)">À venir</div>' + day(fut) : '<p class="muted" style="margin:0">Rien de prévu dans les prochains jours.</p>')
+      + (past.length ? '<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Jours précédents (' + past.length + ')</summary>' + day(past.slice(0, 40)) + '</details>' : '');
   } else {
     var f = (o.feed || []).filter(function(x){ return ecTab === "fil" || ecKind(x.type) === ecTab; });
     html = f.length ? f.map(function(x){
       var box = document.createElement("div"); box.appendChild(msgClean(x.html));
       return '<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="muted" style="font-size:12px">' + esc(ecWhen(x.quand)) + '</div>'
         + '<div>' + box.innerHTML + '</div>' + (x.apercu ? '<div class="muted" style="font-size:13px;margin-top:4px">' + esc(x.apercu.length > 300 ? x.apercu.slice(0, 300) + "…" : x.apercu) + '</div>' : '')
-        + (x.uri ? '<button type="button" class="btn btn-ghost btn-small" data-oneuri="' + esc(x.uri) + '" style="margin-top:6px">Ouvrir dans ONE ›</button>' : '') + '</div>';
-    }).join("") : '<p class="muted" style="margin:0">' + (o.feedErr ? "⚠️ Nouveautés indisponibles : " + esc(o.feedErr) : ecTab === "carnet" ? "Aucun mot dans le carnet de liaison récemment." : ecTab === "devoirs" ? "Rien de nouveau dans le cahier de textes." : "Rien de nouveau.") + '</p>';
+        + (x.uri ? '<button type="button" class="btn btn-ghost btn-small" data-oneuri="' + esc(x.uri) + '" style="margin-top:6px">Ouvrir ›</button>' : '') + '</div>';
+    }).join("") : '<p class="muted" style="margin:0">' + (o.feedErr ? "⚠️ Nouveautés indisponibles : " + esc(o.feedErr) : ecTab === "carnet" ? "Aucun mot dans le carnet de liaison récemment." : ecTab === "devoirs" ? "Rien de nouveau dans le cahier de textes." + (o.hwErr ? " (lecture directe impossible : " + esc(o.hwErr) + ")" : "") : "Rien de nouveau.") + '</p>'
+      + (ecTab === "devoirs" ? '<button type="button" class="btn btn-ghost btn-small" data-oneuri="/homeworks" style="margin-top:8px">📚 Ouvrir le cahier de textes</button>' : ecTab === "carnet" ? '<button type="button" class="btn btn-ghost btn-small" data-oneuri="/schoolbook" style="margin-top:8px">📒 Ouvrir le carnet de liaison</button>' : '');
   }
   $("ecList").innerHTML = html;
   $("ecList").querySelectorAll("a").forEach(function(a){ a.addEventListener("click", function(ev){ ev.preventDefault(); }); });

@@ -10,6 +10,11 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.27.1 — 06/12/2026
+
+- École › **Cahier de textes** lu directement dans l'appli : séances jour par jour, « À venir » d'abord, puis les jours précédents. La pastille compte les séances des 7 prochains jours.
+- Les boutons « Ouvrir » (carnet de liaison, cahier de textes, nouveautés) affichent la page ONE **dans l'appli**, déjà connectée, avec un bouton « ‹ Retour à l'appli ». Avant, ils ouvraient le navigateur.
+
 ## 3.27.0 — 06/12/2026
 
 - Nouvelle tuile **🏫 École** pour l'ENT **ONE** de l'école primaire (le même compte que l'appli ONE Pocket). Elle a quatre onglets : **Nouveautés** (tout le fil de l'école), **Carnet** (mots du carnet de liaison), **Cahier de textes** et **Messages**. Chaque nouveauté peut s'ouvrir dans ONE.

@@ -184,6 +184,11 @@ public class One extends JobService {
         }
     }
 
+    /** Session valide avant d'ouvrir une page ONE dans l'appli (petit appel, reconnexion si expirée). */
+    static void ensureSession(Context c) throws Exception {
+        api(c, "GET", "/auth/oauth2/userinfo", null);
+    }
+
     /** Appel JSON ; rouvre la session une fois si elle a expiré. */
     private static Object api(Context c, String method, String path, String body) throws Exception {
         for (int attempt = 0; attempt < 2; attempt++) {
@@ -268,6 +273,7 @@ public class One extends JobService {
             }
             o.put("feed", new JSONArray(p.getString("feed", "[]"))).put("feedErr", p.getString("feed_err", ""));
             o.put("msgs", new JSONArray(p.getString("msgs", "[]"))).put("msgErr", p.getString("msg_err", ""));
+            o.put("hw", new JSONArray(p.getString("hw", "[]"))).put("hwErr", p.getString("hw_err", ""));
             return o.toString();
         } catch (Exception e) {
             return "{\"on\":false}";
@@ -292,6 +298,12 @@ public class One extends JobService {
             p.edit().remove("feed_err").apply();
         } catch (Exception e) {
             p.edit().putString("feed_err", String.valueOf(e.getMessage())).apply();
+        }
+        try {
+            homeworks(c);
+            p.edit().remove("hw_err").apply();
+        } catch (Exception e) {
+            p.edit().putString("hw_err", String.valueOf(e.getMessage())).apply();
         }
         try {
             messages(c, notif, news);
@@ -345,6 +357,48 @@ public class One extends JobService {
             if (!first && !seen.has(n.optString("id"))) news.add(label(n.optString("type")) + " " + Notif.html(n.optString("html")).replaceAll("\\s+", " ").trim());
         }
         p.edit().putString("feed", out.toString()).putString("feed_seen", now.toString()).apply();
+    }
+
+    /** Cahier(s) de textes : jours et séances (titre + texte HTML) → hw, du plus récent au plus ancien. */
+    private static void homeworks(Context c) throws Exception {
+        Object o = api(c, "GET", "/homeworks/list", null);
+        JSONArray books = o instanceof JSONArray ? (JSONArray) o : new JSONArray();
+        List<JSONObject> out = new ArrayList<>();
+        for (int i = 0; i < books.length() && i < 10; i++) {
+            JSONObject b = books.optJSONObject(i);
+            if (b == null) continue;
+            JSONObject data = b.optJSONObject("data");
+            if (data == null || data.optJSONArray("days") == null) {
+                String id = str(b, "_id");
+                if (id.isEmpty()) continue;
+                Object full = api(c, "GET", "/homeworks/get/" + enc(id), null);
+                JSONObject fb = full instanceof JSONObject ? (JSONObject) full : null;
+                if (fb != null && fb.optJSONObject("data") == null && fb.optJSONArray("days") != null) data = fb;
+                else data = fb == null ? null : fb.optJSONObject("data");
+            }
+            if (data == null) continue;
+            String book = str(b, "title").isEmpty() ? str(data, "title") : str(b, "title");
+            JSONArray days = data.optJSONArray("days");
+            if (days == null) continue;
+            for (int k = 0; k < days.length(); k++) {
+                JSONObject d = days.optJSONObject(k);
+                if (d == null) continue;
+                String date = str(d, "date");
+                JSONArray en = d.optJSONArray("entries");
+                if (en == null) continue;
+                for (int j = 0; j < en.length(); j++) {
+                    JSONObject e = en.optJSONObject(j);
+                    if (e == null) continue;
+                    String when = str(e, "date").isEmpty() ? date : str(e, "date");
+                    out.add(new JSONObject().put("d", when.length() >= 10 ? when.substring(0, 10) : when).put("titre", str(e, "title"))
+                            .put("html", str(e, "value")).put("cahier", book));
+                }
+            }
+        }
+        java.util.Collections.sort(out, (x, y) -> y.optString("d").compareTo(x.optString("d")));
+        JSONArray keep = new JSONArray();
+        for (int i = 0; i < out.size() && i < 80; i++) keep.put(out.get(i));
+        prefs(c).edit().putString("hw", keep.toString()).apply();
     }
 
     static String label(String type) {
