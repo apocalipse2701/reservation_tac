@@ -44,7 +44,7 @@ public class CantineWatch extends JobService {
         try {
             JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
             if (js == null) return;
-            if (js.getPendingJob(JOB_ID) != null) return;   // déjà programmé : ne pas relancer à chaque ouverture
+            if (Notif.pending(js, JOB_ID)) return;   // déjà programmé : ne pas relancer à chaque ouverture
             js.schedule(new JobInfo.Builder(JOB_ID, new ComponentName(c, CantineWatch.class))
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                     .setPeriodic(60 * 60 * 1000L)

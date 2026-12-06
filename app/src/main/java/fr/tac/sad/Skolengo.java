@@ -724,7 +724,7 @@ public class Skolengo extends JobService {
                     JSONObject sj = inc.get(sd.optString("type") + "/" + sd.optString("id"));
                     if (sj != null && sj.optJSONObject("attributes") != null) subj = sj.getJSONObject("attributes").optString("label", "");
                 }
-                String txt = android.text.Html.fromHtml(a.optString("html", ""), android.text.Html.FROM_HTML_MODE_COMPACT).toString().replaceAll("\\s+", " ").trim();
+                String txt = Notif.html(a.optString("html", "")).replaceAll("\\s+", " ").trim();
                 if (txt.length() > 400) txt = txt.substring(0, 400) + "…";
                 outHw.put(new JSONObject().put("id", h.optString("id")).put("d", due == null ? "" : day.format(due)).put("t", subj)
                         .put("titre", a.optString("title", "")).put("txt", txt).put("fait", a.optBoolean("done", false)));
@@ -943,7 +943,7 @@ public class Skolengo extends JobService {
     static void schedule(Context c) {
         try {
             JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-            if (js == null || js.getPendingJob(JOB_ID) != null) return;
+            if (js == null || Notif.pending(js, JOB_ID)) return;
             js.schedule(new JobInfo.Builder(JOB_ID, new ComponentName(c, Skolengo.class))
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                     .setPeriodic(30 * 60 * 1000L)

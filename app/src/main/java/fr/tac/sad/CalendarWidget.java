@@ -226,7 +226,7 @@ public class CalendarWidget extends AppWidgetProvider {
 
     /** Les n premières lettres : 1re en majuscule, 2e en minuscule (« Pauline » → « P » ou « Pa »). */
     static String first(String name, int n) {
-        int[] cps = name.trim().codePoints().toArray();
+        int[] cps = Notif.cps(name.trim());
         if (cps.length == 0) return "";
         StringBuilder b = new StringBuilder().appendCodePoint(Character.toUpperCase(cps[0]));
         if (n > 1 && cps.length > 1) b.appendCodePoint(Character.toLowerCase(cps[1]));
@@ -282,7 +282,7 @@ public class CalendarWidget extends AppWidgetProvider {
         // libellés encore identiques : première lettre qui distingue
         for (String a : auto) for (String b : auto) {
             if (a.equals(b) || !out.get(a).equals(out.get(b))) continue;
-            int[] x = a.toLowerCase().codePoints().toArray(), y = b.toLowerCase().codePoints().toArray();
+            int[] x = Notif.cps(a.toLowerCase()), y = Notif.cps(b.toLowerCase());
             int k = 1;
             while (k < x.length && k < y.length && x[k] == y[k]) k++;
             if (k < x.length) out.put(a, first(a, 1) + new String(Character.toChars(x[k])));

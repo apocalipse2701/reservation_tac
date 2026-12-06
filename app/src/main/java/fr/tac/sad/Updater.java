@@ -127,7 +127,7 @@ public class Updater {
 
     private static void start(final Activity a, final String url) {
         // Android demande une autorisation unique pour que l'appli puisse installer ses mises à jour
-        if (!a.getPackageManager().canRequestPackageInstalls()) {
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
             new AlertDialog.Builder(a)
                     .setTitle("Autorisation nécessaire")
                     .setMessage("Pour se mettre à jour, l'appli a besoin de l'autorisation « Installer des applis inconnues ».\n\n"

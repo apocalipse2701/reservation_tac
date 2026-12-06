@@ -399,7 +399,7 @@ public class MainActivity extends Activity {
             bm = android.graphics.BitmapFactory.decodeStream(in, null, o);
         }
         int rot = 0;
-        try (InputStream in = getContentResolver().openInputStream(uri)) {
+        if (android.os.Build.VERSION.SDK_INT >= 24) try (InputStream in = getContentResolver().openInputStream(uri)) {
             int or = new android.media.ExifInterface(in).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1);
             rot = or == 6 ? 90 : or == 3 ? 180 : or == 8 ? 270 : 0;
         } catch (Exception ignored) {
@@ -655,7 +655,7 @@ public class MainActivity extends Activity {
             try {
                 JSONObject h = new JSONObject();
                 android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-                h.put("notif", nm == null || nm.areNotificationsEnabled());
+                h.put("notif", nm == null || android.os.Build.VERSION.SDK_INT < 24 || nm.areNotificationsEnabled());
                 h.put("exact", android.os.Build.VERSION.SDK_INT < 31 || ((android.app.AlarmManager) getSystemService(ALARM_SERVICE)).canScheduleExactAlarms());
                 android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
                 h.put("battery", pm == null || pm.isIgnoringBatteryOptimizations(getPackageName()));

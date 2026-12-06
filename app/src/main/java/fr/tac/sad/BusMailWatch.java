@@ -15,7 +15,7 @@ public class BusMailWatch extends JobService {
     static void schedule(Context c) {
         try {
             JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-            if (js == null || js.getPendingJob(JOB_ID) != null) return;
+            if (js == null || Notif.pending(js, JOB_ID)) return;
             js.schedule(new JobInfo.Builder(JOB_ID, new ComponentName(c, BusMailWatch.class))
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                     .setPeriodic(30 * 60 * 1000L)
