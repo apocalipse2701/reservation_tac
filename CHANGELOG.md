@@ -10,6 +10,11 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.27.2 — 06/12/2026
+
+- École › **Cahier de textes** : correction de la lecture. ONE range les jours du cahier dans une liste « data », que l'appli ne lisait pas, d'où le renvoi vers ONE. Format observé par l'intégration open source « ha-edifice ».
+- Présentation plus lisible : un titre par jour (« Aujourd'hui », « Demain », puis la date), la matière en couleur, puis le travail à faire en gros caractères. Plus aucun renvoi vers ONE dans cet onglet.
+
 ## 3.27.1 — 06/12/2026
 
 - École › **Cahier de textes** lu directement dans l'appli : séances jour par jour, « À venir » d'abord, puis les jours précédents. La pastille compte les séances des 7 prochains jours.

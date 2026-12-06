@@ -359,45 +359,43 @@ public class One extends JobService {
         p.edit().putString("feed", out.toString()).putString("feed_seen", now.toString()).apply();
     }
 
-    /** Cahier(s) de textes : jours et séances (titre + texte HTML) → hw, du plus récent au plus ancien. */
+    /** Cahier(s) de textes : jours et séances (matière + texte HTML) → hw, du plus récent au plus ancien.
+     *  /homeworks/list donne les cahiers, /homeworks/get/{id} un cahier avec « data » = liste de jours. */
     private static void homeworks(Context c) throws Exception {
         Object o = api(c, "GET", "/homeworks/list", null);
         JSONArray books = o instanceof JSONArray ? (JSONArray) o : new JSONArray();
         List<JSONObject> out = new ArrayList<>();
         for (int i = 0; i < books.length() && i < 10; i++) {
             JSONObject b = books.optJSONObject(i);
-            if (b == null) continue;
-            JSONObject data = b.optJSONObject("data");
-            if (data == null || data.optJSONArray("days") == null) {
-                String id = str(b, "_id");
-                if (id.isEmpty()) continue;
-                Object full = api(c, "GET", "/homeworks/get/" + enc(id), null);
-                JSONObject fb = full instanceof JSONObject ? (JSONObject) full : null;
-                if (fb != null && fb.optJSONObject("data") == null && fb.optJSONArray("days") != null) data = fb;
-                else data = fb == null ? null : fb.optJSONObject("data");
+            if (b == null || b.optInt("trashed", 0) != 0 || b.optBoolean("trashed", false)) continue;
+            String id = str(b, "_id");
+            if (id.isEmpty()) continue;
+            String book = str(b, "title").isEmpty() ? str(b, "name") : str(b, "title");
+            Object full = api(c, "GET", "/homeworks/get/" + enc(id), null);
+            JSONArray days = null;
+            if (full instanceof JSONObject) {
+                JSONObject fb = (JSONObject) full;
+                days = fb.optJSONArray("data");
+                if (days == null && fb.optJSONObject("data") != null) days = fb.getJSONObject("data").optJSONArray("days");
             }
-            if (data == null) continue;
-            String book = str(b, "title").isEmpty() ? str(data, "title") : str(b, "title");
-            JSONArray days = data.optJSONArray("days");
             if (days == null) continue;
             for (int k = 0; k < days.length(); k++) {
                 JSONObject d = days.optJSONObject(k);
                 if (d == null) continue;
                 String date = str(d, "date");
                 JSONArray en = d.optJSONArray("entries");
-                if (en == null) continue;
+                if (en == null || date.length() < 10) continue;
                 for (int j = 0; j < en.length(); j++) {
                     JSONObject e = en.optJSONObject(j);
                     if (e == null) continue;
-                    String when = str(e, "date").isEmpty() ? date : str(e, "date");
-                    out.add(new JSONObject().put("d", when.length() >= 10 ? when.substring(0, 10) : when).put("titre", str(e, "title"))
+                    out.add(new JSONObject().put("d", date.substring(0, 10)).put("titre", str(e, "title").trim())
                             .put("html", str(e, "value")).put("cahier", book));
                 }
             }
         }
         java.util.Collections.sort(out, (x, y) -> y.optString("d").compareTo(x.optString("d")));
         JSONArray keep = new JSONArray();
-        for (int i = 0; i < out.size() && i < 80; i++) keep.put(out.get(i));
+        for (int i = 0; i < out.size() && i < 120; i++) keep.put(out.get(i));
         prefs(c).edit().putString("hw", keep.toString()).apply();
     }
 
