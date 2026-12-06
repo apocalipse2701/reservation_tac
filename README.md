@@ -90,7 +90,7 @@ Les identifiants et mots de passe restent sur le téléphone, chiffrés par Andr
 - **Devoirs** : sous les cours du jour où ils sont à rendre, avec un rappel le soir pour le lendemain.
 - **Messages du collège** : notification des nouveaux messages de la messagerie Skolengo, liste des derniers messages ; touche un message pour le lire en entier et télécharger ses pièces jointes.
 - **Notes** : notification à chaque nouvelle note, avec la moyenne de la matière ; dernières notes et moyenne générale dans la page Collège (onglet Notes).
-- **Vie scolaire** : alerte quand l'enfant est noté absent ou en retard.
+- **Vie scolaire** : absences, retards, observations (positives ou à améliorer) et punitions, avec une alerte à chaque nouveauté.
 - **Technique** : connexion OpenID Connect propre à l'établissement, puis l'API de l'appli mobile Skolengo (`api.skolengo.com/api/v1/bff-sko-app`, non officielle, décrite par le projet libre `scolengo-api`). Lecture seule.
 
 ### Emploi du temps

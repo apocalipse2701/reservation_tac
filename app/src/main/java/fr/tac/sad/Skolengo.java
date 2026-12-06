@@ -72,7 +72,7 @@ public class Skolengo extends JobService {
         Vault.removeSecret(c, SECRET);
         prefs(c).edit().remove("sko_lessons").remove("sko_seen").remove("sko_at").remove("sko_err").remove("sko_hw").remove("sko_hw_err")
                 .remove("sko_msgs").remove("sko_msg_seen").remove("sko_msg_err").remove("sko_inbox").remove("sko_early").remove("sko_hw_told")
-                .remove("sko_notes").remove("sko_moys").remove("sko_note_seen").remove("sko_note_err").remove("sko_abs").remove("sko_abs_seen").remove("sko_abs_err").remove("sko_period_fallback").remove("sko_note_period").remove("sko_hist").remove("sko_hist_day").remove("sko_hist_cur").apply();
+                .remove("sko_notes").remove("sko_moys").remove("sko_note_seen").remove("sko_note_err").remove("sko_abs").remove("sko_abs_seen").remove("sko_abs_err").remove("sko_period_fallback").remove("sko_note_period").remove("sko_hist").remove("sko_hist_day").remove("sko_hist_cur").remove("sko_evts").remove("sko_evt_seen").remove("sko_evt_err").apply();
         try {
             ((JobScheduler) c.getSystemService(JOB_SCHEDULER_SERVICE)).cancel(JOB_ID);
         } catch (Exception ignored) {
@@ -404,6 +404,13 @@ public class Skolengo extends JobService {
         } catch (Exception e) {
             prefs(c).edit().putString("sko_abs_err", String.valueOf(e.getMessage())).apply();
         }
+        // observations et punitions
+        try {
+            events(c, st, sid, tell && on);
+        } catch (Exception e) {
+            if ("RECONNEXION".equals(e.getMessage())) throw e;
+            prefs(c).edit().putString("sko_evt_err", String.valueOf(e.getMessage())).apply();
+        }
         return news;
     }
 
@@ -611,6 +618,91 @@ public class Skolengo extends JobService {
         prefs(c).edit().putString("sko_notes", out.toString()).putString("sko_note_seen", now.toString()).remove("sko_note_err").apply();
         String kid = Perso.get(c).optString("busKid", "");
         if (tell && !news.isEmpty()) post(c, NOTIF_ID + 4, (news.size() == 1 ? "Nouvelle note" : news.size() + " nouvelles notes") + (kid.isEmpty() ? "" : " — " + kid), news, "edt", null);
+    }
+
+    /** Observations (positives ou non) et punitions de la vie scolaire → sko_evts ; prévient des nouvelles. */
+    private static void events(Context c, JSONObject st, String sid, boolean tell) throws Exception {
+        JSONObject r = api(c, st, "/schooling-events-wrappers?filter%5Bstudent.id%5D=" + enc(sid)
+                + "&include=observations,observations.reason,observations.issuer,punishments,punishments.reason,punishments.issuer,punishments.category");
+        Map<String, JSONObject> inc = included(r);
+        JSONArray d = r.optJSONArray("data");
+        JSONObject w = d != null && d.length() > 0 ? d.optJSONObject(0) : r.optJSONObject("data");
+        JSONArray obs = new JSONArray(), pun = new JSONArray();
+        SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE), hm = new SimpleDateFormat("HH:mm", Locale.FRANCE);
+        TimeZone paris = TimeZone.getTimeZone("Europe/Paris");
+        day.setTimeZone(paris);
+        hm.setTimeZone(paris);
+        JSONObject wa = w == null ? null : w.optJSONObject("attributes");
+        JSONObject rels = w == null ? null : w.optJSONObject("relationships");
+        for (String kind : new String[]{"observations", "punishments"}) {
+            JSONArray links = rels == null || rels.optJSONObject(kind) == null ? null : rels.getJSONObject(kind).optJSONArray("data");
+            if (links == null) continue;
+            for (int i = 0; i < links.length(); i++) {
+                JSONObject e = inc.get(links.getJSONObject(i).optString("type") + "/" + links.getJSONObject(i).optString("id"));
+                JSONObject a = e == null ? null : e.optJSONObject("attributes");
+                if (a == null) continue;
+                JSONObject reason = rel1(e, "reason", inc), ra = reason == null ? null : reason.optJSONObject("attributes");
+                String motif = str(ra, "longLabel").isEmpty() ? str(ra, "label") : str(ra, "longLabel");
+                JSONObject iss = rel1(e, "issuer", inc), ia = iss == null ? null : iss.optJSONObject("attributes");
+                String de = ia == null ? "" : (str(ia, "title") + " " + str(ia, "firstName") + " " + str(ia, "lastName")).trim().replaceAll("\\s+", " ");
+                String when = "";
+                for (String k : new String[]{"eventDateTime", "scheduledDateTime", "startDateTime", "dueDateTime"})
+                    if (when.isEmpty()) when = str(a, k);
+                Date dt = iso(when);
+                JSONObject x = new JSONObject().put("id", e.optString("id")).put("d", dt == null ? "" : day.format(dt)).put("h", dt == null ? "" : hm.format(dt))
+                        .put("motif", motif).put("de", de).put("comment", str(a, "comment"));
+                if ("observations".equals(kind)) {
+                    x.put("ton", str(ra, "tone"));
+                    obs.put(x);
+                } else {
+                    JSONObject cat = rel1(e, "category", inc), ca = cat == null ? null : cat.optJSONObject("attributes");
+                    Date due = iso(str(a, "dueDateTime"));
+                    x.put("cat", str(ca, "longLabel").isEmpty() ? str(ca, "label") : str(ca, "longLabel"))
+                            .put("echeance", due == null ? "" : day.format(due)).put("travail", str(a, "assignedWork"));
+                    pun.put(x);
+                }
+            }
+        }
+        java.util.Comparator<JSONObject> recent = (x, y) -> (y.optString("d") + y.optString("h")).compareTo(x.optString("d") + x.optString("h"));
+        List<JSONObject> lo = new ArrayList<>(), lp = new ArrayList<>();
+        for (int i = 0; i < obs.length(); i++) lo.add(obs.getJSONObject(i));
+        for (int i = 0; i < pun.length(); i++) lp.add(pun.getJSONObject(i));
+        java.util.Collections.sort(lo, recent);
+        java.util.Collections.sort(lp, recent);
+        int pos = 0, neg = 0;
+        for (JSONObject o : lo) {
+            if ("POSITIVE".equalsIgnoreCase(o.optString("ton"))) pos++;
+            else if ("NEGATIVE".equalsIgnoreCase(o.optString("ton"))) neg++;
+        }
+        JSONObject out = new JSONObject().put("obs", new JSONArray(lo)).put("pun", new JSONArray(lp))
+                .put("pos", wa != null && !wa.isNull("positiveObservations") ? wa.optInt("positiveObservations", pos) : pos)
+                .put("neg", wa != null && !wa.isNull("negativeObservations") ? wa.optInt("negativeObservations", neg) : neg)
+                .put("todo", wa != null && !wa.isNull("punishmentsToRealize") ? wa.optInt("punishmentsToRealize", -1) : -1);
+        // nouveautés
+        JSONObject seen;
+        try {
+            seen = new JSONObject(prefs(c).getString("sko_evt_seen", "{}"));
+        } catch (Exception ex) {
+            seen = new JSONObject();
+        }
+        boolean first = !prefs(c).contains("sko_evt_seen");
+        JSONObject now = new JSONObject();
+        List<String> news = new ArrayList<>();
+        String kid = Perso.get(c).optString("busKid", "");
+        for (JSONObject o : lo) {
+            now.put("o" + o.optString("id"), true);
+            if (!first && !seen.has("o" + o.optString("id")))
+                news.add(("POSITIVE".equalsIgnoreCase(o.optString("ton")) ? "🌟 Observation positive" : "🗒️ Observation") + " " + dayLabel(o.optString("d"))
+                        + (o.optString("motif").isEmpty() ? "" : " : " + o.optString("motif")));
+        }
+        for (JSONObject o : lp) {
+            now.put("p" + o.optString("id"), true);
+            if (!first && !seen.has("p" + o.optString("id")))
+                news.add("⚖️ Punition" + (o.optString("cat").isEmpty() ? "" : " (" + o.optString("cat") + ")") + " " + dayLabel(o.optString("d"))
+                        + (o.optString("motif").isEmpty() ? "" : " : " + o.optString("motif")));
+        }
+        prefs(c).edit().putString("sko_evts", out.toString()).putString("sko_evt_seen", now.toString()).remove("sko_evt_err").apply();
+        if (tell && !news.isEmpty()) post(c, NOTIF_ID + 6, "Vie scolaire" + (kid.isEmpty() ? "" : " — " + kid), news, "edt", null);
     }
 
     /** Absences et retards signalés par la vie scolaire → sko_abs ; prévient des nouveaux. */

@@ -921,6 +921,7 @@ public class MainActivity extends Activity {
                 r.put("notes", new org.json.JSONArray(prefs.getString("sko_notes", "[]"))).put("noteErr", prefs.getString("sko_note_err", "")).put("notePeriod", prefs.getString("sko_note_period", ""));
                 try { r.put("hist", new org.json.JSONArray(prefs.getString("sko_hist", "[]"))); } catch (Exception ignored) { }
                 r.put("abs", new org.json.JSONArray(prefs.getString("sko_abs", "[]"))).put("absErr", prefs.getString("sko_abs_err", ""));
+                try { r.put("evts", new JSONObject(prefs.getString("sko_evts", "{}"))).put("evtErr", prefs.getString("sko_evt_err", "")); } catch (Exception ignored) { }
                 return r.toString();
             } catch (Exception e) {
                 return "{}";

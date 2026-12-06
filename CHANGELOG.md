@@ -10,6 +10,11 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.24.0 — 06/12/2026
+
+- Collège › Vie scolaire : nouvelle carte **Observations et punitions**. Elle affiche le résumé (observations positives, à améliorer, punitions et punitions à faire), puis les punitions (motif, date, échéance, travail demandé) et les observations (positives ou à améliorer, avec le professeur).
+- Notification à chaque nouvelle observation ou punition. La pastille de l'onglet compte celles des 7 derniers jours.
+
 ## 3.23.2 — 06/12/2026
 
 - Messages du collège : l'appli demande maintenant explicitement le texte à Skolengo (comme pour les notes), puis le cherche aussi dans le résumé de la conversation et dans sa dernière réponse. Si aucun texte n'arrive, un « détail technique » liste les champs reçus, pour pouvoir corriger.

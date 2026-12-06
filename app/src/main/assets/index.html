@@ -857,6 +857,10 @@ Mardi
     <h2 style="margin-bottom:6px">🗂️ Vie scolaire <small>absences et retards</small></h2>
     <div id="skoAbs"></div>
   </section>
+  <section class="card cat cat-orange" id="skoEvtCard">
+    <h2 style="margin-bottom:6px">🗒️ Observations et punitions</h2>
+    <div id="skoEvt"></div>
+  </section>
   </div>
   <div data-cp="msgs" class="hidden">
   <section class="card cat cat-bleu" id="skoMsgCard">
@@ -1773,7 +1777,8 @@ window.__skoChecked = function(json){
     + "\nDevoirs : " + (st.hwErr ? "non lus (" + st.hwErr + ")" : (st.hw || []).length + " à venir")
     + "\nMessages : " + (st.msgErr ? "non lus (" + st.msgErr + ")" : (st.msgs || []).length + " lus")
     + "\nNotes : " + (st.noteErr ? "indisponibles (" + st.noteErr + ")" : (st.notes || []).filter(function(x){ return x.note; }).length + " cette période")
-    + "\nVie scolaire : " + (st.absErr ? "indisponible (" + st.absErr + ")" : (st.abs || []).length + " absence(s)/retard(s)"));
+    + "\nVie scolaire : " + (st.absErr ? "indisponible (" + st.absErr + ")" : (st.abs || []).length + " absence(s)/retard(s)")
+    + "\nObservations : " + (st.evtErr ? "indisponibles (" + st.evtErr + ")" : (((st.evts || {}).obs || []).length) + " observation(s), " + (((st.evts || {}).pun || []).length) + " punition(s)"));
 };
 $("skOut").addEventListener("click", function(){ if(!confirm("Se déconnecter de Skolengo ? Tu ne seras plus prévenu des cours annulés.")) return; window.Android.skoLogout(); skRender(); });
 window.addEventListener("hashchange", function(){ if(location.hash === "#reglages") skRender(); });
@@ -1973,7 +1978,7 @@ function colCounts(sk){
   return {
     devoirs: (sk.hw || []).filter(function(h){ return !h.fait && h.d >= today && h.d <= lim; }).length,
     notes: (sk.notes || []).filter(function(x){ return x.note && x.d >= n7; }).length,
-    vie: (sk.abs || []).filter(function(x){ return x.d >= a30; }).length,
+    vie: (sk.abs || []).filter(function(x){ return x.d >= a30; }).length + (((sk.evts || {}).obs || []).concat((sk.evts || {}).pun || [])).filter(function(x){ return x.d >= n7; }).length,
     msgs: (sk.msgs || []).filter(function(x){ return !x.lu; }).length,
     cours: (sk.lessons || []).filter(function(l){ return l.x && l.d >= today; }).length
   };
@@ -1999,7 +2004,7 @@ function colPanels(sk){
   });
   document.querySelectorAll("#edt [data-cp]").forEach(function(p){ p.classList.toggle("hidden", p.dataset.cp !== colTab); });
   skoRenderMsgs(sk);
-  ["skoNoteCard", "skoAbsCard", "skoMsgCard"].forEach(function(id){ $(id).classList.remove("hidden"); });
+  ["skoNoteCard", "skoAbsCard", "skoEvtCard", "skoMsgCard"].forEach(function(id){ $(id).classList.remove("hidden"); });
   if(!$("skoNotes").innerHTML) $("skoNotes").innerHTML = '<p class="muted" style="margin:0">' + (sk.noteErr ? "⚠️ Notes indisponibles : " + esc(sk.noteErr) : "Pas encore de note sur cette période.") + '</p>';
   if(!$("skoAbs").innerHTML || !(sk.abs || []).length) $("skoAbs").innerHTML = '<p class="muted" style="margin:0">' + (sk.absErr ? "⚠️ Vie scolaire indisponible : " + esc(sk.absErr) : "Aucune absence ni aucun retard ces 30 derniers jours. 👍") + '</p>';
   if(!$("skoMsgs").innerHTML) $("skoMsgs").innerHTML = '<p class="muted" style="margin:0">' + (sk.msgErr ? "⚠️ Messages non lus : " + esc(sk.msgErr) : "Aucun message.") + '</p>';
@@ -2062,6 +2067,30 @@ function skoRenderNotes(sk){
     return '<div style="padding:6px 0;border-bottom:1px solid rgba(0,0,0,.06)">' + ({retard: "⏰ Retard", depart: "🚪 Départ anticipé", dispense: "📋 Dispense"}[x.type] || "⚠️ Absence") + ' · ' + esc(lib) + (x.s ? " " + esc(x.s.replace(":", "h")) + (x.e && x.type !== "retard" && x.type !== "depart" ? "-" + esc(x.e.replace(":", "h")) : "") : "")
       + (x.motif ? '<div class="muted" style="font-size:12px">' + esc(x.motif) + '</div>' : '') + '</div>';
   }).join("") + '<p class="muted" style="margin:6px 0 0;font-size:12px">30 derniers jours. En cas d\'erreur, contacte la vie scolaire.</p>';
+  skoRenderEvts(sk);
+}
+function evtDay(d){ if(!d) return ""; var p = d.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"}); }
+function skoRenderEvts(sk){
+  var ev = (sk && sk.on && sk.evts) || {}, obs = ev.obs || [], pun = ev.pun || [];
+  var row = function(icon, title, x, extra){
+    return '<div style="padding:7px 0;border-bottom:1px solid rgba(0,0,0,.06)"><b>' + icon + ' ' + esc(title) + '</b> · ' + esc(evtDay(x.d))
+      + (x.motif ? '<div>' + esc(x.motif) + '</div>' : '')
+      + ((extra || []).concat([x.comment, x.de ? "par " + x.de : ""]).filter(Boolean).length ? '<div class="muted" style="font-size:12px">' + esc((extra || []).concat([x.comment, x.de ? "par " + x.de : ""]).filter(Boolean).join(" · ")) + '</div>' : '') + '</div>';
+  };
+  var sum = [];
+  if(ev.pos) sum.push("🌟 " + ev.pos + " positive" + (ev.pos > 1 ? "s" : ""));
+  if(ev.neg) sum.push("🗒️ " + ev.neg + " à améliorer");
+  if(pun.length) sum.push("⚖️ " + pun.length + " punition" + (pun.length > 1 ? "s" : ""));
+  if(ev.todo > 0) sum.push(ev.todo + " à faire");
+  var html = sum.length ? '<p style="margin:0 0 6px;font-weight:700">' + sum.join(" · ") + '</p>' : "";
+  if(pun.length) html += '<div style="margin:10px 0 2px;font-weight:800">Punitions</div>' + pun.map(function(x){
+    return row("⚖️", x.cat || "Punition", x, [x.echeance ? "à faire pour le " + evtDay(x.echeance) : "", x.travail ? "travail : " + x.travail : ""]);
+  }).join("");
+  if(obs.length) html += '<div style="margin:10px 0 2px;font-weight:800">Observations</div>' + obs.map(function(x){
+    var t = (x.ton || "").toUpperCase();
+    return row(t === "POSITIVE" ? "🌟" : t === "NEGATIVE" ? "🗒️" : "📌", t === "POSITIVE" ? "Observation positive" : t === "NEGATIVE" ? "À améliorer" : "Observation", x);
+  }).join("");
+  $("skoEvt").innerHTML = html || '<p class="muted" style="margin:0">' + (sk && sk.evtErr ? "⚠️ Observations indisponibles : " + esc(sk.evtErr) : "Aucune observation ni punition cette année. 👍") + '</p>';
 }
 function skoRenderMsgs(sk){
   skoRenderNotes(sk);
