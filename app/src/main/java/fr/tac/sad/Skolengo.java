@@ -682,6 +682,26 @@ public class Skolengo extends JobService {
                 "Si c'est une erreur, contacte la vie scolaire du collège.");
     }
 
+    private static boolean hasText(JSONObject r) {
+        JSONArray d = r.optJSONArray("data");
+        if (d != null) for (int i = 0; i < d.length(); i++) {
+            JSONObject a = d.optJSONObject(i) == null ? null : d.optJSONObject(i).optJSONObject("attributes");
+            if (!str(a, "content").isEmpty() || !str(a, "contentWithoutHtml").isEmpty()) return true;
+        }
+        return false;
+    }
+
+    /** Noms des champs (renseignés ou vides) d'un objet, pour le diagnostic. */
+    private static String keys(JSONObject o) {
+        StringBuilder b = new StringBuilder();
+        java.util.Iterator<String> it = o.keys();
+        while (it.hasNext()) {
+            String k = it.next();
+            b.append(b.length() == 0 ? "" : ", ").append(k).append(o.isNull(k) || o.optString(k).isEmpty() ? " (vide)" : "");
+        }
+        return b.toString();
+    }
+
     /** Texte d'un champ JSON ; "" si absent ou nul (optString renverrait « null »). */
     private static String str(JSONObject o, String k) {
         if (o == null || o.isNull(k)) return "";
@@ -874,7 +894,23 @@ public class Skolengo extends JobService {
         try {
             JSONObject st = state(c);
             if (st == null) throw new IOException("Skolengo n'est pas connecté");
-            JSONObject r = api(c, st, "/communications/" + enc(id) + "/participations?include=sender,sender.person,sender.technicalUser,attachments");
+            // Skolengo omet parfois le texte si on ne demande pas explicitement les champs (« fields[...] ») : deux formes
+            String base = "/communications/" + enc(id) + "/participations?include=sender,sender.person,sender.technicalUser,attachments";
+            JSONObject r = null;
+            for (String q : new String[]{base + "&fields%5Bparticipation%5D=dateTime,content,contentWithoutHtml,read,sender,attachments"
+                    + "&fields%5Battachment%5D=name,mimeType,size,url&fields%5Bperson%5D=title,firstName,lastName&fields%5BtechnicalUser%5D=label", base}) {
+                try {
+                    JSONObject t = api(c, st, q);
+                    if (r == null) r = t;
+                    if (hasText(t)) {
+                        r = t;
+                        break;
+                    }
+                } catch (Exception e) {
+                    if ("RECONNEXION".equals(e.getMessage())) throw e;
+                }
+            }
+            if (r == null) throw new IOException("Skolengo refuse ce message");
             Map<String, JSONObject> inc = included(r);
             JSONArray data = r.optJSONArray("data"), parts = new JSONArray();
             if (data != null) for (int i = 0; i < data.length(); i++) {
@@ -907,17 +943,37 @@ public class Skolengo extends JobService {
             }
             boolean empty = true;
             for (int i = 0; i < parts.length(); i++) if (!parts.getJSONObject(i).optString("html").isEmpty()) empty = false;
+            String diag = "";
             if (empty) try {
-                JSONObject cm = api(c, st, "/communications/" + enc(id)).optJSONObject("data");
+                JSONObject cr = null;
+                for (String q : new String[]{"/communications/" + enc(id) + "?include=lastParticipation&fields%5Bcommunication%5D=subject,firstParticipationContent,lastParticipation&fields%5Bparticipation%5D=content,contentWithoutHtml",
+                        "/communications/" + enc(id)}) {
+                    try {
+                        cr = api(c, st, q);
+                        JSONObject a0 = cr.optJSONObject("data") == null ? null : cr.getJSONObject("data").optJSONObject("attributes");
+                        if (a0 != null && !str(a0, "firstParticipationContent").isEmpty()) break;
+                    } catch (Exception e) {
+                        if ("RECONNEXION".equals(e.getMessage())) throw e;
+                    }
+                }
+                JSONObject cm = cr == null ? null : cr.optJSONObject("data");
                 JSONObject ca = cm == null ? null : cm.optJSONObject("attributes");
                 String first = ca == null ? "" : str(ca, "firstParticipationContent");
+                if (first.isEmpty() && cr != null) {   // dernière participation incluse
+                    JSONObject lp = rel1(cm, "lastParticipation", included(cr));
+                    if (lp != null) first = str(lp.optJSONObject("attributes"), "content");
+                }
+                // diagnostic : quels champs Skolengo a renvoyés (sans leur contenu)
+                JSONArray d0 = r.optJSONArray("data");
+                JSONObject pa0 = d0 != null && d0.length() > 0 ? d0.getJSONObject(0).optJSONObject("attributes") : null;
+                diag = "participation : " + (pa0 == null ? "aucun champ" : keys(pa0)) + " ; conversation : " + (ca == null ? "aucun champ" : keys(ca));
                 if (!first.isEmpty()) {
                     if (parts.length() == 0) parts.put(new JSONObject().put("de", "").put("quand", "").put("pj", new JSONArray()));
                     parts.getJSONObject(0).put("html", first);
                 }
             } catch (Exception ignored) {
             }
-            return new JSONObject().put("ok", true).put("id", id).put("parts", parts).toString();
+            return new JSONObject().put("ok", true).put("id", id).put("parts", parts).put("diag", diag).toString();
         } catch (Exception e) {
             try {
                 return new JSONObject().put("ok", false).put("id", id).put("err", "RECONNEXION".equals(e.getMessage()) ? "reconnecte Skolengo dans les réglages" : String.valueOf(e.getMessage())).toString();

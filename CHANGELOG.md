@@ -10,6 +10,10 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.23.2 — 06/12/2026
+
+- Messages du collège : l'appli demande maintenant explicitement le texte à Skolengo (comme pour les notes), puis le cherche aussi dans le résumé de la conversation et dans sa dernière réponse. Si aucun texte n'arrive, un « détail technique » liste les champs reçus, pour pouvoir corriger.
+
 ## 3.23.1 — 06/12/2026
 
 - Messages : correction de l'affichage « null » à la place du texte de certains messages du collège. L'appli prend alors le texte brut du message, sinon le contenu enregistré dans la conversation. Si un message n'a vraiment aucun texte, elle l'indique et renvoie vers la pièce jointe.
