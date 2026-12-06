@@ -4,7 +4,7 @@ Appli Android pour gérer au même endroit le quotidien scolaire des enfants :
 - le **bus** (demandes au Service à la Demande TAC) ;
 - la **cantine** (portail famille) ;
 - le **covoiturage** du retour, partagé entre plusieurs familles ;
-- l'**emploi du temps**, les cours annulés, les devoirs et les messages du collège (Skolengo).
+- le **collège** : emploi du temps, cours annulés, devoirs, notes, vie scolaire et messages (Skolengo), regroupés dans une page en onglets.
 
 Elle existe en trois versions, publiées à chaque mise à jour :
 
@@ -82,12 +82,12 @@ Les identifiants et mots de passe restent sur le téléphone, chiffrés par Andr
 ### Professeurs absents (Skolengo)
 - **Connexion** : Réglages › 🧑‍🏫 Skolengo, chercher l'établissement puis se connecter avec son compte parent sur la page de l'établissement, comme dans l'appli Skolengo. L'appli ne voit jamais le mot de passe : elle garde seulement des jetons de connexion, chiffrés par Android.
 - **Vérification** : toutes les 30 minutes environ, l'appli lit l'emploi du temps des 14 prochains jours. Elle envoie une **notification** quand un cours est barré (professeur absent).
-- **Affichage** : les cours annulés sont listés et barrés dans la page Emploi du temps, et signalés dans le résumé du jour.
+- **Affichage** : les cours annulés sont listés et barrés dans la page **Collège** (onglet Cours), et signalés dans le résumé du jour.
 - **Emploi du temps réel** : les cours des 14 prochains jours (salle, professeur) remplacent la saisie à la main.
 - **Sortie plus tôt** : notification quand le dernier cours d'un jour est annulé ; le covoiturage propose la nouvelle heure sans la changer tout seul.
 - **Devoirs** : sous les cours du jour où ils sont à rendre, avec un rappel le soir pour le lendemain.
 - **Messages du collège** : notification des nouveaux messages de la messagerie Skolengo, et liste des derniers messages.
-- **Notes** : notification à chaque nouvelle note, avec la moyenne de la matière ; dernières notes dans la page Emploi du temps.
+- **Notes** : notification à chaque nouvelle note, avec la moyenne de la matière ; dernières notes et moyenne générale dans la page Collège (onglet Notes).
 - **Vie scolaire** : alerte quand l'enfant est noté absent ou en retard.
 - **Technique** : connexion OpenID Connect propre à l'établissement, puis l'API de l'appli mobile Skolengo (`api.skolengo.com/api/v1/bff-sko-app`, non officielle, décrite par le projet libre `scolengo-api`). Lecture seule.
 

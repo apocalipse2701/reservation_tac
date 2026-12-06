@@ -133,6 +133,12 @@
   .tile.c-edt b,.tline.c-edt .what b{color:rgb(var(--cat))}
   .tline.c-edt{background:rgba(var(--cat),.09);border:1.5px solid rgba(var(--cat),.28);border-radius:16px;padding:10px 12px;margin:0 0 8px}
   .etabs{display:flex;gap:6px;margin:0 0 10px}
+  .ctabs{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding:2px 2px 6px;scrollbar-width:none}
+  .ctabs::-webkit-scrollbar{display:none}
+  .ctabs button{flex:0 0 auto;border:0;border-radius:999px;padding:9px 14px;background:rgba(124,58,237,.10);color:rgb(91,45,170);font:700 14px var(--body, inherit);cursor:pointer;position:relative}
+  .ctabs button.on{background:rgb(124,58,237);color:#fff}
+  .ctabs button i{font-style:normal;margin-left:6px;background:#e74c3c;color:#fff;border-radius:999px;padding:0 6px;font-size:12px}
+  .ctabs button i:empty{display:none}
   .etabs button,.eab button{flex:1;border:0;border-radius:12px;padding:10px 0;background:rgba(var(--cat),.14);color:rgb(var(--cat));font:700 14px var(--body, inherit);cursor:pointer}
   .etabs button.on,.eab button.on{background:rgb(var(--cat));color:#fff}
   .eab{display:flex;gap:6px;margin:0 0 12px}.eab button{padding:7px 0;font-size:13px}
@@ -392,7 +398,7 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
     </button>
     <button class="tile wide c-edt" type="button" data-go="edt">
       <span class="ico c-edt">🎒</span>
-      <span><b>Emploi du temps</b><small id="tileEdt">Les cours de la semaine</small></span>
+      <span><b>Collège</b><small id="tileEdt">Cours, devoirs, notes, messages</small></span>
     </button>
   </div>
 </main>
@@ -750,28 +756,18 @@ Mardi
 </div></div>
 
 <main id="edt" class="hidden">
+  <div class="ctabs hidden" id="colTabs">
+    <button type="button" data-ct="cours" class="on">🎒 Cours<i></i></button>
+    <button type="button" data-ct="devoirs">📚 Devoirs<i></i></button>
+    <button type="button" data-ct="notes">📝 Notes<i></i></button>
+    <button type="button" data-ct="vie">🗂️ Vie scolaire<i></i></button>
+    <button type="button" data-ct="msgs">✉️ Messages<i></i></button>
+  </div>
+  <div data-cp="cours">
   <section class="card cat cat-violet" id="edtEmpty">
     <h2>🎒 Pas encore d'emploi du temps</h2>
-    <p class="muted" style="margin:0 0 10px">Recopie l'emploi du temps une fois : il s'affichera jour par jour, avec les semaines A et B.</p>
+    <p class="muted" style="margin:0 0 10px">Le plus simple : connecte Skolengo (en bas de la page), l'emploi du temps réel s'affichera tout seul. Sinon, recopie-le une fois : il s'affichera jour par jour, avec les semaines A et B.</p>
     <button class="btn btn-primary" id="edtEmptyBtn" type="button">Saisir l'emploi du temps</button>
-  </section>
-  <section class="card hidden" id="skoCard">
-    <h2 style="margin-bottom:6px">🧑‍🏫 Cours annulés <small>Skolengo</small></h2>
-    <div id="skoList"></div>
-    <p class="muted" id="skoAt" style="margin:8px 0 0;font-size:12px"></p>
-  </section>
-  <section class="card hidden" id="skoMsgCard">
-    <h2 style="margin-bottom:6px">✉️ Messages du collège <small>Skolengo</small></h2>
-    <div id="skoMsgs"></div>
-    <p class="muted" style="margin:8px 0 0;font-size:12px">Pour lire un message en entier ou répondre, ouvre l'appli Skolengo.</p>
-  </section>
-  <section class="card hidden" id="skoNoteCard">
-    <h2 style="margin-bottom:6px">📝 Dernières notes <small>Skolengo</small></h2>
-    <div id="skoNotes"></div>
-  </section>
-  <section class="card hidden" id="skoAbsCard">
-    <h2 style="margin-bottom:6px">🗂️ Vie scolaire <small>absences et retards</small></h2>
-    <div id="skoAbs"></div>
   </section>
   <section id="edtView" class="hidden">
     <div class="card cat cat-violet">
@@ -782,6 +778,41 @@ Mardi
       <div id="edtList"></div>
     </div>
     <button class="btn btn-ghost" id="edtEditBtn" type="button" style="margin-bottom:18px">✏️ Modifier l'emploi du temps</button>
+  </section>
+  <section class="card cat cat-violet hidden" id="skoCard">
+    <h2 style="margin-bottom:6px">🧑‍🏫 Cours annulés <small>Skolengo</small></h2>
+    <div id="skoList"></div>
+    <p class="muted" id="skoAt" style="margin:8px 0 0;font-size:12px"></p>
+  </section>
+  </div>
+  <div data-cp="devoirs" class="hidden">
+  <section class="card cat cat-ambre">
+    <h2 style="margin-bottom:6px">📚 Devoirs à faire</h2>
+    <div id="skoHwAll"></div>
+  </section>
+  </div>
+  <div data-cp="notes" class="hidden">
+  <section class="card cat cat-vert" id="skoNoteCard">
+    <h2 style="margin-bottom:6px">📝 Notes</h2>
+    <div id="skoNotes"></div>
+  </section>
+  </div>
+  <div data-cp="vie" class="hidden">
+  <section class="card cat cat-orange" id="skoAbsCard">
+    <h2 style="margin-bottom:6px">🗂️ Vie scolaire <small>absences et retards</small></h2>
+    <div id="skoAbs"></div>
+  </section>
+  </div>
+  <div data-cp="msgs" class="hidden">
+  <section class="card cat cat-bleu" id="skoMsgCard">
+    <h2 style="margin-bottom:6px">✉️ Messages du collège </h2>
+    <div id="skoMsgs"></div>
+    <p class="muted" style="margin:8px 0 0;font-size:12px">Pour lire un message en entier ou répondre, ouvre l'appli Skolengo.</p>
+  </section>
+  </div>
+  <section class="card" id="colSko" style="margin-top:4px">
+    <div id="colSkoTxt" class="muted" style="font-size:13px"></div>
+    <button class="btn btn-ghost btn-small" type="button" data-open="skoSet" id="colSkoBtn" style="margin-top:8px">🧑‍🏫 Réglages Skolengo</button>
   </section>
 </main>
 
@@ -951,9 +982,9 @@ Mardi
       </ol>
       <p>Il montre la cantine, le bus confirmé et qui fait le covoiturage (initiales à côté de 🚗).</p>
     </details>
-    <details class="hlp"><summary>🎒 Emploi du temps</summary>
+    <details class="hlp"><summary>🎒 Collège (emploi du temps, devoirs, notes…)</summary>
       <ol>
-        <li>Sur l'accueil, touche <b>🎒 Emploi du temps</b>, puis <b>Saisir l'emploi du temps</b>.</li>
+        <li>Sur l'accueil, touche <b>🎒 Collège</b>, puis <b>Saisir l'emploi du temps</b> (inutile si Skolengo est connecté).</li>
         <li>Écris le nom du jour, puis une ligne par cours : <i>08h00-08h55 Mathématiques · Salle 15B</i>. Ajoute <b>[A]</b> ou <b>[B]</b> pour un cours d'une seule semaine.</li>
         <li>Ou touche <b>📂 Importer un fichier texte (.txt)</b> pour charger un emploi du temps gardé sur le téléphone, écrit dans le même format. Une ligne <i># Référence semaines A/B : semaine du 23/11/2026 = A</i> règle toute seule la semaine en cours.</li>
         <li>Indique si la semaine en cours est A ou B, puis <b>Enregistrer</b>.</li>
@@ -967,13 +998,13 @@ Mardi
         <li>Connecte-toi avec ton compte parent, sur la page de l'établissement comme dans l'appli Skolengo. L'appli ne voit jamais ton mot de passe.</li>
         <li>C'est tout : toutes les 30 minutes environ, l'appli lit l'emploi du temps des 14 prochains jours. Quand un cours est barré (professeur absent), tu reçois une notification.</li>
       </ol>
-      <p>Les cours annulés apparaissent aussi en haut de la page 🎒 Emploi du temps (barrés), et dans le résumé du jour de l'accueil.</p>
+      <p>Tout se retrouve dans la page <b>🎒 Collège</b>, en onglets : <b>Cours</b> (emploi du temps du jour et cours annulés), <b>Devoirs</b>, <b>Notes</b> (avec la moyenne générale), <b>Vie scolaire</b> et <b>Messages</b>. Une pastille rouge indique ce qui est nouveau ; la ligne « 🎒 Cours » reste dans le résumé du jour de l'accueil.</p>
       <ul>
-        <li><b>Emploi du temps réel</b> : la page 🎒 affiche les vrais cours du jour (salle, professeur), et l'heure de sortie du covoiturage suit l'emploi du temps réel, pour tous les téléphones du covoiturage.</li>
+        <li><b>Emploi du temps réel</b> : l'onglet Cours de la page 🎒 Collège affiche les vrais cours du jour (salle, professeur), et l'heure de sortie du covoiturage suit l'emploi du temps réel, pour tous les téléphones du covoiturage.</li>
         <li><b>🎒 Sortie plus tôt</b> : si le dernier cours d'un jour est annulé, une notification te prévient, et la page Covoiturage propose « Mettre 15h05 ». C'est toi qui décides : une permanence est parfois prévue.</li>
         <li><b>📚 Devoirs</b> : affichés sous les cours du jour où ils sont à rendre, et rappel le soir (à partir de 18 h) pour ceux du lendemain.</li>
-        <li><b>✉️ Messages du collège</b> : notification quand un nouveau message arrive, et les derniers messages en bas de la page 🎒. Pour les lire en entier ou répondre : l'appli Skolengo.</li>
-        <li><b>📝 Notes</b> : notification à chaque nouvelle note (avec la moyenne de la matière), et les dernières notes dans la page 🎒.</li>
+        <li><b>✉️ Messages du collège</b> : notification quand un nouveau message arrive, et les derniers messages dans l'onglet Messages de la page 🎒 Collège. Pour les lire en entier ou répondre : l'appli Skolengo.</li>
+        <li><b>📝 Notes</b> : notification à chaque nouvelle note (avec la moyenne de la matière), et les dernières notes dans l'onglet Notes de la page 🎒 Collège.</li>
         <li><b>🗂️ Vie scolaire</b> : alerte si l'enfant est noté absent ou en retard ; en cas d'erreur, contacte la vie scolaire.</li>
       </ul>
       <p>Si l'établissement n'utilise pas les devoirs ou la messagerie, ces parties restent simplement vides.</p>
@@ -1533,7 +1564,7 @@ var VIEWS = {
   "reglages": {title: "Réglages", sub: "Tous les réglages de l'appli", show: ["reglages"]},
   "aide": {title: "Aide", sub: "Comment régler l'appli", show: ["aide"]},
   "etat": {title: "État de l'appli", sub: "Ce qui marche, ce qui coince", show: ["etat"]},
-  "edt": {title: "Emploi du temps", sub: "Les cours, jour par jour", show: ["edt"]},
+  "edt": {title: "Collège", sub: "Cours, devoirs, notes, vie scolaire", show: ["edt"]},
   "admin": {title: "Administration", sub: "Personnes du covoiturage", show: ["admin"]}
 };
 function route_(){
@@ -1680,7 +1711,7 @@ $("skCheck").addEventListener("click", function(){ this.disabled = true; window.
 window.__skoChecked = function(json){
   $("skCheck").disabled = false;
   var r = {}; try{ r = JSON.parse(json); }catch(e){}
-  skRender(); if(location.hash === "#edt") edtRender(); renderToday();
+  skRender(); if(location.hash === "#edt") edtRender(); renderToday(); try{ colBadges(); }catch(e){}
   if(!r.ok){ alert("Skolengo : " + (r.erreur || "échec")); return; }
   var st = skoGet(), n = (st.lessons || []).filter(function(l){ return l.x; }).length;
   alert("Emploi du temps lu : " + (st.lessons || []).length + " cours sur 14 jours, dont " + n + " annulé" + (n > 1 ? "s" : "") + "."
@@ -1824,7 +1855,7 @@ function edtRender(){
   $("edtTitle").textContent = "Emploi du temps de " + kid;
   $("edtEmpty").classList.toggle("hidden", hasFile || hasSko);
   $("edtView").classList.toggle("hidden", !(hasFile || hasSko));
-  if(!hasFile && !hasSko) return;
+  if(!hasFile && !hasSko){ colPanels(sk); return; }
   if(!o) o = {list: []};
   var now = new Date();
   if(edtSel === null){ var t = new Date(now); if(t.getHours() >= 17) t.setDate(t.getDate() + 1); while(t.getDay() === 0 || t.getDay() === 6) t.setDate(t.getDate() + 1); edtSel = t.getDay(); edtL = hasFile ? edtWeek(o, t) : "A"; }
@@ -1876,8 +1907,62 @@ function edtRender(){
   }).join("") + '</div>';
   $("edtList").innerHTML = html;
   $("edtWeekTxt").textContent = fromSko ? "" : hasAB && o.ref ? "Cette semaine est une semaine " + edtWeek(o, now) + "." : "";
-  skoRenderMsgs(sk);
+  colPanels(sk);
 }
+/* page Collège : onglets Cours / Devoirs / Notes / Vie scolaire / Messages */
+var colTab = "cours";
+function colCounts(sk){
+  var today = skoKey(new Date()), wk = new Date(); wk.setDate(wk.getDate() + 7); var lim = skoKey(wk);
+  var m30 = new Date(); m30.setDate(m30.getDate() - 30); var a30 = skoKey(m30);
+  var w7 = new Date(); w7.setDate(w7.getDate() - 7); var n7 = skoKey(w7);
+  return {
+    devoirs: (sk.hw || []).filter(function(h){ return !h.fait && h.d >= today && h.d <= lim; }).length,
+    notes: (sk.notes || []).filter(function(x){ return x.note && x.d >= n7; }).length,
+    vie: (sk.abs || []).filter(function(x){ return x.d >= a30; }).length,
+    msgs: (sk.msgs || []).filter(function(x){ return !x.lu; }).length,
+    cours: (sk.lessons || []).filter(function(l){ return l.x && l.d >= today; }).length
+  };
+}
+function colBadges(sk){
+  sk = sk || skoGet();
+  if(!sk.on){ $("tileEdt").textContent = "Cours, devoirs, notes, messages"; return null; }
+  var c = colCounts(sk), bits = [];
+  if(c.cours) bits.push("⚠️ " + c.cours + " annulé" + (c.cours > 1 ? "s" : ""));
+  if(c.devoirs) bits.push("📚 " + c.devoirs + " devoir" + (c.devoirs > 1 ? "s" : ""));
+  if(c.msgs) bits.push("✉️ " + c.msgs + " non lu" + (c.msgs > 1 ? "s" : ""));
+  if(c.vie) bits.push("🗂️ " + c.vie);
+  $("tileEdt").textContent = bits.length ? bits.join(" · ") : "Cours, devoirs, notes, messages";
+  return c;
+}
+function colPanels(sk){
+  var c = colBadges(sk);
+  $("colTabs").classList.toggle("hidden", !sk.on);
+  if(!sk.on) colTab = "cours";
+  $("colTabs").querySelectorAll("button").forEach(function(b){
+    b.classList.toggle("on", b.dataset.ct === colTab);
+    var n = c ? c[b.dataset.ct] : 0; b.querySelector("i").textContent = n ? n : "";
+  });
+  document.querySelectorAll("#edt [data-cp]").forEach(function(p){ p.classList.toggle("hidden", p.dataset.cp !== colTab); });
+  skoRenderMsgs(sk);
+  ["skoNoteCard", "skoAbsCard", "skoMsgCard"].forEach(function(id){ $(id).classList.remove("hidden"); });
+  if(!$("skoNotes").innerHTML) $("skoNotes").innerHTML = '<p class="muted" style="margin:0">' + (sk.noteErr ? "⚠️ Notes non lues : " + esc(sk.noteErr) : "Pas encore de note sur cette période.") + '</p>';
+  if(!$("skoAbs").innerHTML || !(sk.abs || []).length) $("skoAbs").innerHTML = '<p class="muted" style="margin:0">' + (sk.absErr ? "⚠️ Vie scolaire non lue : " + esc(sk.absErr) : "Aucune absence ni aucun retard ces 30 derniers jours. 👍") + '</p>';
+  if(!$("skoMsgs").innerHTML) $("skoMsgs").innerHTML = '<p class="muted" style="margin:0">' + (sk.msgErr ? "⚠️ Messages non lus : " + esc(sk.msgErr) : "Aucun message.") + '</p>';
+  // devoirs à venir, regroupés par jour
+  var today = skoKey(new Date()), hw = (sk.hw || []).filter(function(h){ return h.d >= today; }).sort(function(a, b){ return a.d.localeCompare(b.d); }), last = "", html = "";
+  hw.forEach(function(h){
+    if(h.d !== last){ last = h.d; var p = h.d.split("-");
+      html += '<div style="margin:12px 0 4px;font-weight:800">' + esc(new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"})) + '</div>'; }
+    html += '<div style="padding:8px 10px;border-radius:12px;background:rgba(0,0,0,.04);margin-bottom:6px' + (h.fait ? ";opacity:.55" : "") + '"><b>' + esc(h.t || "Devoir") + '</b>' + (h.fait ? " ✅" : "")
+      + (h.titre ? '<div>' + esc(h.titre) + '</div>' : '') + (h.txt && h.txt !== h.titre ? '<div class="muted" style="font-size:13px">' + esc(h.txt) + '</div>' : '') + '</div>';
+  });
+  $("skoHwAll").innerHTML = html || '<p class="muted" style="margin:0">' + (sk.hwErr ? "⚠️ Devoirs non lus : " + esc(sk.hwErr) : "Aucun devoir dans les 14 prochains jours. 🎉") + '</p>';
+  $("colSkoTxt").innerHTML = sk.on ? ["🧑‍🏫 Skolengo", sk.school ? esc(sk.school) : "", sk.err ? "⚠️ " + esc(sk.err) : sk.at ? "mis à jour " + new Date(sk.at).toLocaleString("fr-FR", {weekday: "long", hour: "2-digit", minute: "2-digit"}) : ""].filter(Boolean).join(" · ")
+    : "Connecte Skolengo pour avoir ici l'emploi du temps réel, les cours annulés, les devoirs, les notes, la vie scolaire et les messages du collège.";
+  $("colSkoBtn").textContent = sk.on ? "🧑‍🏫 Réglages Skolengo" : "🧑‍🏫 Connecter Skolengo";
+}
+$("colTabs").querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){ colTab = b.dataset.ct; colPanels(skoGet()); window.scrollTo({top: 0, behavior: "smooth"}); }); });
+setTimeout(function(){ try{ colBadges(); }catch(e){} }, 900);
 function skoRenderNotes(sk){
   var n = ((sk && sk.on && sk.notes) || []).filter(function(x){ return x.note; }).sort(function(a, b){ return (b.d || "").localeCompare(a.d || ""); });
   var mo = (sk && sk.on && sk.moys) || [], sc = 0, sm = 0;

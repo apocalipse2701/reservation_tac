@@ -10,6 +10,12 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.20.0 — 06/12/2026
+
+- Accueil : la tuile « Emploi du temps » devient **🎒 Collège**. Son sous-titre résume ce qui est nouveau (cours annulés, devoirs, messages non lus…).
+- Page **Collège** réorganisée en onglets : **Cours** (emploi du temps du jour et cours annulés), **Devoirs** (tous les devoirs à venir, jour par jour), **Notes** (moyenne générale et dernières notes), **Vie scolaire** et **Messages**, avec une pastille pour ce qui est nouveau, et l'état de Skolengo en bas de page.
+- La ligne « 🎒 Cours » du résumé du jour de l'accueil reste inchangée.
+
 ## 3.19.1 — 06/12/2026
 
 - Skolengo, notes : **moyenne générale** de la période en cours, en tête de la carte « Dernières notes », calculée à partir des moyennes de chaque matière et de leurs coefficients, avec le détail par matière.
