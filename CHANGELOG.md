@@ -10,6 +10,11 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.26.0 — 06/12/2026
+
+- Réglages › Application › **Revenir à une version précédente** : liste les anciennes versions avec leurs nouveautés et guide le retour en arrière, étape par étape. 1) Sauvegarder les réglages dans un fichier. 2) Télécharger l'ancienne version dans « Téléchargements ». 3) Désinstaller la version actuelle. 4) Installer le fichier, puis restaurer la sauvegarde. Android interdit d'installer une version plus ancienne par-dessus une plus récente, d'où la désinstallation.
+- Sur Android 6 et 7, seules les versions à partir de la 3.22.0 sont proposées, puisque les précédentes demandent Android 8.
+
 ## 3.25.0 — 06/12/2026
 
 - Messages : **répondre depuis l'appli**. Sous un message ouvert, une zone « Répondre » permet d'écrire puis d'envoyer, après confirmation. La réponse part dans Skolengo, à ton nom, et la conversation se recharge avec elle. La zone n'apparaît que si l'expéditeur autorise les réponses.

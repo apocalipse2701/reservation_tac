@@ -603,6 +603,7 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
     <p class="muted" style="margin:0 0 10px"><span id="appVer">Version ?</span></p>
     <div class="row"><button class="btn btn-ghost btn-small" id="checkUpd" type="button">Rechercher une mise à jour</button>
     <button class="btn btn-ghost btn-small" id="whatsNew" type="button">Nouveautés</button></div>
+    <button class="btn btn-ghost btn-small" id="oldVer" type="button" style="margin-top:8px">↩️ Revenir à une version précédente</button>
   </section>
   <button class="btn btn-primary" id="rgBack" type="button" style="margin:4px 0 18px">‹ Retour à l'accueil</button>
 </main>
@@ -749,6 +750,10 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
   <button class="btn btn-ghost" id="kPickNew" type="button" style="margin-top:10px">➕ Ajouter une personne</button>
 </div></div>
 
+<div class="overlay" id="oldView"><div class="sheet">
+  <div class="shead"><button class="sback" type="button" data-back="oldView">‹ Retour</button><h3>Version précédente</h3></div>
+  <div id="oldBody"></div>
+</div></div>
 <div class="overlay" id="msgView"><div class="sheet">
   <div class="shead"><button class="sback" type="button" data-back="msgView">‹ Retour</button><h3 id="msgSubj">Message</h3></div>
   <div id="msgBody"></div>
@@ -2912,6 +2917,45 @@ window.addEventListener("hashchange", route_);
 window.addEventListener("load", function(){ setTimeout(function(){ window.scrollTo(0, 0); }, 0); });
 if(window.Android && window.Android.appVersion) $("appVer").textContent = "Version " + (window.Android.appVersionName ? window.Android.appVersionName() + " (compilation " + window.Android.appVersion() + ")" : window.Android.appVersion());
 $("whatsNew").addEventListener("click", function(){ if(window.Android && window.Android.showWhatsNew) window.Android.showWhatsNew(); });
+/* ---------- Retour à une version précédente ---------- */
+var oldList = [];
+$("oldVer").addEventListener("click", function(){
+  if(!(window.Android && window.Android.olderVersions)){ alert("Disponible seulement dans l'appli."); return; }
+  $("oldBody").innerHTML = '<div class="spinner" style="margin:24px auto"></div>';
+  $("oldView").classList.add("show");
+  window.Android.olderVersions();
+});
+window.__olderVersions = function(raw){
+  var r; try{ r = JSON.parse(raw); }catch(e){ r = {ok: false, err: "réponse illisible"}; }
+  if(!r.ok){ $("oldBody").innerHTML = '<p class="alert alert-err">Liste des versions indisponible : ' + esc(r.err || "pas de connexion ?") + '</p>'; return; }
+  oldList = r.list || [];
+  $("oldBody").innerHTML = '<p class="muted" style="margin:0 0 10px">Version installée : <b>' + esc(r.cur) + '</b>. Choisis la version à remettre :</p>'
+    + (oldList.length ? oldList.slice(0, 40).map(function(x, i){
+      return '<details style="padding:8px 0;border-bottom:1px solid var(--line)"><summary style="cursor:pointer"><b>' + esc(x.v) + '</b> <span class="muted" style="font-size:13px">· ' + esc(x.date ? new Date(x.date).toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric"}) : "") + '</span></summary>'
+        + '<div class="muted" style="font-size:13px;white-space:pre-line;margin:6px 0">' + esc(x.notes || "") + '</div>'
+        + '<button class="btn btn-ghost btn-small" type="button" data-old="' + i + '">↩️ Revenir à la ' + esc(x.v) + '</button></details>';
+    }).join("") : '<p class="muted">Aucune version plus ancienne disponible pour cet appareil.</p>');
+  $("oldBody").querySelectorAll("[data-old]").forEach(function(b){ b.addEventListener("click", function(){ oldSteps(oldList[+b.dataset.old]); }); });
+};
+function oldSteps(x){
+  $("oldBody").innerHTML = '<p style="margin:0 0 8px">Android n\'accepte pas d\'installer une version plus ancienne par-dessus la nouvelle. Il faut donc :</p>'
+    + '<ol style="padding-left:20px;margin:0 0 10px">'
+    + '<li style="margin-bottom:10px"><b>Sauvegarder tes réglages</b> dans un fichier (identifiants compris, chiffrés), car la désinstallation les efface.<br><button class="btn btn-ghost btn-small" type="button" id="oldBk" style="margin-top:6px">💾 Aller à la sauvegarde</button></li>'
+    + '<li style="margin-bottom:10px"><b>Télécharger la version ' + esc(x.v) + '</b> dans « Téléchargements » (' + Math.max(1, Math.round((x.taille || 0) / 1048576)) + ' Mo).<br><button class="btn btn-ghost btn-small" type="button" id="oldDl" style="margin-top:6px">⬇️ Télécharger la ' + esc(x.v) + '</button></li>'
+    + '<li style="margin-bottom:10px"><b>Désinstaller</b> l\'appli actuelle, une fois le téléchargement terminé.<br><button class="btn btn-ghost btn-small" type="button" id="oldUn" style="margin-top:6px">🗑️ Désinstaller</button></li>'
+    + '<li><b>Installer</b> le fichier téléchargé (touche la notification « Téléchargement terminé » ou ouvre « Téléchargements »), puis <b>restaurer</b> ta sauvegarde dans Réglages › Sécurité et sauvegarde.</li></ol>'
+    + '<p class="muted" style="font-size:12px;margin:0">L\'ancienne version proposera ensuite la mise à jour vers la dernière : touche « Plus tard » pour la garder.</p>';
+  $("oldBk").addEventListener("click", function(){ $("oldView").classList.remove("show"); $("bkPwd").scrollIntoView({behavior: "smooth", block: "center"}); setTimeout(function(){ $("bkPwd").focus(); }, 400); });
+  $("oldDl").addEventListener("click", function(){
+    var e = window.Android.downloadOld(x.url, x.v);
+    if(e === "PERM"){ alert("Autorise l'accès au stockage pour ranger le fichier dans « Téléchargements », puis touche à nouveau « Télécharger »."); return; }
+    alert(e ? "Téléchargement impossible : " + e : "Téléchargement lancé. Attends la notification « Téléchargement terminé » avant de désinstaller.");
+  });
+  $("oldUn").addEventListener("click", function(){
+    if(!confirm("As-tu bien sauvegardé tes réglages dans un fichier, et le téléchargement de la " + x.v + " est-il terminé ?\n\nLa désinstallation efface les réglages de l'appli sur ce téléphone.")) return;
+    window.Android.uninstallSelf();
+  });
+}
 $("checkUpd").addEventListener("click", function(ev){ ev.preventDefault(); if(window.Android && window.Android.checkUpdate) window.Android.checkUpdate(); });
 route_();
 })();

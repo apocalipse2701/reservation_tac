@@ -63,6 +63,91 @@ public class Updater {
         }).start();
     }
 
+    /* ---------- Retour à une version précédente ---------- */
+
+    /** Nom du fichier APK de cette variante de l'appli dans les publications GitHub. */
+    static String assetName() {
+        String f = BuildConfig.FLAVOR;
+        return "admin".equals(f) ? "GestionEnfants-admin.apk" : "simple".equals(f) ? "GestionEnfants-sans-planning.apk" : "ResaSAD.apk";
+    }
+
+    /** -1, 0, 1 : comparaison de numéros « 3.21.1 ». */
+    static int cmp(String a, String b) {
+        String[] x = a.split("\\."), y = b.split("\\.");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int p = i < x.length ? num(x[i]) : 0, q = i < y.length ? num(y[i]) : 0;
+            if (p != q) return p < q ? -1 : 1;
+        }
+        return 0;
+    }
+
+    private static int num(String s) {
+        try {
+            return Integer.parseInt(s.replaceAll("[^0-9]", ""));
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** Versions plus anciennes installables sur cet appareil : [{v, date, url, taille, notes}] (la plus récente d'abord). */
+    static String olderVersions(Context c) {
+        try {
+            String cur = versionName(c);
+            JSONArray out = new JSONArray();
+            for (int page = 1; page <= 3; page++) {
+                HttpURLConnection h = (HttpURLConnection) new URL("https://api.github.com/repos/apocalipse2701/reservation_tac/releases?per_page=100&page=" + page).openConnection();
+                h.setConnectTimeout(10000);
+                h.setReadTimeout(20000);
+                h.setRequestProperty("Accept", "application/vnd.github+json");
+                h.setRequestProperty("User-Agent", "GestionEnfants");
+                if (h.getResponseCode() != 200) throw new java.io.IOException("GitHub a répondu " + h.getResponseCode());
+                JSONArray rel = new JSONArray(read(h.getInputStream()));
+                h.disconnect();
+                for (int i = 0; i < rel.length(); i++) {
+                    JSONObject r = rel.getJSONObject(i);
+                    String tag = r.optString("tag_name");
+                    if (!tag.matches("v\\d+(\\.\\d+)*")) continue;
+                    String v = tag.substring(1);
+                    if (cmp(v, cur) >= 0) continue;
+                    if (android.os.Build.VERSION.SDK_INT < 26 && cmp(v, "3.22.0") < 0) continue;   // avant 3.22 : Android 8 minimum
+                    JSONArray as = r.optJSONArray("assets");
+                    if (as != null) for (int k = 0; k < as.length(); k++) {
+                        JSONObject a = as.getJSONObject(k);
+                        if (!assetName().equals(a.optString("name"))) continue;
+                        String notes = plain(r.optString("body", "").split("\n---")[0]);
+                        out.put(new JSONObject().put("v", v).put("date", r.optString("published_at", "").replaceAll("T.*", ""))
+                                .put("url", a.optString("browser_download_url")).put("taille", a.optLong("size")).put("notes", notes.length() > 600 ? notes.substring(0, 600) + "…" : notes));
+                    }
+                }
+                if (rel.length() < 100) break;
+            }
+            return new JSONObject().put("ok", true).put("cur", cur).put("list", out).toString();
+        } catch (Exception e) {
+            try {
+                return new JSONObject().put("ok", false).put("err", String.valueOf(e.getMessage())).toString();
+            } catch (Exception ignored) {
+                return "{\"ok\":false}";
+            }
+        }
+    }
+
+    /** Télécharge l'APK d'une ancienne version dans « Téléchargements » (il doit survivre à la désinstallation). "" si lancé. */
+    static String downloadOld(Context c, String url, String v) {
+        try {
+            if (!url.startsWith("https://github.com/apocalipse2701/reservation_tac/releases/download/")) throw new java.io.IOException("adresse refusée");
+            android.app.DownloadManager dm = (android.app.DownloadManager) c.getSystemService(Context.DOWNLOAD_SERVICE);
+            String name = assetName().replace(".apk", "-" + v + ".apk");
+            dm.enqueue(new android.app.DownloadManager.Request(Uri.parse(url))
+                    .setTitle(name).setDescription("Version " + v + " de l'appli")
+                    .setMimeType("application/vnd.android.package-archive")
+                    .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, name));
+            return "";
+        } catch (Exception e) {
+            return String.valueOf(e.getMessage());
+        }
+    }
+
     static int currentVersion(Context c) {
         try {
             PackageInfo p = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);

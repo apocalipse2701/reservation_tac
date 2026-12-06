@@ -1154,6 +1154,36 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void olderVersions() {
+            new Thread(() -> {
+                final String js = "window.__olderVersions && window.__olderVersions(" + JSONObject.quote(Updater.olderVersions(MainActivity.this)) + ")";
+                web.post(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
+        /** "" = téléchargement lancé ; "PERM" = autorisation de stockage demandée (Android 6 à 9), à réessayer. */
+        @JavascriptInterface
+        public String downloadOld(String url, String v) {
+            if (android.os.Build.VERSION.SDK_INT < 29 && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(() -> requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, 71));
+                return "PERM";
+            }
+            return Updater.downloadOld(MainActivity.this, url, v);
+        }
+
+        /** Ouvre la désinstallation de l'appli (nécessaire avant d'installer une version plus ancienne). */
+        @JavascriptInterface
+        public void uninstallSelf() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_DELETE, android.net.Uri.parse("package:" + getPackageName())));
+                } catch (Exception e) {
+                    startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getPackageName())));
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void checkUpdate() {
             runOnUiThread(() -> Updater.check(MainActivity.this, false));
         }
