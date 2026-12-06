@@ -10,6 +10,10 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.20.2 — 06/12/2026
+
+- Vie scolaire : correction de l'erreur 500 de Skolengo. L'appli demandait 30 absences d'un coup alors que Skolengo en accepte 20 au maximum ; elle réessaie aussi sous d'autres formes. Même limite de 20 appliquée aux notes (3.20.1).
+
 ## 3.20.1 — 06/12/2026
 
 - Notes : quand Skolengo répond « erreur 500 », l'appli réessaie autrement : autres formes de requête, pages de 20 notes, puis période précédente si la période en cours ne répond pas. Le nom de la période affichée (trimestre) apparaît à côté du titre « Notes ».

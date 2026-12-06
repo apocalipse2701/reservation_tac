@@ -1718,7 +1718,7 @@ window.__skoChecked = function(json){
     + "\nDevoirs : " + (st.hwErr ? "non lus (" + st.hwErr + ")" : (st.hw || []).length + " à venir")
     + "\nMessages : " + (st.msgErr ? "non lus (" + st.msgErr + ")" : (st.msgs || []).length + " lus")
     + "\nNotes : " + (st.noteErr ? "indisponibles (" + st.noteErr + ")" : (st.notes || []).filter(function(x){ return x.note; }).length + " cette période")
-    + "\nVie scolaire : " + (st.absErr ? "non lue (" + st.absErr + ")" : (st.abs || []).length + " absence(s)/retard(s)"));
+    + "\nVie scolaire : " + (st.absErr ? "indisponible (" + st.absErr + ")" : (st.abs || []).length + " absence(s)/retard(s)"));
 };
 $("skOut").addEventListener("click", function(){ if(!confirm("Se déconnecter de Skolengo ? Tu ne seras plus prévenu des cours annulés.")) return; window.Android.skoLogout(); skRender(); });
 window.addEventListener("hashchange", function(){ if(location.hash === "#reglages") skRender(); });
@@ -1946,7 +1946,7 @@ function colPanels(sk){
   skoRenderMsgs(sk);
   ["skoNoteCard", "skoAbsCard", "skoMsgCard"].forEach(function(id){ $(id).classList.remove("hidden"); });
   if(!$("skoNotes").innerHTML) $("skoNotes").innerHTML = '<p class="muted" style="margin:0">' + (sk.noteErr ? "⚠️ Notes indisponibles : " + esc(sk.noteErr) : "Pas encore de note sur cette période.") + '</p>';
-  if(!$("skoAbs").innerHTML || !(sk.abs || []).length) $("skoAbs").innerHTML = '<p class="muted" style="margin:0">' + (sk.absErr ? "⚠️ Vie scolaire non lue : " + esc(sk.absErr) : "Aucune absence ni aucun retard ces 30 derniers jours. 👍") + '</p>';
+  if(!$("skoAbs").innerHTML || !(sk.abs || []).length) $("skoAbs").innerHTML = '<p class="muted" style="margin:0">' + (sk.absErr ? "⚠️ Vie scolaire indisponible : " + esc(sk.absErr) : "Aucune absence ni aucun retard ces 30 derniers jours. 👍") + '</p>';
   if(!$("skoMsgs").innerHTML) $("skoMsgs").innerHTML = '<p class="muted" style="margin:0">' + (sk.msgErr ? "⚠️ Messages non lus : " + esc(sk.msgErr) : "Aucun message.") + '</p>';
   // devoirs à venir, regroupés par jour
   var today = skoKey(new Date()), hw = (sk.hw || []).filter(function(h){ return h.d >= today; }).sort(function(a, b){ return a.d.localeCompare(b.d); }), last = "", html = "";

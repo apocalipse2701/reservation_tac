@@ -573,8 +573,19 @@ public class Skolengo extends JobService {
 
     /** Absences et retards signalés par la vie scolaire → sko_abs ; prévient des nouveaux. */
     private static void absences(Context c, JSONObject st, String sid, boolean tell) throws Exception {
-        JSONObject r = api(c, st, "/absence-files?filter%5Bstudent.id%5D=" + enc(sid)
-                + "&include=currentState,currentState.absenceReason&page%5Blimit%5D=30&page%5Boffset%5D=0");
+        // Skolengo refuse (500) les pages de plus de 20 ; on essaie aussi plusieurs formes d'« include »
+        JSONObject r = null;
+        Exception last = null;
+        for (String incl : new String[]{"currentState,currentState.absenceReason,currentState.absenceRecurrence", "currentState,currentState.absenceReason", "currentState"}) {
+            try {
+                r = api(c, st, "/absence-files?filter%5Bstudent.id%5D=" + enc(sid) + "&include=" + incl + "&page%5Blimit%5D=20&page%5Boffset%5D=0");
+                break;
+            } catch (Exception e) {
+                if ("RECONNEXION".equals(e.getMessage())) throw e;
+                last = e;
+            }
+        }
+        if (r == null) throw new IOException("Skolengo refuse la vie scolaire (le collège ne la publie peut-être pas dans l'appli) — " + last.getMessage() + ". Nouvel essai au prochain contrôle.");
         Map<String, JSONObject> inc = included(r);
         JSONArray data = r.optJSONArray("data"), out = new JSONArray();
         SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE), hm = new SimpleDateFormat("HH:mm", Locale.FRANCE);
