@@ -2040,7 +2040,7 @@ function skoRenderNotes(sk){
   $("skoAbsCard").classList.toggle("hidden", !a.length);
   $("skoAbs").innerHTML = a.map(function(x){
     var p = x.d.split("-"), lib = new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"});
-    return '<div style="padding:6px 0;border-bottom:1px solid rgba(0,0,0,.06)">' + (x.type === "retard" ? "⏰ Retard" : "⚠️ Absence") + ' · ' + esc(lib) + (x.s ? " " + esc(x.s.replace(":", "h")) + (x.e && x.type !== "retard" ? "-" + esc(x.e.replace(":", "h")) : "") : "")
+    return '<div style="padding:6px 0;border-bottom:1px solid rgba(0,0,0,.06)">' + ({retard: "⏰ Retard", depart: "🚪 Départ anticipé", dispense: "📋 Dispense"}[x.type] || "⚠️ Absence") + ' · ' + esc(lib) + (x.s ? " " + esc(x.s.replace(":", "h")) + (x.e && x.type !== "retard" && x.type !== "depart" ? "-" + esc(x.e.replace(":", "h")) : "") : "")
       + (x.motif ? '<div class="muted" style="font-size:12px">' + esc(x.motif) + '</div>' : '') + '</div>';
   }).join("") + '<p class="muted" style="margin:6px 0 0;font-size:12px">30 derniers jours. En cas d\'erreur, contacte la vie scolaire.</p>';
 }

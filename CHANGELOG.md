@@ -10,6 +10,12 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.21.1 — 06/12/2026
+
+- Notes Skolengo : nouvelle forme de requête qui précise les champs voulus. Sans cette précision, Skolengo répondait « 500 Resource error » pour certains collèges. Si une évaluation n'a pas de titre, son intitulé (par exemple « participation 2 ») s'affiche à la place.
+- Vie scolaire : Skolengo plante si on demande toutes les absences d'un coup ; l'appli les demande maintenant type par type (absences, retards, départs anticipés, dispenses), puis les réunit.
+- Solution trouvée grâce à l'intégration open source « ha-skolengo », qui avait rencontré les mêmes erreurs.
+
 ## 3.21.0 — 06/12/2026
 
 - Apparence : deux nouveaux thèmes, **Moderne** (clair, bleu nuit, cartes plates) et **Moderne sombre**, à choisir dans Réglages › Apparence de l'appli. Les thèmes actuels restent disponibles et Menthe reste le thème par défaut.

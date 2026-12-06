@@ -421,6 +421,16 @@ public class Skolengo extends JobService {
         return d == null ? null : inc.get(d.optString("type") + "/" + d.optString("id"));
     }
 
+    /** Titre d'une évaluation : titre, sinon thème, sinon sous-matière (« participation 2 »). */
+    private static String evTitle(JSONObject ev, JSONObject ea, Map<String, JSONObject> inc) {
+        for (String k : new String[]{"title", "topic"}) {
+            String t = ea.isNull(k) ? "" : ea.optString(k, "");
+            if (!t.isEmpty() && !"null".equals(t)) return t;
+        }
+        JSONObject ss = rel1(ev, "subSubject", inc);
+        return ss == null || ss.optJSONObject("attributes") == null ? "" : ss.getJSONObject("attributes").optString("label", "");
+    }
+
     private static String num(double v) {
         if (Double.isNaN(v)) return "";
         String t = String.format(Locale.FRANCE, "%.2f", v).replaceAll("0+$", "").replaceAll(",$", "");
@@ -465,33 +475,25 @@ public class Skolengo extends JobService {
             periods.add(new JSONObject().put("id", prefs(c).getString("sko_period_fallback", "")).put("attributes", new JSONObject()));
         if (periods.isEmpty()) throw new IOException("aucune période de notes publiée par le collège");
         // 2. Notes : période en cours puis précédentes, plusieurs formes de requête, pages de 20
-        String[] incs = {"subject,evaluations,evaluations.evaluationResult,evaluations.evaluationResult.subSkillsEvaluationResults,evaluations.evaluationResult.subSkillsEvaluationResults.subSkill,evaluations.subSkills,teachers",
-                "subject,evaluations,evaluations.evaluationResult", "subject,evaluations"};
+        // Formes de requête : Skolengo répond 500 si on ne précise pas les champs voulus (« fields[...] »).
+        String F = "&fields%5BevaluationService%5D=coefficient,average,studentAverage,scale,subject,teachers"
+                + "&fields%5BevaluationResult%5D=mark,nonEvaluationReason,subSkillsEvaluationResults"
+                + "&fields%5BsubSkillEvaluationResult%5D=level,subSkill&fields%5BsubSkill%5D=shortLabel,label&fields%5Bsubject%5D=label,color";
+        String[] forms = {
+                "&include=subject,teachers,evaluations,evaluations.evaluationResult,evaluations.evaluationResult.subSkillsEvaluationResults,evaluations.evaluationResult.subSkillsEvaluationResults.subSkill,evaluations.subSkills,evaluations.subSubject"
+                        + F + "&fields%5Bevaluation%5D=title,topic,dateTime,coefficient,average,scale,evaluationResult,subSkills,subSubject&fields%5BsubSubject%5D=label",
+                "&include=subject,teachers,evaluations,evaluations.evaluationResult,evaluations.evaluationResult.subSkillsEvaluationResults,evaluations.evaluationResult.subSkillsEvaluationResults.subSkill,evaluations.subSkills"
+                        + F + "&fields%5Bevaluation%5D=title,topic,dateTime,coefficient,average,scale,evaluationResult,subSkills",
+                "&include=subject,evaluations,evaluations.evaluationResult&page%5Blimit%5D=20&page%5Boffset%5D=0"};
         JSONObject r = null;
         Exception last = null;
         String pid = "", plabel = "";
         search:
         for (int pi = 0; pi < Math.min(3, periods.size()); pi++) {
             String id = periods.get(pi).optString("id");
-            for (String incl : incs) {
+            for (String form : forms) {
                 try {
-                    JSONObject all = null;
-                    for (int off = 0; off < 200; off += 20) {
-                        JSONObject part = api(c, st, "/evaluation-services?filter%5Bstudent.id%5D=" + enc(sid) + "&filter%5Bperiod.id%5D=" + enc(id)
-                                + "&include=" + incl + "&page%5Blimit%5D=20&page%5Boffset%5D=" + off);
-                        JSONArray pd = part.optJSONArray("data");
-                        if (all == null) all = part;
-                        else {
-                            if (pd != null) for (int k = 0; k < pd.length(); k++) all.getJSONArray("data").put(pd.get(k));
-                            JSONArray pinc = part.optJSONArray("included");
-                            if (pinc != null) {
-                                if (all.optJSONArray("included") == null) all.put("included", new JSONArray());
-                                for (int k = 0; k < pinc.length(); k++) all.getJSONArray("included").put(pinc.get(k));
-                            }
-                        }
-                        if (pd == null || pd.length() < 20) break;
-                    }
-                    r = all;
+                    r = api(c, st, "/evaluation-services?filter%5Bstudent.id%5D=" + enc(sid) + "&filter%5Bperiod.id%5D=" + enc(id) + form);
                     pid = id;
                     JSONObject pa = periods.get(pi).optJSONObject("attributes");
                     plabel = pa == null ? "" : pa.optString("label", "");
@@ -537,7 +539,7 @@ public class Skolengo extends JobService {
                 }
                 Date dt = iso(ea.optString("dateTime"));
                 out.put(new JSONObject().put("id", ev.optString("id")).put("d", dt == null ? "" : day.format(dt)).put("t", subject)
-                        .put("titre", ea.optString("title", "").equals("null") ? "" : ea.optString("title", ""))
+                        .put("titre", evTitle(ev, ea, inc))
                         .put("note", Double.isNaN(mark) ? reason : num(mark)).put("sur", num(ea.optDouble("scale", Double.NaN)))
                         .put("moyClasse", num(ea.isNull("average") ? Double.NaN : ea.optDouble("average", Double.NaN))).put("moy", num(avg)));
             }
@@ -573,19 +575,24 @@ public class Skolengo extends JobService {
 
     /** Absences et retards signalés par la vie scolaire → sko_abs ; prévient des nouveaux. */
     private static void absences(Context c, JSONObject st, String sid, boolean tell) throws Exception {
-        // Skolengo refuse (500) les pages de plus de 20 ; on essaie aussi plusieurs formes d'« include »
-        JSONObject r = null;
+        // Skolengo répond 500 si on ne filtre pas par type d'absence : une requête par type, réunies ensuite.
+        JSONObject r = new JSONObject().put("data", new JSONArray()).put("included", new JSONArray());
         Exception last = null;
-        for (String incl : new String[]{"currentState,currentState.absenceReason,currentState.absenceRecurrence", "currentState,currentState.absenceReason", "currentState"}) {
+        int ok = 0;
+        for (String type : new String[]{"ABSENCE", "LATENESS", "DEPARTURE", "EXEMPTION"}) {
             try {
-                r = api(c, st, "/absence-files?filter%5Bstudent.id%5D=" + enc(sid) + "&include=" + incl + "&page%5Blimit%5D=20&page%5Boffset%5D=0");
-                break;
+                JSONObject part = api(c, st, "/absence-files?filter%5Bstudent.id%5D=" + enc(sid) + "&filter%5BcurrentState.absenceType%5D=" + type
+                        + "&include=currentState,currentState.absenceReason");
+                ok++;
+                JSONArray pd = part.optJSONArray("data"), pi = part.optJSONArray("included");
+                if (pd != null) for (int k = 0; k < pd.length(); k++) r.getJSONArray("data").put(pd.get(k));
+                if (pi != null) for (int k = 0; k < pi.length(); k++) r.getJSONArray("included").put(pi.get(k));
             } catch (Exception e) {
                 if ("RECONNEXION".equals(e.getMessage())) throw e;
                 last = e;
             }
         }
-        if (r == null) throw new IOException("Skolengo refuse la vie scolaire (le collège ne la publie peut-être pas dans l'appli) — " + last.getMessage() + ". Nouvel essai au prochain contrôle.");
+        if (ok == 0) throw new IOException("Skolengo refuse la vie scolaire — " + (last == null ? "" : last.getMessage()) + ". Nouvel essai au prochain contrôle.");
         Map<String, JSONObject> inc = included(r);
         JSONArray data = r.optJSONArray("data"), out = new JSONArray();
         SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE), hm = new SimpleDateFormat("HH:mm", Locale.FRANCE);
@@ -601,7 +608,7 @@ public class Skolengo extends JobService {
             String why = reason == null || reason.optJSONObject("attributes") == null ? "" : reason.getJSONObject("attributes").optString("longLabel", reason.getJSONObject("attributes").optString("code", ""));
             Date s0 = iso(a.optString("absenceStartDateTime")), e0 = iso(a.optString("absenceEndDateTime"));
             String type = a.optString("absenceType", "");
-            out.put(new JSONObject().put("id", f.optString("id")).put("type", type.toUpperCase(Locale.ROOT).contains("LATE") ? "retard" : "absence")
+            out.put(new JSONObject().put("id", f.optString("id")).put("type", absKind(type))
                     .put("d", s0 == null ? "" : day.format(s0)).put("s", s0 == null ? "" : hm.format(s0)).put("e", e0 == null ? "" : hm.format(e0))
                     .put("motif", why).put("statut", a.optString("absenceFileStatus", "")).put("comment", a.optString("comment", "").equals("null") ? "" : a.optString("comment", "")));
         }
@@ -611,6 +618,10 @@ public class Skolengo extends JobService {
         } catch (Exception ex) {
             seen = new JSONObject();
         }
+        List<JSONObject> sorted = new ArrayList<>();
+        for (int i = 0; i < out.length(); i++) sorted.add(out.getJSONObject(i));
+        java.util.Collections.sort(sorted, (x, y) -> (y.optString("d") + y.optString("s")).compareTo(x.optString("d") + x.optString("s")));
+        out = new JSONArray(sorted);
         boolean first = !prefs(c).contains("sko_abs_seen");
         JSONObject now = new JSONObject();
         List<String> news = new ArrayList<>();
@@ -619,14 +630,21 @@ public class Skolengo extends JobService {
             JSONObject x = out.getJSONObject(i);
             now.put(x.optString("id"), true);
             if (seen.has(x.optString("id")) || first) continue;
-            boolean late = "retard".equals(x.optString("type"));
-            news.add((late ? "⏰ " : "⚠️ ") + (kid.isEmpty() ? "Notée" : kid + " notée") + (late ? " en retard " : " absente ") + dayLabel(x.optString("d"))
+            String k = x.optString("type");
+            boolean late = !"absence".equals(k);
+            String what = "retard".equals(k) ? " en retard " : "depart".equals(k) ? " partie plus tôt " : "dispense".equals(k) ? " dispensée " : " absente ";
+            news.add(("retard".equals(k) ? "⏰ " : "absence".equals(k) ? "⚠️ " : "📋 ") + (kid.isEmpty() ? "Notée" : kid + " notée") + what + dayLabel(x.optString("d"))
                     + (x.optString("s").isEmpty() ? "" : " " + hfr(x.optString("s")) + (x.optString("e").isEmpty() || late ? "" : "-" + hfr(x.optString("e"))))
                     + (x.optString("motif").isEmpty() ? "" : " (" + x.optString("motif") + ")"));
         }
         prefs(c).edit().putString("sko_abs", out.toString()).putString("sko_abs_seen", now.toString()).remove("sko_abs_err").apply();
         if (tell && !news.isEmpty()) post(c, NOTIF_ID + 5, "Vie scolaire" + (kid.isEmpty() ? "" : " — " + kid), news, "edt",
                 "Si c'est une erreur, contacte la vie scolaire du collège.");
+    }
+
+    private static String absKind(String t) {
+        String u = t.toUpperCase(Locale.ROOT);
+        return u.contains("LATE") ? "retard" : u.contains("DEPART") ? "depart" : u.contains("EXEMPT") ? "dispense" : "absence";
     }
 
     private static String hfr(String hm) {
