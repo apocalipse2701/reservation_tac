@@ -682,6 +682,13 @@ public class Skolengo extends JobService {
                 "Si c'est une erreur, contacte la vie scolaire du collège.");
     }
 
+    /** Texte d'un champ JSON ; "" si absent ou nul (optString renverrait « null »). */
+    private static String str(JSONObject o, String k) {
+        if (o == null || o.isNull(k)) return "";
+        String v = o.optString(k, "");
+        return "null".equals(v) ? "" : v;
+    }
+
     private static String absKind(String t) {
         String u = t.toUpperCase(Locale.ROOT);
         return u.contains("LATE") ? "retard" : u.contains("DEPART") ? "depart" : u.contains("EXEMPT") ? "dispense" : "absence";
@@ -879,7 +886,7 @@ public class Skolengo extends JobService {
                     JSONObject per = rel1(snd, "person", inc);
                     JSONObject pe = per == null ? null : per.optJSONObject("attributes");
                     if (pe != null) from = (pe.optString("title", "") + " " + pe.optString("firstName", "") + " " + pe.optString("lastName", "")).replace("null", "").trim().replaceAll("\\s+", " ");
-                    if (from.isEmpty() && snd.optJSONObject("attributes") != null) from = snd.getJSONObject("attributes").optString("label", "");
+                    if (from.isEmpty() && snd.optJSONObject("attributes") != null) from = str(snd.getJSONObject("attributes"), "label");
                 }
                 JSONArray pj = new JSONArray();
                 JSONObject rels = p.optJSONObject("relationships");
@@ -890,7 +897,25 @@ public class Skolengo extends JobService {
                     if (fa == null || fa.optString("url", "").isEmpty()) continue;
                     pj.put(new JSONObject().put("nom", fa.optString("name", "pièce jointe")).put("url", fa.optString("url")).put("taille", fa.optLong("size", 0)).put("type", fa.optString("mimeType", "")));
                 }
-                parts.put(new JSONObject().put("de", from).put("quand", a.optString("dateTime", "")).put("html", a.optString("content", "")).put("pj", pj));
+                // contenu nul pour certains messages du collège : texte brut, sinon contenu de la conversation (plus bas)
+                String html = str(a, "content");
+                if (html.isEmpty()) {
+                    String txt = str(a, "contentWithoutHtml");
+                    if (!txt.isEmpty()) html = txt.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>");
+                }
+                parts.put(new JSONObject().put("de", from).put("quand", str(a, "dateTime")).put("html", html).put("pj", pj));
+            }
+            boolean empty = true;
+            for (int i = 0; i < parts.length(); i++) if (!parts.getJSONObject(i).optString("html").isEmpty()) empty = false;
+            if (empty) try {
+                JSONObject cm = api(c, st, "/communications/" + enc(id)).optJSONObject("data");
+                JSONObject ca = cm == null ? null : cm.optJSONObject("attributes");
+                String first = ca == null ? "" : str(ca, "firstParticipationContent");
+                if (!first.isEmpty()) {
+                    if (parts.length() == 0) parts.put(new JSONObject().put("de", "").put("quand", "").put("pj", new JSONArray()));
+                    parts.getJSONObject(0).put("html", first);
+                }
+            } catch (Exception ignored) {
             }
             return new JSONObject().put("ok", true).put("id", id).put("parts", parts).toString();
         } catch (Exception e) {

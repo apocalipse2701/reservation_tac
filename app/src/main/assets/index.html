@@ -2122,7 +2122,7 @@ window.__skoRead = function(raw){
     var d = document.createElement("div"); d.className = "msgp";
     var when = p.quand ? new Date(p.quand).toLocaleString("fr-FR", {weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"}) : "";
     d.innerHTML = '<div class="mh"><b>' + esc(p.de || "Collège") + '</b>' + (when ? " · " + esc(when) : "") + '</div>';
-    var c = document.createElement("div"); c.className = "mc"; c.appendChild(msgClean(p.html)); d.appendChild(c);
+    var c = document.createElement("div"); c.className = "mc"; if(p.html) c.appendChild(msgClean(p.html)); else c.innerHTML = '<p class="muted">Pas de texte dans ce message' + ((p.pj || []).length ? " : voir la pièce jointe." : ".") + '</p>'; d.appendChild(c);
     if((p.pj || []).length){
       var pj = document.createElement("div"); pj.className = "pj";
       p.pj.forEach(function(f){

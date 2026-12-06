@@ -10,6 +10,10 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.23.1 — 06/12/2026
+
+- Messages : correction de l'affichage « null » à la place du texte de certains messages du collège. L'appli prend alors le texte brut du message, sinon le contenu enregistré dans la conversation. Si un message n'a vraiment aucun texte, elle l'indique et renvoie vers la pièce jointe.
+
 ## 3.23.0 — 06/12/2026
 
 - Collège › Notes : les trimestres précédents sont consultables. Un bouton par trimestre, avec sa moyenne générale, affiche ses notes et ses moyennes par matière. Une ligne « Évolution » résume la progression d'un trimestre à l'autre.
