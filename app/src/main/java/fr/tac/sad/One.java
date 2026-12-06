@@ -275,6 +275,7 @@ public class One extends JobService {
             o.put("msgs", new JSONArray(p.getString("msgs", "[]"))).put("msgErr", p.getString("msg_err", ""));
             o.put("hw", new JSONArray(p.getString("hw", "[]"))).put("hwErr", p.getString("hw_err", ""));
             o.put("words", new JSONArray(p.getString("words", "[]"))).put("wordErr", p.getString("word_err", ""));
+            o.put("menus", new JSONArray(p.getString("menus", "[]")));
             return o.toString();
         } catch (Exception e) {
             return "{\"on\":false}";
@@ -317,6 +318,10 @@ public class One extends JobService {
             p.edit().remove("msg_err").apply();
         } catch (Exception e) {
             p.edit().putString("msg_err", String.valueOf(e.getMessage())).apply();
+        }
+        try {
+            menus(c);
+        } catch (Exception ignored) {
         }
         p.edit().putLong("at", System.currentTimeMillis()).apply();
         if (notif && !news.isEmpty()) post(c, news);
@@ -424,6 +429,27 @@ public class One extends JobService {
             if (!first && !seen.has(key)) news.add("📒 Carnet de " + w.optString("enfant") + " : " + w.optString("titre"));
         }
         p.edit().putString("words", keep.toString()).putString("word_seen", now.toString()).apply();
+    }
+
+    /** Menus de la cantine : mots du carnet de catégorie « cantine » et nouveautés (blog, actualités) qui parlent de menu → menus. */
+    private static void menus(Context c) throws Exception {
+        java.util.regex.Pattern menu = Skolengo.MENU;
+        JSONArray out = new JSONArray();
+        JSONArray ws = new JSONArray(prefs(c).getString("words", "[]"));
+        for (int i = 0; i < ws.length() && out.length() < 8; i++) {
+            JSONObject w = ws.getJSONObject(i);
+            if (w.optString("cat").toLowerCase().contains("canteen") || w.optString("cat").toLowerCase().contains("cantine") || menu.matcher(w.optString("titre")).find())
+                out.put(new JSONObject().put("titre", w.optString("titre")).put("d", w.optString("d")).put("html", w.optString("html")).put("source", "Carnet de liaison"));
+        }
+        JSONArray fd = new JSONArray(prefs(c).getString("feed", "[]"));
+        for (int i = 0; i < fd.length() && out.length() < 8; i++) {
+            JSONObject f = fd.getJSONObject(i);
+            String txt = Notif.html(f.optString("html")) + " " + f.optString("apercu");
+            if (!f.optString("type").toUpperCase().contains("SCHOOLBOOK") && menu.matcher(txt).find())
+                out.put(new JSONObject().put("titre", Notif.html(f.optString("html")).replaceAll("\\s+", " ").trim()).put("quand", f.optLong("quand"))
+                        .put("html", f.optString("apercu")).put("source", f.optString("type").toUpperCase().contains("BLOG") ? "Blog de l'école" : "Actualités"));
+        }
+        prefs(c).edit().putString("menus", out.toString()).apply();
     }
 
     /** Signe un mot du carnet de liaison (« J'ai lu »). "" si c'est fait, sinon l'erreur. */

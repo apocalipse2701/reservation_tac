@@ -923,6 +923,7 @@ public class MainActivity extends Activity {
                 try { r.put("hist", new org.json.JSONArray(prefs.getString("sko_hist", "[]"))); } catch (Exception ignored) { }
                 r.put("abs", new org.json.JSONArray(prefs.getString("sko_abs", "[]"))).put("absErr", prefs.getString("sko_abs_err", ""));
                 try { r.put("evts", new JSONObject(prefs.getString("sko_evts", "{}"))).put("evtErr", prefs.getString("sko_evt_err", "")); } catch (Exception ignored) { }
+                try { r.put("menus", new org.json.JSONArray(prefs.getString("sko_menus", "[]"))).put("menuErr", prefs.getString("sko_menu_err", "")); } catch (Exception ignored) { }
                 return r.toString();
             } catch (Exception e) {
                 return "{}";

@@ -688,6 +688,11 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
     <button class="btn btn-ghost hidden" id="cMenu" type="button" style="margin-bottom:10px">🍴 Voir les menus de la cantine</button>
     <p class="muted" style="text-align:center"><span id="cCount"></span> · <a href="#" id="cRefresh">Actualiser</a></p>
   </section>
+  <section class="card cat cat-orange" id="menuCard">
+    <h2>🍽️ Menus de la cantine</h2>
+    <div id="menuList"></div>
+    <p class="muted" style="margin:8px 0 0;font-size:12px">Repris des actualités du collège (Skolengo) et du carnet de liaison, du blog ou des actualités de l'école (ONE), quand ils parlent de menu ou de cantine.</p>
+  </section>
   <div id="cErr" class="alert alert-err hidden"></div>
   <div class="footer hidden" id="cSaveBar"><div class="inner">
     <button class="btn btn-primary" id="cSave" type="button">Valider</button>
@@ -1696,6 +1701,7 @@ function route_(){
   if(key === "") renderToday();
   if(key === "aide") helpRender();
   if(key === "ecole") ecRender();
+  if(key === "cantine") menuRender();
   if(key === "reglages") oneSetRender();
   window.scrollTo(0, 0);
 }
@@ -2070,7 +2076,7 @@ function colPanels(sk){
     if(h.d !== last){ last = h.d; var p = h.d.split("-");
       html += '<div style="margin:12px 0 4px;font-weight:800">' + esc(new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"})) + '</div>'; }
     var sc = subjStyle(h.t);
-    html += '<div style="padding:8px 10px;border-radius:12px;background:' + sc.bg + ';border:1.5px solid ' + sc.edge + ';margin-bottom:6px' + (h.fait ? ";opacity:.55" : "") + '"><b style="color:' + sc.ink + '">● ' + esc(h.t || "Devoir") + '</b>' + (h.fait ? " ✅" : "")
+    html += '<div style="padding:8px 10px;border-radius:12px;background:' + sc.bg + ';border:1.5px solid ' + sc.edge + ';border-left-width:6px;margin-bottom:6px;color:var(--ink)' + (h.fait ? ";opacity:.55" : "") + '">' + subjPill(h.t || "Devoir") + (h.fait ? " ✅" : "")
       + (h.titre ? '<div>' + esc(h.titre) + '</div>' : '') + (h.txt && h.txt !== h.titre ? '<div class="muted" style="font-size:13px">' + esc(h.txt) + '</div>' : '') + '</div>';
   });
   $("skoHwAll").innerHTML = html || '<p class="muted" style="margin:0">' + (sk.hwErr ? "⚠️ Devoirs non lus : " + esc(sk.hwErr) : "Aucun devoir dans les 14 prochains jours. 🎉") + '</p>';
@@ -2171,7 +2177,9 @@ function subjHue(name){
   for(k in SUBJ_HUES) if(n.indexOf(k) === 0) return SUBJ_HUES[k];
   var h = 0; for(var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) % 360; return h;
 }
-function subjStyle(name){ var h = subjHue(name); return {bg: "hsla(" + h + ",75%,55%,.14)", edge: "hsl(" + h + ",65%,50%)", ink: "hsl(" + h + ",70%,42%)"}; }
+function subjStyle(name){ var h = subjHue(name); return {bg: "hsla(" + h + ",70%,50%,.10)", edge: "hsl(" + h + ",60%,45%)", solid: "hsl(" + h + ",62%,38%)"}; }
+/* Pastille de matière : fond de couleur pleine et texte blanc, lisible sur tous les thèmes */
+function subjPill(name){ var sc = subjStyle(name); return '<span style="display:inline-block;background:' + sc.solid + ';color:#fff;font-weight:800;font-size:13px;padding:3px 10px;border-radius:999px;margin-bottom:6px">' + esc(name || "Devoir") + '</span>'; }
 function oneGet(){ try{ return JSON.parse(window.Android && window.Android.oneState ? window.Android.oneState() : "{}"); }catch(e){ return {}; } }
 function ecKind(t){ t = (t || "").toUpperCase(); return t.indexOf("SCHOOLBOOK") >= 0 ? "carnet" : (t.indexOf("HOMEWORK") >= 0 || t.indexOf("DIARY") >= 0) ? "devoirs" : "autre"; }
 function ecWhen(ms){ return ms ? new Date(ms).toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"}) : ""; }
@@ -2219,7 +2227,7 @@ function ecRender(){
         h += '<div style="margin:14px 0 6px;font-weight:800;font-size:16px">' + esc(rel + dt.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"})) + '</div>'; }
       var box = document.createElement("div"); box.appendChild(msgClean(x.html));
       var sc = subjStyle(x.titre);
-      h += '<div style="padding:10px 12px;border-radius:14px;background:' + sc.bg + ';border:1.5px solid ' + sc.edge + ';margin-bottom:8px">' + (x.titre ? '<div style="font-weight:800;color:' + sc.ink + ';margin-bottom:2px">● ' + esc(x.titre) + '</div>' : '') + '<div class="mc" style="font-size:15px;line-height:1.5">' + box.innerHTML + '</div></div>';
+      h += '<div style="padding:10px 12px;border-radius:14px;background:' + sc.bg + ';border:1.5px solid ' + sc.edge + ';border-left-width:6px;margin-bottom:8px;color:var(--ink)">' + (x.titre ? subjPill(x.titre) : '') + '<div class="mc" style="font-size:15px;line-height:1.5;color:var(--ink)">' + box.innerHTML + '</div></div>';
     }); return h; };
     html = (fut.length ? '<div style="font-weight:800;color:var(--brand)">À venir</div>' + day(fut) : '<p class="muted" style="margin:0">Rien de prévu dans les prochains jours.</p>')
       + (past.length ? '<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Jours précédents (' + past.length + ')</summary>' + day(past.slice(0, 40)) + '</details>' : '');
@@ -2243,6 +2251,31 @@ function ecRender(){
   $("ecCheck").classList.toggle("hidden", !o.on);
 }
 $("ecTabs").querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){ ecTab = b.dataset.et; ecRender(); }); });
+/* ---------- Menus de la cantine (Skolengo + ONE) ---------- */
+function menuRender(){
+  if(!$("menuList")) return;
+  var sk = {}, on = {}; try{ sk = skoGet(); }catch(e){} try{ on = oneGet(); }catch(e){}
+  var items = [];
+  ((sk.on && sk.menus) || []).forEach(function(m){ items.push({src: "sko", lieu: "🎒 Collège", titre: m.titre, t: m.d ? Date.parse(m.d) : 0, html: m.html, pj: m.pj || []}); });
+  ((on.on && on.menus) || []).forEach(function(m){ items.push({src: "one", lieu: "🏫 École · " + (m.source || ""), titre: m.titre, t: m.quand || (m.d ? Date.parse(m.d.replace(" ", "T")) : 0), html: m.html, pj: []}); });
+  items.sort(function(a, b){ return (b.t || 0) - (a.t || 0); });
+  if(!items.length){
+    $("menuList").innerHTML = '<p class="muted" style="margin:0">' + (!sk.on && !on.on ? "Connecte Skolengo (collège) ou ONE (école) dans les Réglages pour retrouver ici les menus qu'ils publient."
+      : "Aucun menu publié récemment" + (sk.menuErr ? " (collège : " + esc(sk.menuErr) + ")" : "") + ". Les menus apparaîtront ici dès que le collège ou l'école en publie un.") + '</p>';
+    return;
+  }
+  $("menuList").innerHTML = items.slice(0, 8).map(function(m, i){
+    var box = document.createElement("div"); box.appendChild(msgClean(m.html || ""));
+    return '<details style="padding:8px 0;border-bottom:1px solid var(--line)"' + (i === 0 ? " open" : "") + '><summary style="cursor:pointer"><b>' + esc(m.titre || "Menu") + '</b><div class="muted" style="font-size:12px">' + esc([m.lieu, m.t ? new Date(m.t).toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"}) : ""].filter(Boolean).join(" · ")) + '</div></summary>'
+      + '<div class="mc" style="font-size:14px;margin-top:6px">' + box.innerHTML + '</div>'
+      + m.pj.map(function(f, k){ return '<button type="button" class="btn btn-ghost btn-small" data-menupj="' + i + ':' + k + '" style="margin-top:6px">📎 ' + esc(f.nom) + '</button>'; }).join(" ") + '</details>';
+  }).join("");
+  $("menuList").querySelectorAll("[data-menupj]").forEach(function(b){ b.addEventListener("click", function(){
+    var ix = b.dataset.menupj.split(":"), m = items[+ix[0]], f = m.pj[+ix[1]];
+    var err = window.Android && window.Android.skoDownload ? window.Android.skoDownload(f.url, f.nom) : "indisponible ici";
+    alert(err ? "Téléchargement impossible : " + err : "Téléchargement lancé : « " + f.nom + " » (dossier Téléchargements).");
+  }); });
+}
 var wordCur = null;
 function wordOpen(w){
   if(!w) return; wordCur = w;

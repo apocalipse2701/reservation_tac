@@ -72,7 +72,7 @@ public class Skolengo extends JobService {
         Vault.removeSecret(c, SECRET);
         prefs(c).edit().remove("sko_lessons").remove("sko_seen").remove("sko_at").remove("sko_err").remove("sko_hw").remove("sko_hw_err")
                 .remove("sko_msgs").remove("sko_msg_seen").remove("sko_msg_err").remove("sko_inbox").remove("sko_early").remove("sko_hw_told")
-                .remove("sko_notes").remove("sko_moys").remove("sko_note_seen").remove("sko_note_err").remove("sko_abs").remove("sko_abs_seen").remove("sko_abs_err").remove("sko_period_fallback").remove("sko_note_period").remove("sko_hist").remove("sko_hist_day").remove("sko_hist_cur").remove("sko_evts").remove("sko_evt_seen").remove("sko_evt_err").apply();
+                .remove("sko_notes").remove("sko_moys").remove("sko_note_seen").remove("sko_note_err").remove("sko_abs").remove("sko_abs_seen").remove("sko_abs_err").remove("sko_period_fallback").remove("sko_note_period").remove("sko_hist").remove("sko_hist_day").remove("sko_hist_cur").remove("sko_evts").remove("sko_evt_seen").remove("sko_evt_err").remove("sko_menus").remove("sko_menu_err").apply();
         try {
             ((JobScheduler) c.getSystemService(JOB_SCHEDULER_SERVICE)).cancel(JOB_ID);
         } catch (Exception ignored) {
@@ -404,6 +404,13 @@ public class Skolengo extends JobService {
         } catch (Exception e) {
             prefs(c).edit().putString("sko_abs_err", String.valueOf(e.getMessage())).apply();
         }
+        // menus de la cantine (publiés dans les actualités de l'établissement)
+        try {
+            menus(c, st);
+        } catch (Exception e) {
+            if ("RECONNEXION".equals(e.getMessage())) throw e;
+            prefs(c).edit().putString("sko_menu_err", String.valueOf(e.getMessage())).apply();
+        }
         // observations et punitions
         try {
             events(c, st, sid, tell && on);
@@ -618,6 +625,41 @@ public class Skolengo extends JobService {
         prefs(c).edit().putString("sko_notes", out.toString()).putString("sko_note_seen", now.toString()).remove("sko_note_err").apply();
         String kid = Perso.get(c).optString("busKid", "");
         if (tell && !news.isEmpty()) post(c, NOTIF_ID + 4, (news.size() == 1 ? "Nouvelle note" : news.size() + " nouvelles notes") + (kid.isEmpty() ? "" : " — " + kid), news, "edt", null);
+    }
+
+    static final java.util.regex.Pattern MENU = java.util.regex.Pattern.compile("menu|cantine|restauration|r[ée]fectoire|demi-pension|self", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /** Actualités de l'établissement qui parlent de menus / cantine → sko_menus (avec pièces jointes). */
+    private static void menus(Context c, JSONObject st) throws Exception {
+        JSONObject r = api(c, st, "/schools-info?include=illustration,attachments&page%5Blimit%5D=20&page%5Boffset%5D=0");
+        Map<String, JSONObject> inc = included(r);
+        JSONArray data = r.optJSONArray("data"), out = new JSONArray();
+        if (data != null) for (int i = 0; i < data.length() && out.length() < 8; i++) {
+            JSONObject n = data.getJSONObject(i), a = n.optJSONObject("attributes");
+            if (a == null) continue;
+            String title = str(a, "title"), body = str(a, "content").isEmpty() ? str(a, "shortContent") : str(a, "content");
+            if (!MENU.matcher(title).find() && !MENU.matcher(Notif.html(body)).find()) continue;
+            JSONArray pj = new JSONArray();
+            JSONObject rels = n.optJSONObject("relationships");
+            JSONArray at = rels == null || rels.optJSONObject("attachments") == null ? null : rels.getJSONObject("attachments").optJSONArray("data");
+            if (at == null || at.length() == 0) try {   // les pièces jointes ne viennent parfois qu'avec l'actualité seule
+                JSONObject one = api(c, st, "/schools-info/" + enc(n.optString("id")) + "?include=attachments");
+                inc.putAll(included(one));
+                JSONObject d1 = one.optJSONObject("data"), r1 = d1 == null ? null : d1.optJSONObject("relationships");
+                at = r1 == null || r1.optJSONObject("attachments") == null ? null : r1.getJSONObject("attachments").optJSONArray("data");
+            } catch (Exception e) {
+                if ("RECONNEXION".equals(e.getMessage())) throw e;
+            }
+            if (at != null) for (int j = 0; j < at.length(); j++) {
+                JSONObject f = inc.get(at.getJSONObject(j).optString("type") + "/" + at.getJSONObject(j).optString("id"));
+                JSONObject fa = f == null ? null : f.optJSONObject("attributes");
+                if (fa != null && !str(fa, "url").isEmpty())
+                    pj.put(new JSONObject().put("nom", str(fa, "name").isEmpty() ? "menu" : str(fa, "name")).put("url", str(fa, "url")).put("taille", fa.optLong("size", 0)));
+            }
+            out.put(new JSONObject().put("titre", title).put("d", str(a, "publicationDateTime")).put("html", body).put("pj", pj)
+                    .put("lien", str(a, "linkedWebSiteUrl").isEmpty() ? str(a, "url") : str(a, "linkedWebSiteUrl")));
+        }
+        prefs(c).edit().putString("sko_menus", out.toString()).remove("sko_menu_err").apply();
     }
 
     /** Observations (positives ou non) et punitions de la vie scolaire → sko_evts ; prévient des nouvelles. */

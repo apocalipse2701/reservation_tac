@@ -10,6 +10,11 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.29.0 — 06/12/2026
+
+- Cahier de textes et devoirs : la matière s'affiche dans une **pastille de couleur pleine avec texte blanc**, et chaque devoir a un liseré de sa couleur sur la gauche. Le texte du devoir garde la couleur normale. C'est lisible sur tous les thèmes, clairs comme sombres.
+- Page Cantine › **Menus de la cantine** : l'appli reprend les menus publiés par le collège dans ses actualités Skolengo, avec les pièces jointes (PDF du menu) à télécharger. Elle reprend aussi ceux de l'école dans ONE : mots du carnet de catégorie cantine, et billets du blog ou actualités qui parlent de menu. Le plus récent est déplié.
+
 ## 3.28.0 — 06/12/2026
 
 - **Une couleur par matière** dans le cahier de textes de l'école et dans les devoirs du collège. Une matière garde toujours la même couleur (français, maths, anglais, histoire-géo, sciences… ont la leur), et chaque devoir est encadré de cette couleur.
