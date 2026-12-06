@@ -53,6 +53,10 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <service
+            android:name=".One"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
             android:name=".Skolengo"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />

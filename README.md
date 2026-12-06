@@ -5,6 +5,7 @@ Appli Android pour gérer au même endroit le quotidien scolaire des enfants :
 - la **cantine** (portail famille) ;
 - le **covoiturage** du retour, partagé entre plusieurs familles ;
 - le **collège** : emploi du temps, cours annulés, devoirs, notes, vie scolaire et messages (Skolengo), regroupés dans une page en onglets.
+- l'**école primaire** (ENT ONE, comme l'appli ONE Pocket) : carnet de liaison, cahier de textes, actualités et messagerie.
 
 Elle existe en trois versions, publiées à chaque mise à jour :
 

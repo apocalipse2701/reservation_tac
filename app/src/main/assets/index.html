@@ -145,6 +145,10 @@
   .tline .st{font-weight:700;font-size:14px;white-space:nowrap}
   /* mêmes couleurs que les catégories des réglages : cantine bleu, bus vert, covoiturage rose */
   .c-cantine{--cat:47,127,216} .c-bus{--cat:31,169,113} .c-covoit{--cat:222,80,122} .c-edt{--cat:132,84,214}
+  .c-ecole{--cat:230,140,30}
+  .ico.c-ecole{background:rgba(var(--cat),.20);color:rgb(var(--cat))}
+  .tile.c-ecole{background:linear-gradient(rgba(var(--cat),.15), rgba(var(--cat),.07)), var(--card);border:1.5px solid rgba(var(--cat),.38)}
+  .tile.c-ecole b{color:rgb(var(--cat))}
   .ico.c-edt,.dot.c-edt{background:rgba(var(--cat),.20);color:rgb(var(--cat))}
   .tile.c-edt{background:linear-gradient(rgba(var(--cat),.15), rgba(var(--cat),.07)), var(--card);border:1.5px solid rgba(var(--cat),.38)}
   .tile.c-edt b,.tline.c-edt .what b{color:rgb(var(--cat))}
@@ -451,7 +455,26 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
       <span class="ico c-edt">🎒</span>
       <span><b>Collège</b><small id="tileEdt">Cours, devoirs, notes, messages</small></span>
     </button>
+    <button class="tile wide c-ecole" type="button" data-go="ecole">
+      <span class="ico c-ecole">🏫</span>
+      <span><b>École</b><small id="tileEcole">Carnet de liaison, cahier de textes, messages (ONE)</small></span>
+    </button>
   </div>
+</main>
+
+<main id="ecole" class="hidden">
+  <div class="ctabs" id="ecTabs">
+    <button type="button" data-et="fil" class="on">🔔 Nouveautés <i></i></button>
+    <button type="button" data-et="carnet">📒 Carnet <i></i></button>
+    <button type="button" data-et="devoirs">📚 Cahier de textes <i></i></button>
+    <button type="button" data-et="msgs">✉️ Messages <i></i></button>
+  </div>
+  <section class="card cat cat-orange"><div id="ecList"></div></section>
+  <section class="card" id="ecFoot">
+    <p class="muted" style="margin:0" id="ecTxt"></p>
+    <div class="row" style="margin-top:8px"><button class="btn btn-ghost btn-small" type="button" id="ecCheck">🔄 Vérifier maintenant</button>
+    <button class="btn btn-ghost btn-small" type="button" data-open="oneSet" id="ecSet">🏫 Réglages ONE</button></div>
+  </section>
 </main>
 
 <main id="reglages" class="hidden">
@@ -567,6 +590,21 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
       <div id="skKidBox"><label for="skKid">Enfant suivi</label><select id="skKid"></select></div>
       <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="skNotif" style="width:auto"> Me prévenir quand un cours est annulé (professeur absent)</label>
       <div class="row" style="margin-top:10px"><button class="btn btn-ghost btn-small" id="skCheck" type="button">Vérifier maintenant</button><button class="btn btn-cancel btn-small" id="skOut" type="button">Se déconnecter</button></div>
+    </div>
+  </section>
+  <section class="card cat cat-orange" id="oneSet">
+    <h2>🏫 École (ONE)</h2>
+    <p class="muted" id="oneState" style="margin:0 0 8px"></p>
+    <div id="oneOff">
+      <label for="oneUrl">Adresse de l'ENT ONE</label><input id="oneUrl" type="url" placeholder="https://oneconnect.edifice.io">
+      <label for="oneLogin">Identifiant ONE</label><input id="oneLogin" type="text" autocomplete="username" autocapitalize="none" placeholder="prenom.nom">
+      <label for="onePwd">Mot de passe ONE</label><input id="onePwd" type="password" autocomplete="current-password">
+      <button class="btn btn-primary" id="oneGo" type="button" style="margin-top:10px">Se connecter</button>
+      <p class="muted" style="margin:8px 0 0;font-size:12px">Les mêmes identifiants que dans l'appli ONE Pocket. Le mot de passe est gardé chiffré sur le téléphone. Si ton réseau ONE passe par ÉduConnect, la connexion ne marchera pas.</p>
+    </div>
+    <div id="oneOn" class="hidden">
+      <label class="chk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="oneNotif" style="width:auto"> Me prévenir des nouveautés (carnet, cahier de textes, messages…)</label>
+      <div class="row" style="margin-top:10px"><button class="btn btn-ghost btn-small" id="oneChk" type="button">Vérifier maintenant</button><button class="btn btn-cancel btn-small" id="oneOut" type="button">Se déconnecter</button></div>
     </div>
   </section>
   <section class="card cat cat-ambre" id="secCard">
@@ -761,7 +799,7 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
     <label for="msgText" style="font-weight:700">Répondre</label>
     <textarea id="msgText" rows="5" style="width:100%;margin-top:6px" placeholder="Bonjour, …"></textarea>
     <button class="btn btn-primary" type="button" id="msgSend" style="margin-top:8px">✉️ Envoyer la réponse</button>
-    <p class="muted" style="font-size:12px;margin:6px 0 0">La réponse part dans Skolengo, à ton nom, comme depuis l'appli officielle.</p>
+    <p class="muted" style="font-size:12px;margin:6px 0 0" id="msgReplyNote">La réponse part dans Skolengo, à ton nom, comme depuis l'appli officielle.</p>
   </div>
 </div></div>
 <div class="overlay" id="edtEdit"><div class="sheet">
@@ -1635,12 +1673,13 @@ var VIEWS = {
   "aide": {title: "Aide", sub: "Comment régler l'appli", show: ["aide"]},
   "etat": {title: "État de l'appli", sub: "Ce qui marche, ce qui coince", show: ["etat"]},
   "edt": {title: "Collège", sub: "Cours, devoirs, notes, vie scolaire", show: ["edt"]},
+  "ecole": {title: "École", sub: "Carnet de liaison, cahier de textes, messages", show: ["ecole"]},
   "admin": {title: "Administration", sub: "Personnes du covoiturage", show: ["admin"]}
 };
 function route_(){
   var key = location.hash.replace("#", "");
   var v = VIEWS[key] || VIEWS[""];
-  ["home", "form", "footer", "doneView", "cantine", "covoit", "reglages", "aide", "edt", "admin", "etat"].forEach(function(id){ $(id).classList.toggle("hidden", v.show.indexOf(id) < 0); });
+  ["home", "form", "footer", "doneView", "cantine", "covoit", "reglages", "aide", "edt", "ecole", "admin", "etat"].forEach(function(id){ $(id).classList.toggle("hidden", v.show.indexOf(id) < 0); });
   var sub = v.sub, P = window.perso();
   if(key === "bus" && P.route.label) sub = window.prettyLine(P.route.label);
   if(key === "covoit" && P.covKids) sub = "Récupérer " + P.covKids;
@@ -1652,6 +1691,8 @@ function route_(){
   if(key === "reglages"){ refreshSettings(); persoFill(); mailFill(); }
   if(key === "") renderToday();
   if(key === "aide") helpRender();
+  if(key === "ecole") ecRender();
+  if(key === "reglages") oneSetRender();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll("[data-go]").forEach(function(b){
@@ -2116,31 +2157,118 @@ function skoRenderMsgs(sk){
     b.addEventListener("click", function(){ msgOpen(b.dataset.msg, m.filter(function(x){ return x.id === b.dataset.msg; })[0] || {}); });
   });
 }
+/* ---------- École (ONE) ---------- */
+var ecTab = "fil";
+function oneGet(){ try{ return JSON.parse(window.Android && window.Android.oneState ? window.Android.oneState() : "{}"); }catch(e){ return {}; } }
+function ecKind(t){ t = (t || "").toUpperCase(); return t.indexOf("SCHOOLBOOK") >= 0 ? "carnet" : (t.indexOf("HOMEWORK") >= 0 || t.indexOf("DIARY") >= 0) ? "devoirs" : "autre"; }
+function ecWhen(ms){ return ms ? new Date(ms).toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"}) : ""; }
+function ecCounts(o){
+  var wk = Date.now() - 7 * 864e5, f = o.feed || [];
+  return {fil: f.filter(function(x){ return x.quand >= wk; }).length, carnet: f.filter(function(x){ return ecKind(x.type) === "carnet" && x.quand >= wk; }).length,
+    devoirs: f.filter(function(x){ return ecKind(x.type) === "devoirs" && x.quand >= wk; }).length, msgs: (o.msgs || []).filter(function(x){ return !x.lu; }).length};
+}
+function ecTile(o){
+  o = o || oneGet(); var t = $("tileEcole"); if(!t) return;
+  if(!o.on){ t.textContent = "Carnet de liaison, cahier de textes, messages (ONE)"; return; }
+  var c = ecCounts(o), parts = [];
+  if(c.carnet) parts.push(c.carnet + " mot" + (c.carnet > 1 ? "s" : "") + " du carnet");
+  if(c.devoirs) parts.push(c.devoirs + " cahier de textes");
+  if(c.msgs) parts.push(c.msgs + " message" + (c.msgs > 1 ? "s" : "") + " non lu" + (c.msgs > 1 ? "s" : ""));
+  t.textContent = parts.length ? parts.join(" · ") : "Rien de nouveau cette semaine";
+}
+function ecRender(){
+  var o = oneGet(), c = ecCounts(o);
+  $("ecTabs").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", b.dataset.et === ecTab); b.querySelector("i").textContent = o.on && c[b.dataset.et] ? c[b.dataset.et] : ""; });
+  ecTile(o);
+  var html = "";
+  if(!o.on) html = '<p class="muted" style="margin:0">Connecte l\'ENT ONE de l\'école (le même compte que l\'appli ONE Pocket) pour retrouver ici le carnet de liaison, le cahier de textes, les actualités et la messagerie.</p>';
+  else if(ecTab === "msgs"){
+    var m = o.msgs || [];
+    html = m.length ? m.slice(0, 30).map(function(x){
+      return '<button type="button" class="mrow" data-onemsg="' + esc(x.id) + '">' + (x.lu ? esc(x.sujet || "(sans objet)") : "🔵 <b>" + esc(x.sujet || "(sans objet)") + "</b>") + (x.pj ? " 📎" : "")
+        + '<div class="muted" style="font-size:12px">' + esc([x.de, ecWhen(x.quand)].filter(Boolean).join(" · ")) + ' · <span style="color:var(--brand)">Lire ›</span></div></button>';
+    }).join("") : '<p class="muted" style="margin:0">' + (o.msgErr ? "⚠️ Messagerie indisponible : " + esc(o.msgErr) : "Aucun message.") + '</p>';
+  } else {
+    var f = (o.feed || []).filter(function(x){ return ecTab === "fil" || ecKind(x.type) === ecTab; });
+    html = f.length ? f.map(function(x){
+      var box = document.createElement("div"); box.appendChild(msgClean(x.html));
+      return '<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="muted" style="font-size:12px">' + esc(ecWhen(x.quand)) + '</div>'
+        + '<div>' + box.innerHTML + '</div>' + (x.apercu ? '<div class="muted" style="font-size:13px;margin-top:4px">' + esc(x.apercu.length > 300 ? x.apercu.slice(0, 300) + "…" : x.apercu) + '</div>' : '')
+        + (x.uri ? '<button type="button" class="btn btn-ghost btn-small" data-oneuri="' + esc(x.uri) + '" style="margin-top:6px">Ouvrir dans ONE ›</button>' : '') + '</div>';
+    }).join("") : '<p class="muted" style="margin:0">' + (o.feedErr ? "⚠️ Nouveautés indisponibles : " + esc(o.feedErr) : ecTab === "carnet" ? "Aucun mot dans le carnet de liaison récemment." : ecTab === "devoirs" ? "Rien de nouveau dans le cahier de textes." : "Rien de nouveau.") + '</p>';
+  }
+  $("ecList").innerHTML = html;
+  $("ecList").querySelectorAll("a").forEach(function(a){ a.addEventListener("click", function(ev){ ev.preventDefault(); }); });
+  $("ecList").querySelectorAll("[data-onemsg]").forEach(function(b){ b.addEventListener("click", function(){ msgOpen(b.dataset.onemsg, (o.msgs || []).filter(function(x){ return x.id === b.dataset.onemsg; })[0] || {}, "one"); }); });
+  $("ecList").querySelectorAll("[data-oneuri]").forEach(function(b){ b.addEventListener("click", function(){ window.Android.oneOpen(b.dataset.oneuri); }); });
+  var me = o.me || {};
+  $("ecTxt").textContent = !o.on ? "ONE n'est pas connecté." : ["🏫 ONE", me.ecole, (me.enfants || []).join(", "), o.err ? "⚠️ " + o.err : o.at ? "mis à jour " + new Date(o.at).toLocaleString("fr-FR", {weekday: "long", hour: "2-digit", minute: "2-digit"}) : ""].filter(Boolean).join(" · ");
+  $("ecCheck").classList.toggle("hidden", !o.on);
+}
+$("ecTabs").querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){ ecTab = b.dataset.et; ecRender(); }); });
+function oneCheckNow(btn){
+  btn.disabled = true; btn.dataset.t = btn.textContent; btn.textContent = "Vérification…";
+  window.__oneChecked = function(err){
+    btn.disabled = false; btn.textContent = btn.dataset.t;
+    var o = oneGet(), msg = err ? "ONE : " + err : "Nouveautés : " + (o.feedErr ? "indisponibles (" + o.feedErr + ")" : (o.feed || []).length + " lues") + "\nMessages : " + (o.msgErr ? "indisponibles (" + o.msgErr + ")" : (o.msgs || []).length + " lus");
+    alert(msg); ecRender(); oneSetRender();
+  };
+  window.Android.oneCheck();
+}
+$("ecCheck").addEventListener("click", function(){ oneCheckNow($("ecCheck")); });
+function oneSetRender(){
+  if(!$("oneSet")) return;
+  var o = oneGet(), me = o.me || {};
+  $("oneOff").classList.toggle("hidden", !!o.on); $("oneOn").classList.toggle("hidden", !o.on);
+  if(!$("oneUrl").value) $("oneUrl").value = o.url || "https://oneconnect.edifice.io";
+  $("oneNotif").checked = o.notif !== false;
+  $("oneState").textContent = o.on ? "✅ Connecté" + (me.nom ? " : " + me.nom : "") + ((me.enfants || []).length ? " · " + me.enfants.join(", ") : "") + (o.err ? " · ⚠️ " + o.err : "") : "Non connecté.";
+}
+$("oneGo").addEventListener("click", function(){
+  var u = $("oneUrl").value.trim(), l = $("oneLogin").value.trim(), p = $("onePwd").value;
+  if(!l || !p){ alert("Indique ton identifiant et ton mot de passe ONE."); return; }
+  if(!(window.Android && window.Android.oneConnect)){ alert("Disponible seulement dans l'appli."); return; }
+  $("oneGo").disabled = true; $("oneGo").textContent = "Connexion…";
+  window.__oneConnected = function(raw){
+    $("oneGo").disabled = false; $("oneGo").textContent = "Se connecter";
+    var r = {}; try{ r = JSON.parse(raw); }catch(e){ r = {ok: false, err: raw}; }
+    if(!r.ok){ alert("Connexion à ONE impossible : " + (r.err || "erreur inconnue")); return; }
+    $("onePwd").value = ""; oneSetRender();
+    alert("Connecté à ONE" + (r.nom ? " (" + r.nom + ")" : "") + ". Je récupère les nouveautés…");
+    oneCheckNow($("oneChk"));
+  };
+  window.Android.oneConnect(u, l, p);
+});
+$("oneChk").addEventListener("click", function(){ oneCheckNow($("oneChk")); });
+$("oneOut").addEventListener("click", function(){ if(!confirm("Se déconnecter de ONE ? Le mot de passe enregistré sera effacé.")) return; window.Android.oneLogout(); oneSetRender(); ecTile(); });
+$("oneNotif").addEventListener("change", function(){ window.Android.oneNotif($("oneNotif").checked); });
+setTimeout(function(){ try{ ecTile(); }catch(e){} }, 900);
 /* ---------- Lecture d'un message Skolengo ---------- */
 var msgCur = null;
-function msgOpen(id, meta){
+var msgSrc = "sko";
+function msgOpen(id, meta, src){
   if(msgCur !== id) $("msgText").value = "";
-  msgCur = id;
+  msgCur = id; msgSrc = src || "sko";
   $("msgReply").classList.add("hidden");
   $("msgSubj").textContent = meta.sujet || "Message";
   $("msgBody").innerHTML = '<div class="spinner" style="margin:24px auto"></div>';
   $("msgView").classList.add("show");
-  if(window.Android && window.Android.skoRead) window.Android.skoRead(id);
+  if(window.Android && window.Android.skoRead) (msgSrc === "one" ? window.Android.oneRead(id) : window.Android.skoRead(id));
   else $("msgBody").innerHTML = '<p class="muted">Lecture possible seulement dans l\'appli.</p>';
 }
 $("msgSend").addEventListener("click", function(){
   var t = $("msgText").value.trim();
   if(!t){ alert("Écris d'abord ta réponse."); return; }
-  if(!confirm("Envoyer cette réponse dans Skolengo ?\n\n« " + (t.length > 200 ? t.slice(0, 200) + "…" : t) + " »")) return;
+  if(!confirm("Envoyer cette réponse dans " + (msgSrc === "one" ? "ONE" : "Skolengo") + " ?\n\n« " + (t.length > 200 ? t.slice(0, 200) + "…" : t) + " »")) return;
   $("msgSend").disabled = true; $("msgSend").textContent = "Envoi…";
-  window.Android.skoReply(msgCur, t);
+  if(msgSrc === "one") window.Android.oneReply(msgCur, t); else window.Android.skoReply(msgCur, t);
 });
 window.__skoReplied = function(id, err){
   $("msgSend").disabled = false; $("msgSend").textContent = "✉️ Envoyer la réponse";
   if(err){ alert("Réponse non envoyée : " + err); return; }
   $("msgText").value = "";
   alert("Réponse envoyée.");
-  if(id === msgCur && window.Android.skoRead) window.Android.skoRead(id);   // recharge la conversation avec la réponse
+  if(id === msgCur && window.Android.skoRead) (msgSrc === "one" ? window.Android.oneRead(id) : window.Android.skoRead(id));   // recharge la conversation avec la réponse
 };
 /* Le texte vient de l'extérieur : on ne garde que la mise en forme simple, sans attribut, sans script ni image distante. */
 function msgClean(html){
@@ -2174,7 +2302,8 @@ window.__skoRead = function(raw){
   var body = $("msgBody"); body.innerHTML = "";
   if(!r.ok){ body.innerHTML = '<p class="alert alert-err">Message impossible à ouvrir : ' + esc(r.err || "erreur inconnue") + '</p>'; return; }
   $("msgReply").classList.toggle("hidden", !r.reply);
-  try{ var skm = skoGet(); if(skm && skm.on){ skoRenderMsgs(skm); colBadges(skm); } }catch(e){}
+  $("msgReplyNote").textContent = "La réponse part dans " + (msgSrc === "one" ? "ONE" : "Skolengo") + ", à ton nom, comme depuis l'appli officielle.";
+  try{ if(msgSrc === "one") ecRender(); else { var skm = skoGet(); if(skm && skm.on){ skoRenderMsgs(skm); colBadges(skm); } } }catch(e){}
   if(!(r.parts || []).length){ body.innerHTML = '<p class="muted">Ce message est vide.</p>'; return; }
   r.parts.forEach(function(p){
     var d = document.createElement("div"); d.className = "msgp";
@@ -2187,7 +2316,7 @@ window.__skoRead = function(raw){
         var b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost btn-small"; b.style.justifyContent = "flex-start";
         b.textContent = "📎 " + f.nom + (f.taille ? " (" + msgSize(f.taille) + ")" : "");
         b.addEventListener("click", function(){
-          var err = window.Android && window.Android.skoDownload ? window.Android.skoDownload(f.url, f.nom) : "indisponible ici";
+          var err = !(window.Android && window.Android.skoDownload) ? "indisponible ici" : msgSrc === "one" ? window.Android.oneDownload(f.url, f.nom) : window.Android.skoDownload(f.url, f.nom);
           alert(err ? "Pièce jointe impossible à télécharger : " + err : "Téléchargement lancé : « " + f.nom + " ». Tu la retrouveras dans les notifications et dans le dossier Téléchargements.");
         });
         pj.appendChild(b);

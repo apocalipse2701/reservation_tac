@@ -10,6 +10,13 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.27.0 — 06/12/2026
+
+- Nouvelle tuile **🏫 École** pour l'ENT **ONE** de l'école primaire (le même compte que l'appli ONE Pocket). Elle a quatre onglets : **Nouveautés** (tout le fil de l'école), **Carnet** (mots du carnet de liaison), **Cahier de textes** et **Messages**. Chaque nouveauté peut s'ouvrir dans ONE.
+- Messages ONE : lecture complète, pièces jointes, réponse à l'expéditeur après confirmation (même fenêtre que pour Skolengo).
+- Notification à chaque nouveauté, avec une vérification toutes les heures.
+- Réglages › **École (ONE)** : adresse de l'ENT (oneconnect.edifice.io par défaut), identifiant et mot de passe (gardé chiffré). Ne fonctionne pas avec les réseaux ONE qui passent par ÉduConnect.
+
 ## 3.26.0 — 06/12/2026
 
 - Réglages › Application › **Revenir à une version précédente** : liste les anciennes versions avec leurs nouveautés et guide le retour en arrière, étape par étape. 1) Sauvegarder les réglages dans un fichier. 2) Télécharger l'ancienne version dans « Téléchargements ». 3) Désinstaller la version actuelle. 4) Installer le fichier, puis restaurer la sauvegarde. Android interdit d'installer une version plus ancienne par-dessus une plus récente, d'où la désinstallation.

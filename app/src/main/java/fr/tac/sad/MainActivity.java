@@ -208,9 +208,10 @@ public class MainActivity extends Activity {
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else {
             String page = getIntent() != null ? getIntent().getStringExtra("page") : null;
-            web.loadUrl("file:///android_asset/index.html" + ("covoit".equals(page) ? "#covoit" : "cantine".equals(page) ? "#cantine" : "edt".equals(page) ? "#edt" : ""));
+            web.loadUrl("file:///android_asset/index.html" + ("covoit".equals(page) ? "#covoit" : "cantine".equals(page) ? "#cantine" : "edt".equals(page) ? "#edt" : "ecole".equals(page) ? "#ecole" : ""));
             if (Vault.has(this)) CantineWatch.schedule(this);
             if (Skolengo.state(this) != null) Skolengo.schedule(this);
+            if (One.on(this)) One.schedule(this);
             if (Vault.getSecret(this, "carpool") != null) Carpool.schedule(this);  // vérifications du covoiturage
             Updater.check(this, true); // recherche discrète d'une nouvelle version
             Holidays.refreshAsync(this, false); // dates des vacances scolaires (une fois par semaine)
@@ -264,7 +265,7 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         String pg = intent.getStringExtra("page");
-        if ("covoit".equals(pg) || "cantine".equals(pg) || "edt".equals(pg)) web.evaluateJavascript("location.hash='" + pg + "'", null);
+        if ("covoit".equals(pg) || "cantine".equals(pg) || "edt".equals(pg) || "ecole".equals(pg)) web.evaluateJavascript("location.hash='" + pg + "'", null);
     }
 
     @Override
@@ -934,6 +935,76 @@ public class MainActivity extends Activity {
                 final String js = "window.__skoRead && window.__skoRead(" + JSONObject.quote(Skolengo.readMessage(MainActivity.this, id)) + ")";
                 web.post(() -> web.evaluateJavascript(js, null));
             }).start();
+        }
+
+        /* ---------- ONE (école primaire) ---------- */
+        private void oneAsync(final String cb, final java.util.concurrent.Callable<String> job) {
+            new Thread(() -> {
+                String r;
+                try {
+                    r = job.call();
+                } catch (Exception e) {
+                    r = String.valueOf(e.getMessage());
+                }
+                final String js = "window." + cb + " && window." + cb + "(" + JSONObject.quote(r) + ")";
+                web.post(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
+        @JavascriptInterface
+        public String oneState() {
+            return One.state(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void oneConnect(final String url, final String login, final String pwd) {
+            oneAsync("__oneConnected", () -> One.connect(MainActivity.this, url, login, pwd));
+        }
+
+        @JavascriptInterface
+        public void oneCheck() {
+            oneAsync("__oneChecked", () -> One.check(MainActivity.this, false));
+        }
+
+        @JavascriptInterface
+        public void oneLogout() {
+            One.logout(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void oneNotif(boolean on) {
+            One.prefs(MainActivity.this).edit().putBoolean("notif", on).apply();
+        }
+
+        @JavascriptInterface
+        public void oneRead(final String id) {
+            oneAsync("__skoRead", () -> One.read(MainActivity.this, id));
+        }
+
+        @JavascriptInterface
+        public void oneReply(final String id, final String text) {
+            new Thread(() -> {
+                final String js = "window.__skoReplied && window.__skoReplied(" + JSONObject.quote(id) + "," + JSONObject.quote(One.reply(MainActivity.this, id, text)) + ")";
+                web.post(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
+        @JavascriptInterface
+        public String oneDownload(String url, String name) {
+            return One.download(MainActivity.this, url, name);
+        }
+
+        @JavascriptInterface
+        public void oneOpen(String uri) {
+            if (uri == null) return;
+            final String u = uri.startsWith("http") ? uri : One.base(MainActivity.this) + (uri.startsWith("/") ? "" : "/") + uri;
+            if (!u.startsWith(One.base(MainActivity.this))) return;
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)));
+                } catch (Exception ignored) {
+                }
+            });
         }
 
         @JavascriptInterface
