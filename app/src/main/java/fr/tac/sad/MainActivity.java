@@ -936,6 +936,14 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        @JavascriptInterface
+        public void skoReply(final String id, final String text) {
+            new Thread(() -> {
+                final String js = "window.__skoReplied && window.__skoReplied(" + JSONObject.quote(id) + "," + JSONObject.quote(Skolengo.reply(MainActivity.this, id, text)) + ")";
+                web.post(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
         /** Pièce jointe d'un message Skolengo → Téléchargements. Renvoie "" si lancé, sinon l'erreur. */
         @JavascriptInterface
         public String skoDownload(String url, String name) {

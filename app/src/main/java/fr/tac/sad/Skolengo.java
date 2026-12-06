@@ -1065,13 +1065,84 @@ public class Skolengo extends JobService {
                 }
             } catch (Exception ignored) {
             }
-            return new JSONObject().put("ok", true).put("id", id).put("parts", parts).put("diag", diag).toString();
+            // réponse autorisée ? (réglage de l'expéditeur dans Skolengo)
+            boolean reply = false;
+            try {
+                JSONObject cm = api(c, st, "/communications/" + enc(id) + "?fields%5Bcommunication%5D=subject,replyToSenderAllowed,replyToAllAllowed").optJSONObject("data");
+                JSONObject ca = cm == null ? null : cm.optJSONObject("attributes");
+                reply = ca != null && (ca.optBoolean("replyToSenderAllowed", false) || ca.optBoolean("replyToAllAllowed", false));
+            } catch (Exception e) {
+                if ("RECONNEXION".equals(e.getMessage())) throw e;
+            }
+            save(c, st);       // jetons éventuellement rafraîchis
+            markRead(c, id);   // Skolengo marque la conversation lue quand on l'ouvre ; on fait pareil dans la liste locale
+            return new JSONObject().put("ok", true).put("id", id).put("parts", parts).put("diag", diag).put("reply", reply).toString();
         } catch (Exception e) {
             try {
                 return new JSONObject().put("ok", false).put("id", id).put("err", "RECONNEXION".equals(e.getMessage()) ? "reconnecte Skolengo dans les réglages" : String.valueOf(e.getMessage())).toString();
             } catch (Exception ignored) {
                 return "{\"ok\":false}";
             }
+        }
+    }
+
+    private static void markRead(Context c, String id) {
+        try {
+            JSONArray m = new JSONArray(prefs(c).getString("sko_msgs", "[]"));
+            for (int i = 0; i < m.length(); i++) if (id.equals(m.getJSONObject(i).optString("id"))) m.getJSONObject(i).put("lu", true);
+            prefs(c).edit().putString("sko_msgs", m.toString()).apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Répond dans une conversation existante. Renvoie "" si c'est envoyé, sinon l'erreur. */
+    static synchronized String reply(Context c, String id, String text) {
+        try {
+            String t = text == null ? "" : text.trim();
+            if (t.isEmpty()) throw new IOException("message vide");
+            if (t.length() > 10000) throw new IOException("message trop long");
+            JSONObject st = state(c);
+            if (st == null) throw new IOException("Skolengo n'est pas connecté");
+            StringBuilder html = new StringBuilder();
+            for (String line : t.split("\n", -1))
+                html.append("<p>").append(line.isEmpty() ? "<br>" : line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")).append("</p>");
+            JSONObject body = new JSONObject().put("data", new JSONObject().put("type", "participation")
+                    .put("attributes", new JSONObject().put("content", html.toString()))
+                    .put("relationships", new JSONObject().put("communication", new JSONObject().put("data", new JSONObject().put("type", "communication").put("id", id)))));
+            for (int attempt = 0; attempt < 2; attempt++) {
+                HttpURLConnection h = open(BASE + "/participations");
+                h.setRequestMethod("POST");
+                h.setDoOutput(true);
+                h.setRequestProperty("Content-Type", "application/vnd.api+json");
+                h.setRequestProperty("Authorization", "Bearer " + access(c, st));
+                JSONObject school = st.getJSONObject("school");
+                h.setRequestProperty("X-Skolengo-Date-Format", "utc");
+                h.setRequestProperty("X-Skolengo-School-Id", school.optString("id"));
+                h.setRequestProperty("X-Skolengo-Ems-Code", school.optString("emsCode"));
+                try (java.io.OutputStream os = h.getOutputStream()) {
+                    os.write(body.toString().getBytes("UTF-8"));
+                }
+                int code = h.getResponseCode();
+                String resp = read(h);
+                if (code == 401 && attempt == 0) {
+                    st.getJSONObject("tokens").put("exp", 0);
+                    continue;
+                }
+                save(c, st);
+                if (code / 100 != 2) {
+                    String detail = "";
+                    try {
+                        JSONArray es = new JSONObject(resp).optJSONArray("errors");
+                        if (es != null && es.length() > 0) detail = " : " + es.getJSONObject(0).optString("title", es.getJSONObject(0).optString("detail"));
+                    } catch (Exception ignored) {
+                    }
+                    throw new IOException("Skolengo a répondu " + code + detail);
+                }
+                return "";
+            }
+            throw new IOException("reconnecte Skolengo dans les réglages");
+        } catch (Exception e) {
+            return String.valueOf(e.getMessage());
         }
     }
 
@@ -1092,6 +1163,7 @@ public class Skolengo extends JobService {
                     .setTitle(safe).setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, safe);
             dm.enqueue(rq);
+            save(c, st);
             return "";
         } catch (Exception e) {
             return String.valueOf(e.getMessage());

@@ -10,6 +10,12 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.25.0 — 06/12/2026
+
+- Messages : **répondre depuis l'appli**. Sous un message ouvert, une zone « Répondre » permet d'écrire puis d'envoyer, après confirmation. La réponse part dans Skolengo, à ton nom, et la conversation se recharge avec elle. La zone n'apparaît que si l'expéditeur autorise les réponses.
+- Un message ouvert dans l'appli est aussi marqué lu dans Skolengo (c'est Skolengo qui le fait à l'ouverture). La liste et la pastille de l'appli se mettent à jour tout de suite.
+- Correction : les jetons Skolengo rafraîchis pendant la lecture d'un message sont maintenant enregistrés, ce qui évite des reconnexions inutiles.
+
 ## 3.24.0 — 06/12/2026
 
 - Collège › Vie scolaire : nouvelle carte **Observations et punitions**. Elle affiche le résumé (observations positives, à améliorer, punitions et punitions à faire), puis les punitions (motif, date, échéance, travail demandé) et les observations (positives ou à améliorer, avec le professeur).

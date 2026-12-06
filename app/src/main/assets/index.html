@@ -752,6 +752,12 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
 <div class="overlay" id="msgView"><div class="sheet">
   <div class="shead"><button class="sback" type="button" data-back="msgView">‹ Retour</button><h3 id="msgSubj">Message</h3></div>
   <div id="msgBody"></div>
+  <div id="msgReply" class="hidden" style="margin-top:12px">
+    <label for="msgText" style="font-weight:700">Répondre</label>
+    <textarea id="msgText" rows="5" style="width:100%;margin-top:6px" placeholder="Bonjour, …"></textarea>
+    <button class="btn btn-primary" type="button" id="msgSend" style="margin-top:8px">✉️ Envoyer la réponse</button>
+    <p class="muted" style="font-size:12px;margin:6px 0 0">La réponse part dans Skolengo, à ton nom, comme depuis l'appli officielle.</p>
+  </div>
 </div></div>
 <div class="overlay" id="edtEdit"><div class="sheet">
   <div class="shead"><button class="sback" type="button" data-back="edtEdit">‹ Retour</button><h3>Emploi du temps</h3></div>
@@ -2108,13 +2114,29 @@ function skoRenderMsgs(sk){
 /* ---------- Lecture d'un message Skolengo ---------- */
 var msgCur = null;
 function msgOpen(id, meta){
+  if(msgCur !== id) $("msgText").value = "";
   msgCur = id;
+  $("msgReply").classList.add("hidden");
   $("msgSubj").textContent = meta.sujet || "Message";
   $("msgBody").innerHTML = '<div class="spinner" style="margin:24px auto"></div>';
   $("msgView").classList.add("show");
   if(window.Android && window.Android.skoRead) window.Android.skoRead(id);
   else $("msgBody").innerHTML = '<p class="muted">Lecture possible seulement dans l\'appli.</p>';
 }
+$("msgSend").addEventListener("click", function(){
+  var t = $("msgText").value.trim();
+  if(!t){ alert("Écris d'abord ta réponse."); return; }
+  if(!confirm("Envoyer cette réponse dans Skolengo ?\n\n« " + (t.length > 200 ? t.slice(0, 200) + "…" : t) + " »")) return;
+  $("msgSend").disabled = true; $("msgSend").textContent = "Envoi…";
+  window.Android.skoReply(msgCur, t);
+});
+window.__skoReplied = function(id, err){
+  $("msgSend").disabled = false; $("msgSend").textContent = "✉️ Envoyer la réponse";
+  if(err){ alert("Réponse non envoyée : " + err); return; }
+  $("msgText").value = "";
+  alert("Réponse envoyée.");
+  if(id === msgCur && window.Android.skoRead) window.Android.skoRead(id);   // recharge la conversation avec la réponse
+};
 /* Le texte vient de l'extérieur : on ne garde que la mise en forme simple, sans attribut, sans script ni image distante. */
 function msgClean(html){
   var doc = new DOMParser().parseFromString("<div>" + String(html || "") + "</div>", "text/html");
@@ -2146,6 +2168,8 @@ window.__skoRead = function(raw){
   if(!r || r.id !== msgCur) return;
   var body = $("msgBody"); body.innerHTML = "";
   if(!r.ok){ body.innerHTML = '<p class="alert alert-err">Message impossible à ouvrir : ' + esc(r.err || "erreur inconnue") + '</p>'; return; }
+  $("msgReply").classList.toggle("hidden", !r.reply);
+  try{ var skm = skoGet(); if(skm && skm.on){ skoRenderMsgs(skm); colBadges(skm); } }catch(e){}
   if(!(r.parts || []).length){ body.innerHTML = '<p class="muted">Ce message est vide.</p>'; return; }
   r.parts.forEach(function(p){
     var d = document.createElement("div"); d.className = "msgp";

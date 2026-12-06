@@ -88,7 +88,7 @@ Les identifiants et mots de passe restent sur le téléphone, chiffrés par Andr
 - **Emploi du temps réel** : les cours des 14 prochains jours (salle, professeur) remplacent la saisie à la main.
 - **Sortie plus tôt** : notification quand le dernier cours d'un jour est annulé ; le covoiturage propose la nouvelle heure sans la changer tout seul.
 - **Devoirs** : sous les cours du jour où ils sont à rendre, avec un rappel le soir pour le lendemain.
-- **Messages du collège** : notification des nouveaux messages de la messagerie Skolengo, liste des derniers messages ; touche un message pour le lire en entier et télécharger ses pièces jointes.
+- **Messages du collège** : notification des nouveaux messages de la messagerie Skolengo, liste des derniers messages ; touche un message pour le lire en entier, télécharger ses pièces jointes et y répondre.
 - **Notes** : notification à chaque nouvelle note, avec la moyenne de la matière ; dernières notes et moyenne générale dans la page Collège (onglet Notes).
 - **Vie scolaire** : absences, retards, observations (positives ou à améliorer) et punitions, avec une alerte à chaque nouveauté.
 - **Technique** : connexion OpenID Connect propre à l'établissement, puis l'API de l'appli mobile Skolengo (`api.skolengo.com/api/v1/bff-sko-app`, non officielle, décrite par le projet libre `scolengo-api`). Lecture seule.
