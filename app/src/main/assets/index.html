@@ -788,6 +788,10 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
   <button class="btn btn-ghost" id="kPickNew" type="button" style="margin-top:10px">➕ Ajouter une personne</button>
 </div></div>
 
+<div class="overlay" id="wordView"><div class="sheet">
+  <div class="shead"><button class="sback" type="button" data-back="wordView">‹ Retour</button><h3 id="wordTitle">Carnet de liaison</h3></div>
+  <div id="wordBody"></div>
+</div></div>
 <div class="overlay" id="oldView"><div class="sheet">
   <div class="shead"><button class="sback" type="button" data-back="oldView">‹ Retour</button><h3>Version précédente</h3></div>
   <div id="oldBody"></div>
@@ -2065,7 +2069,8 @@ function colPanels(sk){
   hw.forEach(function(h){
     if(h.d !== last){ last = h.d; var p = h.d.split("-");
       html += '<div style="margin:12px 0 4px;font-weight:800">' + esc(new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"})) + '</div>'; }
-    html += '<div style="padding:8px 10px;border-radius:12px;background:rgba(0,0,0,.04);margin-bottom:6px' + (h.fait ? ";opacity:.55" : "") + '"><b>' + esc(h.t || "Devoir") + '</b>' + (h.fait ? " ✅" : "")
+    var sc = subjStyle(h.t);
+    html += '<div style="padding:8px 10px;border-radius:12px;background:' + sc.bg + ';border:1.5px solid ' + sc.edge + ';margin-bottom:6px' + (h.fait ? ";opacity:.55" : "") + '"><b style="color:' + sc.ink + '">● ' + esc(h.t || "Devoir") + '</b>' + (h.fait ? " ✅" : "")
       + (h.titre ? '<div>' + esc(h.titre) + '</div>' : '') + (h.txt && h.txt !== h.titre ? '<div class="muted" style="font-size:13px">' + esc(h.txt) + '</div>' : '') + '</div>';
   });
   $("skoHwAll").innerHTML = html || '<p class="muted" style="margin:0">' + (sk.hwErr ? "⚠️ Devoirs non lus : " + esc(sk.hwErr) : "Aucun devoir dans les 14 prochains jours. 🎉") + '</p>';
@@ -2159,19 +2164,27 @@ function skoRenderMsgs(sk){
 }
 /* ---------- École (ONE) ---------- */
 var ecTab = "fil";
+/* Une couleur stable par matière (même nom → même couleur), lisible en clair comme en sombre */
+var SUBJ_HUES = {"francais": 0, "français": 0, "mathematiques": 215, "mathématiques": 215, "maths": 215, "anglais": 280, "histoire": 30, "geographie": 30, "géographie": 30, "sciences": 130, "musique": 320, "arts": 340, "sport": 175, "eps": 175};
+function subjHue(name){
+  var n = (name || "").toLowerCase().trim(), k;
+  for(k in SUBJ_HUES) if(n.indexOf(k) === 0) return SUBJ_HUES[k];
+  var h = 0; for(var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) % 360; return h;
+}
+function subjStyle(name){ var h = subjHue(name); return {bg: "hsla(" + h + ",75%,55%,.14)", edge: "hsl(" + h + ",65%,50%)", ink: "hsl(" + h + ",70%,42%)"}; }
 function oneGet(){ try{ return JSON.parse(window.Android && window.Android.oneState ? window.Android.oneState() : "{}"); }catch(e){ return {}; } }
 function ecKind(t){ t = (t || "").toUpperCase(); return t.indexOf("SCHOOLBOOK") >= 0 ? "carnet" : (t.indexOf("HOMEWORK") >= 0 || t.indexOf("DIARY") >= 0) ? "devoirs" : "autre"; }
 function ecWhen(ms){ return ms ? new Date(ms).toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"}) : ""; }
 function ecCounts(o){
   var wk = Date.now() - 7 * 864e5, f = o.feed || [];
-  return {fil: f.filter(function(x){ return x.quand >= wk; }).length, carnet: f.filter(function(x){ return ecKind(x.type) === "carnet" && x.quand >= wk; }).length,
+  return {fil: f.filter(function(x){ return x.quand >= wk; }).length, carnet: (o.words || []).length ? o.words.filter(function(w){ return !w.signe && w.aSigner; }).length : f.filter(function(x){ return ecKind(x.type) === "carnet" && x.quand >= wk; }).length,
     devoirs: (o.hw || []).length ? (o.hw || []).filter(function(x){ var t = skoKey(new Date()), l = new Date(); l.setDate(l.getDate() + 7); return x.d >= t && x.d <= skoKey(l); }).length : f.filter(function(x){ return ecKind(x.type) === "devoirs" && x.quand >= wk; }).length, msgs: (o.msgs || []).filter(function(x){ return !x.lu; }).length};
 }
 function ecTile(o){
   o = o || oneGet(); var t = $("tileEcole"); if(!t) return;
   if(!o.on){ t.textContent = "Carnet de liaison, cahier de textes, messages (ONE)"; return; }
   var c = ecCounts(o), parts = [];
-  if(c.carnet) parts.push(c.carnet + " mot" + (c.carnet > 1 ? "s" : "") + " du carnet");
+  if(c.carnet) parts.push(c.carnet + " mot" + (c.carnet > 1 ? "s" : "") + ((o.words || []).length ? " à signer" : " du carnet"));
   if(c.devoirs) parts.push(c.devoirs + " cahier de textes");
   if(c.msgs) parts.push(c.msgs + " message" + (c.msgs > 1 ? "s" : "") + " non lu" + (c.msgs > 1 ? "s" : ""));
   t.textContent = parts.length ? parts.join(" · ") : "Rien de nouveau cette semaine";
@@ -2188,6 +2201,15 @@ function ecRender(){
       return '<button type="button" class="mrow" data-onemsg="' + esc(x.id) + '">' + (x.lu ? esc(x.sujet || "(sans objet)") : "🔵 <b>" + esc(x.sujet || "(sans objet)") + "</b>") + (x.pj ? " 📎" : "")
         + '<div class="muted" style="font-size:12px">' + esc([x.de, ecWhen(x.quand)].filter(Boolean).join(" · ")) + ' · <span style="color:var(--brand)">Lire ›</span></div></button>';
     }).join("") : '<p class="muted" style="margin:0">' + (o.msgErr ? "⚠️ Messagerie indisponible : " + esc(o.msgErr) : "Aucun message.") + '</p>';
+  } else if(ecTab === "carnet" && (o.words || []).length){
+    var kidsN = {}; o.words.forEach(function(w){ kidsN[w.enfant] = 1; });
+    var several = Object.keys(kidsN).length > 1;
+    html = o.words.map(function(w, i){
+      var when = w.d ? new Date(w.d.replace(" ", "T")) : null;
+      return '<button type="button" class="mrow" data-word="' + i + '">' + (w.signe || !w.aSigner ? "" : "✍️ ") + (w.signe ? esc(w.titre || "(sans titre)") : "<b>" + esc(w.titre || "(sans titre)") + "</b>")
+        + '<div class="muted" style="font-size:12px">' + esc([several ? w.enfant : "", w.de, w.cat, when && !isNaN(when) ? when.toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"}) : ""].filter(Boolean).join(" · "))
+        + (w.signe ? " · ✅ signé" : w.aSigner ? ' · <span style="color:var(--danger)">à signer</span>' : "") + ' · <span style="color:var(--brand)">Lire ›</span></div></button>';
+    }).join("");
   } else if(ecTab === "devoirs" && (o.hw || []).length){
     // cahier de textes lu directement dans ONE, jour par jour (à venir d'abord, puis les jours passés)
     var today = skoKey(new Date()), hw = o.hw.slice(), fut = hw.filter(function(x){ return x.d >= today; }).sort(function(a, b){ return a.d.localeCompare(b.d); }), past = hw.filter(function(x){ return x.d < today; });
@@ -2196,7 +2218,8 @@ function ecRender(){
         var rel = x.d === skoKey(new Date()) ? "Aujourd'hui · " : x.d === skoKey(tm) ? "Demain · " : "";
         h += '<div style="margin:14px 0 6px;font-weight:800;font-size:16px">' + esc(rel + dt.toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long"})) + '</div>'; }
       var box = document.createElement("div"); box.appendChild(msgClean(x.html));
-      h += '<div style="padding:10px 12px;border-radius:14px;background:var(--soft);margin-bottom:8px">' + (x.titre ? '<div style="font-weight:800;color:var(--brand);margin-bottom:2px">' + esc(x.titre) + '</div>' : '') + '<div class="mc" style="font-size:15px;line-height:1.5">' + box.innerHTML + '</div></div>';
+      var sc = subjStyle(x.titre);
+      h += '<div style="padding:10px 12px;border-radius:14px;background:' + sc.bg + ';border:1.5px solid ' + sc.edge + ';margin-bottom:8px">' + (x.titre ? '<div style="font-weight:800;color:' + sc.ink + ';margin-bottom:2px">● ' + esc(x.titre) + '</div>' : '') + '<div class="mc" style="font-size:15px;line-height:1.5">' + box.innerHTML + '</div></div>';
     }); return h; };
     html = (fut.length ? '<div style="font-weight:800;color:var(--brand)">À venir</div>' + day(fut) : '<p class="muted" style="margin:0">Rien de prévu dans les prochains jours.</p>')
       + (past.length ? '<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Jours précédents (' + past.length + ')</summary>' + day(past.slice(0, 40)) + '</details>' : '');
@@ -2206,12 +2229,13 @@ function ecRender(){
       var box = document.createElement("div"); box.appendChild(msgClean(x.html));
       return '<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="muted" style="font-size:12px">' + esc(ecWhen(x.quand)) + '</div>'
         + '<div>' + box.innerHTML + '</div>' + (x.apercu ? '<div class="muted" style="font-size:13px;margin-top:4px">' + esc(x.apercu.length > 300 ? x.apercu.slice(0, 300) + "…" : x.apercu) + '</div>' : '')
-        + (x.uri && ecTab !== "devoirs" ? '<button type="button" class="btn btn-ghost btn-small" data-oneuri="' + esc(x.uri) + '" style="margin-top:6px">Ouvrir ›</button>' : '') + '</div>';
-    }).join("") : '<p class="muted" style="margin:0">' + (o.feedErr ? "⚠️ Nouveautés indisponibles : " + esc(o.feedErr) : ecTab === "carnet" ? "Aucun mot dans le carnet de liaison récemment." : ecTab === "devoirs" ? "Rien de nouveau dans le cahier de textes." + (o.hwErr ? " (lecture directe impossible : " + esc(o.hwErr) + ")" : "") : "Rien de nouveau.") + '</p>'
-      + (ecTab === "carnet" ? '<button type="button" class="btn btn-ghost btn-small" data-oneuri="/schoolbook" style="margin-top:8px">📒 Ouvrir le carnet de liaison</button>' : '');
+        + (x.uri && ecTab === "fil" && ecKind(x.type) === "autre" ? '<button type="button" class="btn btn-ghost btn-small" data-oneuri="' + esc(x.uri) + '" style="margin-top:6px">Ouvrir ›</button>' : '') + '</div>';
+    }).join("") : '<p class="muted" style="margin:0">' + (o.feedErr ? "⚠️ Nouveautés indisponibles : " + esc(o.feedErr) : ecTab === "carnet" ? "Aucun mot dans le carnet de liaison." + (o.wordErr ? " (lecture directe impossible : " + esc(o.wordErr) + ")" : "") : ecTab === "devoirs" ? "Rien de nouveau dans le cahier de textes." + (o.hwErr ? " (lecture directe impossible : " + esc(o.hwErr) + ")" : "") : "Rien de nouveau.") + '</p>'
+;
   }
   $("ecList").innerHTML = html;
   $("ecList").querySelectorAll("a").forEach(function(a){ a.addEventListener("click", function(ev){ ev.preventDefault(); }); });
+  $("ecList").querySelectorAll("[data-word]").forEach(function(b){ b.addEventListener("click", function(){ wordOpen(o.words[+b.dataset.word]); }); });
   $("ecList").querySelectorAll("[data-onemsg]").forEach(function(b){ b.addEventListener("click", function(){ msgOpen(b.dataset.onemsg, (o.msgs || []).filter(function(x){ return x.id === b.dataset.onemsg; })[0] || {}, "one"); }); });
   $("ecList").querySelectorAll("[data-oneuri]").forEach(function(b){ b.addEventListener("click", function(){ window.Android.oneOpen(b.dataset.oneuri); }); });
   var me = o.me || {};
@@ -2219,6 +2243,27 @@ function ecRender(){
   $("ecCheck").classList.toggle("hidden", !o.on);
 }
 $("ecTabs").querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){ ecTab = b.dataset.et; ecRender(); }); });
+var wordCur = null;
+function wordOpen(w){
+  if(!w) return; wordCur = w;
+  $("wordTitle").textContent = w.titre || "Carnet de liaison";
+  var when = w.d ? new Date(w.d.replace(" ", "T")) : null, box = document.createElement("div");
+  box.appendChild(msgClean(w.html || ""));
+  $("wordBody").innerHTML = '<div class="muted" style="font-size:13px;margin-bottom:10px">' + esc(["📒 " + (w.enfant || ""), w.de, w.cat, when && !isNaN(when) ? when.toLocaleString("fr-FR", {weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"}) : ""].filter(Boolean).join(" · ")) + '</div>'
+    + '<div class="mc" style="font-size:15px;line-height:1.55">' + (w.html ? box.innerHTML : '<p class="muted">Ce mot n\'a pas de texte.</p>') + '</div>'
+    + (w.signe ? '<p style="margin-top:14px;font-weight:700;color:var(--brand)">✅ Mot signé</p>'
+      : w.aSigner ? '<button class="btn btn-primary" type="button" id="wordSign" style="margin-top:14px">✍️ Signer le mot (j\'ai lu)</button><p class="muted" style="font-size:12px;margin:6px 0 0">La signature est envoyée à l\'enseignant, comme dans ONE Pocket.</p>' : '');
+  $("wordView").classList.add("show");
+  if($("wordSign")) $("wordSign").addEventListener("click", function(){
+    if(!confirm("Signer ce mot du carnet de liaison de " + (w.enfant || "l'enfant") + " ?")) return;
+    $("wordSign").disabled = true; $("wordSign").textContent = "Signature…";
+    window.__oneSigned = function(err){
+      if(err){ $("wordSign").disabled = false; $("wordSign").textContent = "✍️ Signer le mot (j'ai lu)"; alert("Signature impossible : " + err); return; }
+      w.signe = true; wordOpen(w); ecRender();
+    };
+    window.Android.oneSign(String(w.id), w.enfantId);
+  });
+}
 function oneCheckNow(btn){
   btn.disabled = true; btn.dataset.t = btn.textContent; btn.textContent = "Vérification…";
   window.__oneChecked = function(err){

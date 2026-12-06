@@ -990,6 +990,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void oneSign(final String wordId, final String childId) {
+            oneAsync("__oneSigned", () -> One.sign(MainActivity.this, wordId, childId));
+        }
+
+        @JavascriptInterface
         public String oneDownload(String url, String name) {
             return One.download(MainActivity.this, url, name);
         }

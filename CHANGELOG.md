@@ -10,6 +10,13 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.28.0 — 06/12/2026
+
+- **Une couleur par matière** dans le cahier de textes de l'école et dans les devoirs du collège. Une matière garde toujours la même couleur (français, maths, anglais, histoire-géo, sciences… ont la leur), et chaque devoir est encadré de cette couleur.
+- École › **Carnet** : les mots du carnet de liaison s'affichent dans l'appli. La liste montre l'enfant, l'enseignant, la catégorie, la date, et « à signer » ou « ✅ signé ». Un mot s'ouvre en entier avec son texte. Le bouton **« ✍️ Signer le mot »** demande une confirmation avant d'envoyer la signature. La pastille compte les mots à signer.
+- Notification à chaque nouveau mot du carnet.
+- Plus aucun renvoi vers ONE pour le carnet et le cahier de textes.
+
 ## 3.27.2 — 06/12/2026
 
 - École › **Cahier de textes** : correction de la lecture. ONE range les jours du cahier dans une liste « data », que l'appli ne lisait pas, d'où le renvoi vers ONE. Format observé par l'intégration open source « ha-edifice ».

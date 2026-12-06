@@ -246,7 +246,7 @@ public class One extends JobService {
         }
         String name = (str(u, "firstName") + " " + str(u, "lastName")).trim();
         if (name.isEmpty()) name = str(u, "username");
-        JSONObject out = new JSONObject().put("nom", name).put("enfants", kids).put("ecole", u.optJSONArray("structureNames") == null ? "" : u.getJSONArray("structureNames").optString(0, ""));
+        JSONObject out = new JSONObject().put("uid", str(u, "userId")).put("nom", name).put("enfants", kids).put("ecole", u.optJSONArray("structureNames") == null ? "" : u.getJSONArray("structureNames").optString(0, ""));
         prefs(c).edit().putString("me", out.toString()).apply();
         return out;
     }
@@ -274,6 +274,7 @@ public class One extends JobService {
             o.put("feed", new JSONArray(p.getString("feed", "[]"))).put("feedErr", p.getString("feed_err", ""));
             o.put("msgs", new JSONArray(p.getString("msgs", "[]"))).put("msgErr", p.getString("msg_err", ""));
             o.put("hw", new JSONArray(p.getString("hw", "[]"))).put("hwErr", p.getString("hw_err", ""));
+            o.put("words", new JSONArray(p.getString("words", "[]"))).put("wordErr", p.getString("word_err", ""));
             return o.toString();
         } catch (Exception e) {
             return "{\"on\":false}";
@@ -298,6 +299,12 @@ public class One extends JobService {
             p.edit().remove("feed_err").apply();
         } catch (Exception e) {
             p.edit().putString("feed_err", String.valueOf(e.getMessage())).apply();
+        }
+        try {
+            words(c, notif, news);
+            p.edit().remove("word_err").apply();
+        } catch (Exception e) {
+            p.edit().putString("word_err", String.valueOf(e.getMessage())).apply();
         }
         try {
             homeworks(c);
@@ -357,6 +364,86 @@ public class One extends JobService {
             if (!first && !seen.has(n.optString("id"))) news.add(label(n.optString("type")) + " " + Notif.html(n.optString("html")).replaceAll("\\s+", " ").trim());
         }
         p.edit().putString("feed", out.toString()).putString("feed_seen", now.toString()).apply();
+    }
+
+    /** Carnet de liaison de chaque enfant (10 derniers mots) → words. */
+    private static void words(Context c, boolean tell, List<String> news) throws Exception {
+        JSONObject me = new JSONObject(prefs(c).getString("me", "{}"));
+        String uid = me.optString("uid");
+        if (uid.isEmpty()) throw new IOException("compte ONE inconnu");
+        Object o = api(c, "GET", "/directory/user/" + enc(uid) + "/children", null);
+        JSONArray structs = o instanceof JSONArray ? (JSONArray) o : new JSONArray();
+        java.util.LinkedHashMap<String, String> kids = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < structs.length(); i++) {
+            JSONArray ch = structs.optJSONObject(i) == null ? null : structs.getJSONObject(i).optJSONArray("children");
+            if (ch != null) for (int k = 0; k < ch.length(); k++) {
+                JSONObject x = ch.optJSONObject(k);
+                if (x != null && !str(x, "id").isEmpty() && !kids.containsKey(str(x, "id")))
+                    kids.put(str(x, "id"), str(x, "firstName").isEmpty() ? str(x, "displayName") : str(x, "firstName"));
+            }
+        }
+        List<JSONObject> out = new ArrayList<>();
+        for (java.util.Map.Entry<String, String> kid : kids.entrySet()) {
+            Object l;
+            try {
+                l = api(c, "GET", "/schoolbook/list/0/" + enc(kid.getKey()), null);
+            } catch (Exception e) {
+                if (String.valueOf(e.getMessage()).contains("404")) throw new IOException("pas de carnet de liaison sur ce réseau ONE");
+                throw e;
+            }
+            JSONArray ws = l instanceof JSONArray ? (JSONArray) l : new JSONArray();
+            for (int i = 0; i < ws.length(); i++) {
+                JSONObject w = ws.optJSONObject(i);
+                if (w == null || w.opt("id") == null) continue;
+                boolean signed = false;
+                JSONArray ack = w.optJSONArray("acknowledgments");
+                if (ack != null) for (int k = 0; k < ack.length(); k++)
+                    if (ack.optJSONObject(k) != null && uid.equals(str(ack.getJSONObject(k), "owner"))) signed = true;
+                String text = "";
+                for (String k : new String[]{"text", "content", "body", "message"}) if (text.isEmpty()) text = str(w, k);
+                out.add(new JSONObject().put("id", w.optString("id")).put("enfantId", kid.getKey()).put("enfant", kid.getValue())
+                        .put("titre", str(w, "title")).put("d", str(w, "sending_date")).put("de", str(w, "owner_name"))
+                        .put("cat", str(w, "category")).put("html", text).put("signe", signed)
+                        .put("aSigner", !w.has("acknowledgment") || w.optBoolean("acknowledgment", true)));
+            }
+        }
+        java.util.Collections.sort(out, (x, y) -> y.optString("d").compareTo(x.optString("d")));
+        JSONArray keep = new JSONArray(out);
+        SharedPreferences p = prefs(c);
+        JSONObject seen;
+        try {
+            seen = new JSONObject(p.getString("word_seen", "{}"));
+        } catch (Exception e) {
+            seen = new JSONObject();
+        }
+        boolean first = !p.contains("word_seen");
+        JSONObject now = new JSONObject();
+        for (JSONObject w : out) {
+            String key = w.optString("enfantId") + "/" + w.optString("id");
+            now.put(key, true);
+            if (!first && !seen.has(key)) news.add("📒 Carnet de " + w.optString("enfant") + " : " + w.optString("titre"));
+        }
+        p.edit().putString("words", keep.toString()).putString("word_seen", now.toString()).apply();
+    }
+
+    /** Signe un mot du carnet de liaison (« J'ai lu »). "" si c'est fait, sinon l'erreur. */
+    static synchronized String sign(Context c, String wordId, String childId) {
+        try {
+            String path = "/schoolbook/relation/acknowledge/" + enc(wordId) + "/" + enc(childId);
+            try {
+                api(c, "PUT", path, "{}");
+            } catch (Exception e) {
+                if (String.valueOf(e.getMessage()).startsWith("session")) throw e;
+                api(c, "POST", path, "{}");
+            }
+            JSONArray ws = new JSONArray(prefs(c).getString("words", "[]"));
+            for (int i = 0; i < ws.length(); i++)
+                if (wordId.equals(ws.getJSONObject(i).optString("id")) && childId.equals(ws.getJSONObject(i).optString("enfantId"))) ws.getJSONObject(i).put("signe", true);
+            prefs(c).edit().putString("words", ws.toString()).apply();
+            return "";
+        } catch (Exception e) {
+            return String.valueOf(e.getMessage());
+        }
     }
 
     /** Cahier(s) de textes : jours et séances (matière + texte HTML) → hw, du plus récent au plus ancien.
