@@ -73,7 +73,7 @@ public class Skolengo extends JobService {
         Vault.removeSecret(c, SECRET);
         prefs(c).edit().remove("sko_lessons").remove("sko_seen").remove("sko_at").remove("sko_err").remove("sko_hw").remove("sko_hw_err")
                 .remove("sko_msgs").remove("sko_msg_seen").remove("sko_msg_err").remove("sko_inbox").remove("sko_early").remove("sko_hw_told")
-                .remove("sko_notes").remove("sko_note_seen").remove("sko_note_err").remove("sko_abs").remove("sko_abs_seen").remove("sko_abs_err").remove("sko_period_fallback").apply();
+                .remove("sko_notes").remove("sko_moys").remove("sko_note_seen").remove("sko_note_err").remove("sko_abs").remove("sko_abs_seen").remove("sko_abs_err").remove("sko_period_fallback").apply();
         try {
             ((JobScheduler) c.getSystemService(JOB_SCHEDULER_SERVICE)).cancel(JOB_ID);
         } catch (Exception ignored) {
@@ -449,11 +449,12 @@ public class Skolengo extends JobService {
         JSONObject r = api(c, st, "/evaluation-services?filter%5Bstudent.id%5D=" + enc(sid) + "&filter%5Bperiod.id%5D=" + enc(pid)
                 + "&include=subject,evaluations,evaluations.evaluationResult&page%5Blimit%5D=50&page%5Boffset%5D=0");
         Map<String, JSONObject> inc = included(r);
-        JSONArray data = r.optJSONArray("data"), out = new JSONArray();
+        JSONArray data = r.optJSONArray("data"), out = new JSONArray(), moys = new JSONArray();
         SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE);
         day.setTimeZone(TimeZone.getTimeZone("Europe/Paris"));
         if (data != null) for (int i = 0; i < data.length(); i++) {
             JSONObject svc = data.getJSONObject(i), sa = svc.optJSONObject("attributes");
+            double sumN = 0, sumC = 0;   // moyenne de secours, calculée à partir des notes (sur 20, coefficients des devoirs)
             JSONObject subj = rel1(svc, "subject", inc);
             String subject = subj == null || subj.optJSONObject("attributes") == null ? "" : subj.getJSONObject("attributes").optString("label", "");
             double avg = sa == null || sa.isNull("studentAverage") ? Double.NaN : sa.optDouble("studentAverage", Double.NaN);
@@ -469,13 +470,24 @@ public class Skolengo extends JobService {
                 double mark = ra == null || ra.isNull("mark") ? Double.NaN : ra.optDouble("mark", Double.NaN);
                 String reason = ra == null ? "" : ra.optString("nonEvaluationReason", "");
                 if ("null".equals(reason)) reason = "";
+                double sc = ea.optDouble("scale", 20), ce = ea.isNull("coefficient") ? 1 : ea.optDouble("coefficient", 1);
+                if (!Double.isNaN(mark) && sc > 0 && ce > 0) {
+                    sumN += mark / sc * 20 * ce;
+                    sumC += ce;
+                }
                 Date dt = iso(ea.optString("dateTime"));
                 out.put(new JSONObject().put("id", ev.optString("id")).put("d", dt == null ? "" : day.format(dt)).put("t", subject)
                         .put("titre", ea.optString("title", "").equals("null") ? "" : ea.optString("title", ""))
                         .put("note", Double.isNaN(mark) ? reason : num(mark)).put("sur", num(ea.optDouble("scale", Double.NaN)))
                         .put("moyClasse", num(ea.isNull("average") ? Double.NaN : ea.optDouble("average", Double.NaN))).put("moy", num(avg)));
             }
+            double scaleS = sa == null ? 20 : sa.optDouble("scale", 20);
+            double moy20 = !Double.isNaN(avg) && scaleS > 0 ? avg / scaleS * 20 : sumC > 0 ? sumN / sumC : Double.NaN;
+            double coef = sa == null || sa.isNull("coefficient") ? 1 : sa.optDouble("coefficient", 1);
+            if (!Double.isNaN(moy20)) moys.put(new JSONObject().put("t", subject).put("moy", Math.round(moy20 * 100) / 100.0)
+                    .put("coef", coef).put("calc", Double.isNaN(avg)));
         }
+        prefs(c).edit().putString("sko_moys", moys.toString()).apply();
         JSONObject seen;
         try {
             seen = new JSONObject(prefs(c).getString("sko_note_seen", "{}"));
