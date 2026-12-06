@@ -428,7 +428,7 @@ public class Skolengo extends JobService {
             if (!t.isEmpty() && !"null".equals(t)) return t;
         }
         JSONObject ss = rel1(ev, "subSubject", inc);
-        return ss == null || ss.optJSONObject("attributes") == null ? "" : ss.getJSONObject("attributes").optString("label", "");
+        return ss == null || ss.optJSONObject("attributes") == null ? "" : ss.optJSONObject("attributes").optString("label", "");
     }
 
     private static String num(double v) {
