@@ -1,7 +1,6 @@
 package fr.tac.sad;
 
 import android.app.Notification;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.job.JobInfo;
@@ -660,17 +659,16 @@ public class Carpool extends JobService {
             if (cv != null) b.append(b.length() == 0 ? "" : " · ").append("🚗 ").append("?".equals(cv) ? "personne ⚠️" : cv);
             lines.add(lib.format(t.getTime()) + " : " + (b.length() == 0 ? "rien de prévu" : b));
         }
-        post(c, NOTIF_ID + 2, "Ta semaine (" + Perso.covKids(c) + ")", String.join("\n", lines));
+        post(c, NOTIF_ID + 2, "Ta semaine (" + Perso.covKids(c) + ")", android.text.TextUtils.join("\n", lines));
     }
 
     private static void post(Context c, int id, String title, String text) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        nm.createNotificationChannel(new NotificationChannel(CANAL, "Covoiturage", NotificationManager.IMPORTANCE_DEFAULT));
         PendingIntent pi = PendingIntent.getActivity(c, 7 + id - NOTIF_ID, new Intent(c, MainActivity.class).putExtra("page", id == NOTIF_ID + 2 ? "home" : "covoit"),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         try {
-            nm.notify(id, new Notification.Builder(c, CANAL).setSmallIcon(R.drawable.ic_notif).setContentTitle(title)
+            nm.notify(id, Notif.builder(c, CANAL, "Covoiturage", NotificationManager.IMPORTANCE_DEFAULT).setSmallIcon(R.drawable.ic_notif).setContentTitle(title)
                     .setContentText(text.split("\n")[0]).setStyle(new Notification.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(true).build());
         } catch (SecurityException ignored) {
         }
@@ -679,11 +677,10 @@ public class Carpool extends JobService {
     private static void notify(Context c, List<String> lines) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        nm.createNotificationChannel(new NotificationChannel(CANAL, "Covoiturage", NotificationManager.IMPORTANCE_DEFAULT));
         Intent open = new Intent(c, MainActivity.class).putExtra("page", "covoit");
         PendingIntent pi = PendingIntent.getActivity(c, 7, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        String text = String.join("\n", lines);
-        Notification n = new Notification.Builder(c, CANAL)
+        String text = android.text.TextUtils.join("\n", lines);
+        Notification n = Notif.builder(c, CANAL, "Covoiturage", NotificationManager.IMPORTANCE_DEFAULT)
                 .setSmallIcon(R.drawable.ic_notif)
                 .setContentTitle("Covoiturage pour " + Perso.covKids(c))
                 .setContentText(lines.size() == 1 ? lines.get(0) : lines.size() + " changements")

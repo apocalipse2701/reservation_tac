@@ -1,7 +1,6 @@
 package fr.tac.sad;
 
 import android.app.Notification;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.job.JobInfo;
@@ -888,12 +887,11 @@ public class Skolengo extends JobService {
     private static void post(Context c, int id, String title, List<String> lines, String page, String extra) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        nm.createNotificationChannel(new NotificationChannel(CANAL, "Cours annulés (Skolengo)", NotificationManager.IMPORTANCE_HIGH));
         PendingIntent pi = PendingIntent.getActivity(c, 11 + id - NOTIF_ID, new Intent(c, MainActivity.class).putExtra("page", page).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        String big = String.join("\n", lines) + (extra == null ? "" : "\n" + extra);
+        String big = android.text.TextUtils.join("\n", lines) + (extra == null ? "" : "\n" + extra);
         try {
-            nm.notify(id, new Notification.Builder(c, CANAL).setSmallIcon(R.drawable.ic_notif).setContentTitle(title).setContentText(lines.get(0))
+            nm.notify(id, Notif.builder(c, CANAL, "Cours annulés (Skolengo)", NotificationManager.IMPORTANCE_HIGH).setSmallIcon(R.drawable.ic_notif).setContentTitle(title).setContentText(lines.get(0))
                     .setStyle(new Notification.BigTextStyle().bigText(big)).setContentIntent(pi).setAutoCancel(true).build());
         } catch (SecurityException ignored) {
         }
@@ -902,16 +900,15 @@ public class Skolengo extends JobService {
     private static void notify(Context c, List<String> lines) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        nm.createNotificationChannel(new NotificationChannel(CANAL, "Cours annulés (Skolengo)", NotificationManager.IMPORTANCE_HIGH));
         PendingIntent pi = PendingIntent.getActivity(c, 11, new Intent(c, MainActivity.class).putExtra("page", "edt").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         String kid = Perso.get(c).optString("busKid", "");
         try {
-            nm.notify(NOTIF_ID, new Notification.Builder(c, CANAL)
+            nm.notify(NOTIF_ID, Notif.builder(c, CANAL, "Cours annulés (Skolengo)", NotificationManager.IMPORTANCE_HIGH)
                     .setSmallIcon(R.drawable.ic_notif)
                     .setContentTitle(lines.size() == 1 ? "Professeur absent" + (kid.isEmpty() ? "" : " — " + kid) : lines.size() + " cours annulés" + (kid.isEmpty() ? "" : " — " + kid))
                     .setContentText(lines.get(0))
-                    .setStyle(new Notification.BigTextStyle().bigText(String.join("\n", lines)))
+                    .setStyle(new Notification.BigTextStyle().bigText(android.text.TextUtils.join("\n", lines)))
                     .setContentIntent(pi)
                     .setAutoCancel(true)
                     .build());

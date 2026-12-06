@@ -13,10 +13,17 @@ android {
 
     defaultConfig {
         applicationId "fr.tac.sad"
-        minSdk 26
+        minSdk 23
         targetSdk 34
         versionCode runNumber
         versionName appVersion
+    }
+
+    // Android 6 minimum : la vérification « NewApi » bloque la compilation si une fonction plus récente est utilisée sans précaution
+    lint {
+        checkOnly 'NewApi'
+        abortOnError true
+        checkReleaseBuilds false
     }
 
     // Clé de signature fixe : indispensable pour que chaque mise à jour s'installe par-dessus la précédente

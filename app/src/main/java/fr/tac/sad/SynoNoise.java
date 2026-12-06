@@ -4,7 +4,6 @@ import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Arrays;
-import java.util.Base64;
 
 /**
  * Poignée de main « Noise_IK_25519_ChaChaPoly_BLAKE2b » utilisée par DSM 7.2+ à la connexion (paramètre ik_message)
@@ -130,13 +129,13 @@ final class SynoNoise {
 
     /** Base64 « cookie » de DSM : -_ à la place de +/, sans =. */
     static String b64(byte[] b) {
-        return Base64.getEncoder().encodeToString(b).replace('+', '-').replace('/', '_').replaceAll("=+$", "");
+        return android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP).replace('+', '-').replace('/', '_').replaceAll("=+$", "");
     }
 
     static byte[] unb64(String s) {
         String t = s.trim().replace('-', '+').replace('_', '/');
         while (t.length() % 4 != 0) t += "=";
-        return Base64.getDecoder().decode(t);
+        return android.util.Base64.decode(t, android.util.Base64.DEFAULT);
     }
 
     // ---------- BLAKE2b-512 ----------

@@ -81,7 +81,7 @@ public class CalendarWidget extends AppWidgetProvider {
         if (n.isEmpty()) return "Ma famille";
         java.util.List<String> l = new java.util.ArrayList<>(n);
         if (l.size() == 1) return l.get(0);
-        return String.join(", ", l.subList(0, l.size() - 1)) + " & " + l.get(l.size() - 1);
+        return android.text.TextUtils.join(", ", l.subList(0, l.size() - 1)) + " & " + l.get(l.size() - 1);
     }
 
     static int[] widgetIds(Context context) {

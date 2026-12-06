@@ -24,6 +24,8 @@ Elles peuvent être installées sur le même téléphone.
 2. Ouvre-le. Android demande d'**autoriser l'installation depuis cette source** : accepte.
 3. Si Play Protect affiche un avertissement, touche **Plus de détails**, puis **Installer quand même**. C'est normal pour une appli qui ne vient pas du Play Store.
 
+Il faut **Android 6 ou plus récent**. Sur un appareil ancien (Android 6 ou 7), mets d'abord à jour « Android System WebView » depuis le Play Store : l'appli affiche ses pages avec.
+
 Ensuite, l'appli **se met à jour toute seule** : au démarrage, elle propose chaque nouvelle version et ses nouveautés, et les réglages sont conservés.
 
 ## Premier réglage

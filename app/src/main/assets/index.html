@@ -62,7 +62,7 @@
   header h1{margin:0;font:700 24px/1.1 var(--disp);font-stretch:88%;letter-spacing:-.01em}
   header p{margin:3px 0 0;opacity:.85;font-size:13px}
   .hrow{display:flex;align-items:center;gap:12px}
-  .back{background:color-mix(in srgb,var(--brand-ink) 16%,transparent);color:var(--brand-ink);border:0;border-radius:14px;width:44px;height:44px;font-size:26px;line-height:1;cursor:pointer;flex:0 0 auto}
+  .back{background:rgba(255,255,255,.18);background:color-mix(in srgb,var(--brand-ink) 16%,transparent);color:var(--brand-ink);border:0;border-radius:14px;width:44px;height:44px;font-size:26px;line-height:1;cursor:pointer;flex:0 0 auto}
   #gear{font-size:21px}
 
   main{padding:16px 14px 120px;max-width:640px;margin:0 auto}
@@ -108,7 +108,7 @@
 
   .footer{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(transparent,var(--bg) 35%);padding:20px 14px calc(14px + env(safe-area-inset-bottom));z-index:6}
   .footer .inner{max-width:640px;margin:0 auto}
-  .overlay{position:fixed;inset:0;background:rgba(10,18,24,.5);display:none;align-items:flex-end;justify-content:center;z-index:20}
+  .overlay{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(10,18,24,.5);display:none;align-items:flex-end;justify-content:center;z-index:20}
   .overlay.show{display:flex}
   .overlay.pop{align-items:center;padding:24px;z-index:40}
   .popc{background:var(--card);color:var(--ink);border-radius:26px;padding:24px 20px 18px;width:100%;max-width:340px;text-align:center;box-shadow:var(--shadow);animation:popin .18s ease-out}
@@ -125,7 +125,7 @@
   .sum{font-size:15px}.sum dt{color:var(--muted);font-size:12px;margin-top:10px}.sum dd{margin:0}
   .spinner{width:34px;height:34px;border:4px solid var(--soft);border-top-color:var(--brand);border-radius:50%;animation:s .9s linear infinite;margin:0 auto}
   @keyframes s{to{transform:rotate(360deg)}}
-  .loading{display:none;position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 70%,transparent);z-index:30;align-items:center;justify-content:center}
+  .loading{display:none;position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(120,120,120,.35);background:color-mix(in srgb,var(--bg) 70%,transparent);z-index:30;align-items:center;justify-content:center}
   .loading.show{display:flex}
   .hidden{display:none!important}
   .done{text-align:center;padding:30px 10px}
@@ -208,7 +208,7 @@
   .calnav{border:0;background:var(--soft2);color:var(--brand2);font-size:26px;width:46px;height:42px;border-radius:14px;cursor:pointer}
   .calgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
   .calgrid .h{text-align:center;font-size:12px;color:var(--muted);font-weight:650}
-  .cell{aspect-ratio:1/1;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 17px var(--disp);border:2px solid transparent;background:transparent;color:var(--muted);padding:0;opacity:.6}
+  .cell{min-height:44px;aspect-ratio:1/1;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 17px var(--disp);border:2px solid transparent;background:transparent;color:var(--muted);padding:0;opacity:.6}
   .cell small{font:650 9.5px system-ui,sans-serif;line-height:1}
   .cell.s-ok,.cell.s-no,.cell.s-wait,.cell.s-abs,.cell.s-cxl{opacity:1}
   .cell.s-ok{background:var(--ok);color:#fff}

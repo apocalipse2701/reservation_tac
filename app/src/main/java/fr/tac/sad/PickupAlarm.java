@@ -3,7 +3,6 @@ package fr.tac.sad;
 import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.Notification;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
@@ -187,28 +186,46 @@ final class PickupAlarm {
     }
 
     static String channel(Context c, String lvl) {
-        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         String id = "doux".equals(lvl) ? CANAL + "_doux" : CANAL;   // normal et fort : même sonnerie d'alarme (fort monte le volume)
+        if (android.os.Build.VERSION.SDK_INT < 26) return id;          // Android 6-7 : son et vibration réglés sur la notification
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm.getNotificationChannel(id) != null) return id;
-        NotificationChannel ch;
+        android.app.NotificationChannel ch;
         if ("doux".equals(lvl)) {
-            ch = new NotificationChannel(id, "Réveil covoiturage (doux)", NotificationManager.IMPORTANCE_HIGH);
-            ch.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
-                    new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            ch = new android.app.NotificationChannel(id, "Réveil covoiturage (doux)", NotificationManager.IMPORTANCE_HIGH);
+            ch.setSound(sound(lvl), attrs(lvl));
             ch.enableVibration(true);
-            ch.setVibrationPattern(new long[]{0, 400, 200, 400});
+            ch.setVibrationPattern(vibe(lvl));
         } else {
-            ch = new NotificationChannel(id, "Réveil covoiturage", NotificationManager.IMPORTANCE_HIGH);
-            Uri snd = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-            if (snd == null) snd = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-            ch.setSound(snd, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            ch = new android.app.NotificationChannel(id, "Réveil covoiturage", NotificationManager.IMPORTANCE_HIGH);
+            ch.setSound(sound(lvl), attrs(lvl));
             ch.enableVibration(true);
-            ch.setVibrationPattern(new long[]{0, 800, 400, 800, 400, 800});
+            ch.setVibrationPattern(vibe(lvl));
             ch.setBypassDnd(true);
         }
         ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         nm.createNotificationChannel(ch);
         return id;
+    }
+
+    static Uri sound(String lvl) {
+        if ("doux".equals(lvl)) return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+        Uri snd = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+        return snd != null ? snd : RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+    }
+
+    static AudioAttributes attrs(String lvl) {
+        return new AudioAttributes.Builder().setUsage("doux".equals(lvl) ? AudioAttributes.USAGE_NOTIFICATION : AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+    }
+
+    static long[] vibe(String lvl) {
+        return "doux".equals(lvl) ? new long[]{0, 400, 200, 400} : new long[]{0, 800, 400, 800, 400, 800};
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Notification.Builder legacy(Context c, String lvl) {
+        return new Notification.Builder(c).setPriority(Notification.PRIORITY_MAX).setSound(sound(lvl), attrs(lvl)).setVibrate(vibe(lvl));
     }
 
     /** « fort » : volume d'alarme au maximum le temps du réveil, puis remis comme avant. */
@@ -259,7 +276,8 @@ final class PickupAlarm {
             PendingIntent fpi = PendingIntent.getActivity(c, 8, full, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Intent stop = new Intent(c, StopReceiver.class);
             PendingIntent spi = PendingIntent.getBroadcast(c, 9, stop, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            Notification.Builder nb = new Notification.Builder(c, canal)
+            Notification.Builder nb = android.os.Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, canal) : legacy(c, lvl);
+            nb
                     .setSmallIcon(R.drawable.ic_notif)
                     .setContentTitle(title)
                     .setContentText((n == 1 ? who + " sort à " : "Sortie du collège à ") + h + ("test".equals(day) ? " (essai)" : ""))
@@ -267,8 +285,8 @@ final class PickupAlarm {
                     .setVisibility(Notification.VISIBILITY_PUBLIC)
                     .setContentIntent(fpi)
                     .setAutoCancel(true)
-                    .setTimeoutAfter(5 * 60_000)
                     .addAction(new Notification.Action.Builder(null, "Arrêter", spi).build());
+            if (android.os.Build.VERSION.SDK_INT >= 26) nb.setTimeoutAfter(5 * 60_000);
             if (!"doux".equals(lvl)) nb.setFullScreenIntent(fpi, true);
             Notification note = nb.build();
             if (!"doux".equals(lvl)) note.flags |= Notification.FLAG_INSISTENT;   // la sonnerie se répète jusqu'à l'arrêt

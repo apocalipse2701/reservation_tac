@@ -58,6 +58,10 @@ jobs:
           done
           exit 1
 
+      - name: Vérifier la compatibilité Android 6 (lint NewApi)
+        run: |
+          gradle lintAdminDebug --no-daemon -q || { cat app/build/reports/lint-results-adminDebug.txt 2>/dev/null; grep -h -A3 "NewApi" app/build/reports/lint-results-adminDebug.xml 2>/dev/null | head -80; exit 1; }
+
       - name: Renommer
         run: |
           cp app/build/outputs/apk/simple/debug/app-simple-debug.apk GestionEnfants-sans-planning.apk

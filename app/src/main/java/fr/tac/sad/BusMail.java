@@ -1,7 +1,6 @@
 package fr.tac.sad;
 
 import android.app.Notification;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
@@ -261,13 +260,12 @@ public class BusMail {
     private static void notify(Context c, List<String> lines) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        nm.createNotificationChannel(new NotificationChannel(CANAL, "Bus", NotificationManager.IMPORTANCE_DEFAULT));
         PendingIntent pi = PendingIntent.getActivity(c, 9, new Intent(c, MainActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        nm.notify(NOTIF_ID, new Notification.Builder(c, CANAL)
+        nm.notify(NOTIF_ID, Notif.builder(c, CANAL, "Bus", NotificationManager.IMPORTANCE_DEFAULT)
                 .setSmallIcon(R.drawable.ic_notif)
                 .setContentTitle("Demande de bus")
                 .setContentText(lines.get(0))
-                .setStyle(new Notification.BigTextStyle().bigText(String.join("\n", lines)))
+                .setStyle(new Notification.BigTextStyle().bigText(android.text.TextUtils.join("\n", lines)))
                 .setContentIntent(pi)
                 .setAutoCancel(true)
                 .build());
