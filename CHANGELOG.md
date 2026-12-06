@@ -10,6 +10,11 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.20.1 — 06/12/2026
+
+- Notes : quand Skolengo répond « erreur 500 », l'appli réessaie autrement : autres formes de requête, pages de 20 notes, puis période précédente si la période en cours ne répond pas. Le nom de la période affichée (trimestre) apparaît à côté du titre « Notes ».
+- Message plus clair si le collège ne publie pas les notes dans Skolengo (« Notes indisponibles » au lieu de « Notes non lues »).
+
 ## 3.20.0 — 06/12/2026
 
 - Accueil : la tuile « Emploi du temps » devient **🎒 Collège**. Son sous-titre résume ce qui est nouveau (cours annulés, devoirs, messages non lus…).

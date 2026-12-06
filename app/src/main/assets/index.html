@@ -793,7 +793,7 @@ Mardi
   </div>
   <div data-cp="notes" class="hidden">
   <section class="card cat cat-vert" id="skoNoteCard">
-    <h2 style="margin-bottom:6px">📝 Notes</h2>
+    <h2 style="margin-bottom:6px">📝 Notes <small class="muted" id="skoNotePer" style="font-size:13px;font-weight:500"></small></h2>
     <div id="skoNotes"></div>
   </section>
   </div>
@@ -1717,7 +1717,7 @@ window.__skoChecked = function(json){
   alert("Emploi du temps lu : " + (st.lessons || []).length + " cours sur 14 jours, dont " + n + " annulé" + (n > 1 ? "s" : "") + "."
     + "\nDevoirs : " + (st.hwErr ? "non lus (" + st.hwErr + ")" : (st.hw || []).length + " à venir")
     + "\nMessages : " + (st.msgErr ? "non lus (" + st.msgErr + ")" : (st.msgs || []).length + " lus")
-    + "\nNotes : " + (st.noteErr ? "non lues (" + st.noteErr + ")" : (st.notes || []).filter(function(x){ return x.note; }).length + " cette période")
+    + "\nNotes : " + (st.noteErr ? "indisponibles (" + st.noteErr + ")" : (st.notes || []).filter(function(x){ return x.note; }).length + " cette période")
     + "\nVie scolaire : " + (st.absErr ? "non lue (" + st.absErr + ")" : (st.abs || []).length + " absence(s)/retard(s)"));
 };
 $("skOut").addEventListener("click", function(){ if(!confirm("Se déconnecter de Skolengo ? Tu ne seras plus prévenu des cours annulés.")) return; window.Android.skoLogout(); skRender(); });
@@ -1945,7 +1945,7 @@ function colPanels(sk){
   document.querySelectorAll("#edt [data-cp]").forEach(function(p){ p.classList.toggle("hidden", p.dataset.cp !== colTab); });
   skoRenderMsgs(sk);
   ["skoNoteCard", "skoAbsCard", "skoMsgCard"].forEach(function(id){ $(id).classList.remove("hidden"); });
-  if(!$("skoNotes").innerHTML) $("skoNotes").innerHTML = '<p class="muted" style="margin:0">' + (sk.noteErr ? "⚠️ Notes non lues : " + esc(sk.noteErr) : "Pas encore de note sur cette période.") + '</p>';
+  if(!$("skoNotes").innerHTML) $("skoNotes").innerHTML = '<p class="muted" style="margin:0">' + (sk.noteErr ? "⚠️ Notes indisponibles : " + esc(sk.noteErr) : "Pas encore de note sur cette période.") + '</p>';
   if(!$("skoAbs").innerHTML || !(sk.abs || []).length) $("skoAbs").innerHTML = '<p class="muted" style="margin:0">' + (sk.absErr ? "⚠️ Vie scolaire non lue : " + esc(sk.absErr) : "Aucune absence ni aucun retard ces 30 derniers jours. 👍") + '</p>';
   if(!$("skoMsgs").innerHTML) $("skoMsgs").innerHTML = '<p class="muted" style="margin:0">' + (sk.msgErr ? "⚠️ Messages non lus : " + esc(sk.msgErr) : "Aucun message.") + '</p>';
   // devoirs à venir, regroupés par jour
@@ -1969,10 +1969,11 @@ function skoRenderNotes(sk){
   mo.forEach(function(m){ var c = m.coef > 0 ? m.coef : 1; sm += m.moy * c; sc += c; });
   var gen = sc ? Math.round(sm / sc * 100) / 100 : null;
   $("skoNoteCard").classList.toggle("hidden", !n.length && gen === null);
+  $("skoNotePer").textContent = sk && sk.on && sk.notePeriod ? sk.notePeriod : "";
   var head = gen === null ? "" : '<div style="display:flex;align-items:baseline;gap:10px;padding:4px 0 10px;border-bottom:1px solid rgba(0,0,0,.08)"><span style="font-size:28px;font-weight:800">' + String(gen).replace(".", ",") + '</span><span class="muted">/20 · moyenne générale</span></div>'
     + '<details style="margin:6px 0 4px"><summary class="muted" style="cursor:pointer;font-size:13px">Moyennes par matière</summary>' + mo.slice().sort(function(a, b){ return b.moy - a.moy; }).map(function(m){
       return '<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:14px"><span>' + esc(m.t) + (m.coef && m.coef !== 1 ? ' <small class="muted">coef ' + String(m.coef).replace(".", ",") + '</small>' : '') + '</span><b>' + String(m.moy).replace(".", ",") + (m.calc ? '*' : '') + '</b></div>';
-    }).join("") + '<p class="muted" style="margin:6px 0 0;font-size:12px">Calculée par l\'appli à partir des moyennes de chaque matière et de leurs coefficients, sur la période en cours. Elle peut différer un peu de celle du bulletin.' + (mo.some(function(m){ return m.calc; }) ? " * moyenne recalculée à partir des notes." : "") + '</p></details>';
+    }).join("") + '<p class="muted" style="margin:6px 0 0;font-size:12px">Calculée par l\'appli à partir des moyennes de chaque matière et de leurs coefficients, sur la période affichée. Elle peut différer un peu de celle du bulletin.' + (mo.some(function(m){ return m.calc; }) ? " * moyenne recalculée à partir des notes." : "") + '</p></details>';
   $("skoNotes").innerHTML = head + n.slice(0, 8).map(function(x){
     var p = (x.d || "").split("-"), lib = x.d ? new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("fr-FR", {day: "numeric", month: "short"}) : "";
     var isNum = /^[0-9]/.test(x.note);

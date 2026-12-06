@@ -73,7 +73,7 @@ public class Skolengo extends JobService {
         Vault.removeSecret(c, SECRET);
         prefs(c).edit().remove("sko_lessons").remove("sko_seen").remove("sko_at").remove("sko_err").remove("sko_hw").remove("sko_hw_err")
                 .remove("sko_msgs").remove("sko_msg_seen").remove("sko_msg_err").remove("sko_inbox").remove("sko_early").remove("sko_hw_told")
-                .remove("sko_notes").remove("sko_moys").remove("sko_note_seen").remove("sko_note_err").remove("sko_abs").remove("sko_abs_seen").remove("sko_abs_err").remove("sko_period_fallback").apply();
+                .remove("sko_notes").remove("sko_moys").remove("sko_note_seen").remove("sko_note_err").remove("sko_abs").remove("sko_abs_seen").remove("sko_abs_err").remove("sko_period_fallback").remove("sko_note_period").apply();
         try {
             ((JobScheduler) c.getSystemService(JOB_SCHEDULER_SERVICE)).cancel(JOB_ID);
         } catch (Exception ignored) {
@@ -429,25 +429,85 @@ public class Skolengo extends JobService {
 
     /** Notes de la période en cours → sko_notes ; prévient des nouvelles. */
     private static void notes(Context c, JSONObject st, String sid, boolean tell) throws Exception {
-        String pid = "";
-        JSONObject es = api(c, st, "/evaluations-settings?filter%5Bstudent.id%5D=" + enc(sid) + "&include=periods&page%5Blimit%5D=20&page%5Boffset%5D=0");
+        // 1. Réglages des notes et périodes (plusieurs formes de requête : certains collèges renvoient 500 sur l'une)
+        String q = "/evaluations-settings?filter%5Bstudent.id%5D=" + enc(sid) + "&page%5Blimit%5D=20&page%5Boffset%5D=0";
+        JSONObject es = null;
+        Exception esErr = null;
+        for (String incl : new String[]{"&include=periods,skillsSetting,skillsSetting.skillAcquisitionColors", "&include=periods", ""}) {
+            try {
+                es = api(c, st, q + incl);
+                break;
+            } catch (Exception e) {
+                if ("RECONNEXION".equals(e.getMessage())) throw e;
+                esErr = e;
+            }
+        }
+        if (es == null) throw new IOException("réglages des notes : " + esErr.getMessage());
+        boolean details = true, skills = false;
+        JSONArray sd0 = es.optJSONArray("data");
+        if (sd0 != null && sd0.length() > 0 && sd0.optJSONObject(0) != null && sd0.getJSONObject(0).optJSONObject("attributes") != null) {
+            JSONObject sa0 = sd0.getJSONObject(0).getJSONObject("attributes");
+            details = sa0.optBoolean("evaluationsDetailsAvailable", true);
+            skills = sa0.optBoolean("skillsEnabled", false);
+        }
+        // périodes commencées, la plus récente d'abord ; la période en cours en tête
+        List<JSONObject> periods = new ArrayList<>();
         JSONArray in = es.optJSONArray("included");
-        String today = ymd(Calendar.getInstance()), lastStart = "";
+        String today = ymd(Calendar.getInstance());
         if (in != null) for (int i = 0; i < in.length(); i++) {
             JSONObject pr = in.getJSONObject(i), a = pr.optJSONObject("attributes");
             if (a == null || !"period".equalsIgnoreCase(pr.optString("type"))) continue;
-            String sd = a.optString("startDate", ""), ed = a.optString("endDate", "");
-            if (!sd.isEmpty() && sd.compareTo(today) <= 0 && (ed.isEmpty() || ed.compareTo(today) >= 0)) pid = pr.optString("id");
-            if (pid.isEmpty() && sd.compareTo(lastStart) > 0 && sd.compareTo(today) <= 0) {
-                lastStart = sd;
-                pid = "";
-                prefs(c).edit().putString("sko_period_fallback", pr.optString("id")).apply();
+            String sd = a.optString("startDate", "");
+            if (sd.isEmpty() || sd.compareTo(today) <= 0) periods.add(pr);
+        }
+        java.util.Collections.sort(periods, (x, y) -> y.optJSONObject("attributes").optString("startDate", "").compareTo(x.optJSONObject("attributes").optString("startDate", "")));
+        if (periods.isEmpty() && !prefs(c).getString("sko_period_fallback", "").isEmpty())
+            periods.add(new JSONObject().put("id", prefs(c).getString("sko_period_fallback", "")).put("attributes", new JSONObject()));
+        if (periods.isEmpty()) throw new IOException("aucune période de notes publiée par le collège");
+        // 2. Notes : période en cours puis précédentes, plusieurs formes de requête, pages de 20
+        String[] incs = {"subject,evaluations,evaluations.evaluationResult,evaluations.evaluationResult.subSkillsEvaluationResults,evaluations.evaluationResult.subSkillsEvaluationResults.subSkill,evaluations.subSkills,teachers",
+                "subject,evaluations,evaluations.evaluationResult", "subject,evaluations"};
+        JSONObject r = null;
+        Exception last = null;
+        String pid = "", plabel = "";
+        search:
+        for (int pi = 0; pi < Math.min(3, periods.size()); pi++) {
+            String id = periods.get(pi).optString("id");
+            for (String incl : incs) {
+                try {
+                    JSONObject all = null;
+                    for (int off = 0; off < 200; off += 20) {
+                        JSONObject part = api(c, st, "/evaluation-services?filter%5Bstudent.id%5D=" + enc(sid) + "&filter%5Bperiod.id%5D=" + enc(id)
+                                + "&include=" + incl + "&page%5Blimit%5D=20&page%5Boffset%5D=" + off);
+                        JSONArray pd = part.optJSONArray("data");
+                        if (all == null) all = part;
+                        else {
+                            if (pd != null) for (int k = 0; k < pd.length(); k++) all.getJSONArray("data").put(pd.get(k));
+                            JSONArray pinc = part.optJSONArray("included");
+                            if (pinc != null) {
+                                if (all.optJSONArray("included") == null) all.put("included", new JSONArray());
+                                for (int k = 0; k < pinc.length(); k++) all.getJSONArray("included").put(pinc.get(k));
+                            }
+                        }
+                        if (pd == null || pd.length() < 20) break;
+                    }
+                    r = all;
+                    pid = id;
+                    JSONObject pa = periods.get(pi).optJSONObject("attributes");
+                    plabel = pa == null ? "" : pa.optString("label", "");
+                    break search;
+                } catch (Exception e) {
+                    if ("RECONNEXION".equals(e.getMessage())) throw e;
+                    last = e;
+                }
             }
         }
-        if (pid.isEmpty()) pid = prefs(c).getString("sko_period_fallback", "");
-        if (pid.isEmpty()) throw new IOException("période de notes introuvable");
-        JSONObject r = api(c, st, "/evaluation-services?filter%5Bstudent.id%5D=" + enc(sid) + "&filter%5Bperiod.id%5D=" + enc(pid)
-                + "&include=subject,evaluations,evaluations.evaluationResult&page%5Blimit%5D=50&page%5Boffset%5D=0");
+        if (r == null) {
+            if (!details) throw new IOException("le collège ne publie pas le détail des notes dans Skolengo");
+            throw new IOException("Skolengo refuse la liste des notes" + (skills ? " (collège évalué par compétences ?)" : "")
+                    + " — " + (last == null ? "" : last.getMessage()) + ". Nouvel essai au prochain contrôle.");
+        }
+        prefs(c).edit().putString("sko_period_fallback", pid).putString("sko_note_period", plabel).apply();
         Map<String, JSONObject> inc = included(r);
         JSONArray data = r.optJSONArray("data"), out = new JSONArray(), moys = new JSONArray();
         SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.FRANCE);
