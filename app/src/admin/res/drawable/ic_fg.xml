@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icône admin : page de cahier de liaison (calendrier), les deux sœurs, pastille « c'est réglé » (zone sûre 66dp sur 108dp) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- page du calendrier -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M35,32 h38 a7,7 0 0 1 7,7 v36 a7,7 0 0 1 -7,7 h-38 a7,7 0 0 1 -7,-7 v-36 a7,7 0 0 1 7,-7 z" />
+    <path android:fillColor="#E8962E"
+        android:pathData="M35,32 h38 a7,7 0 0 1 7,7 v6 h-52 v-6 a7,7 0 0 1 7,-7 z" />
+    <!-- anneaux -->
+    <path android:fillColor="#11302A"
+        android:pathData="M40,27 h4 a1,1 0 0 1 1,1 v9 a1,1 0 0 1 -1,1 h-4 a1,1 0 0 1 -1,-1 v-9 a1,1 0 0 1 1,-1 z" />
+    <path android:fillColor="#11302A"
+        android:pathData="M64,27 h4 a1,1 0 0 1 1,1 v9 a1,1 0 0 1 -1,1 h-4 a1,1 0 0 1 -1,-1 v-9 a1,1 0 0 1 1,-1 z" />
+    <!-- les deux sœurs -->
+    <path android:fillColor="#0E8A6A" android:pathData="M38.5,56 a5.5,5.5 0 1 0 11,0 a5.5,5.5 0 1 0 -11,0 z" />
+    <path android:fillColor="#0E8A6A" android:pathData="M35,76 a9,9 0 0 1 18,0 v1 h-18 z" />
+    <path android:fillColor="#3D6FD6" android:pathData="M55.5,61 a4.5,4.5 0 1 0 9,0 a4.5,4.5 0 1 0 -9,0 z" />
+    <path android:fillColor="#3D6FD6" android:pathData="M52.5,76 a7.5,7.5 0 0 1 15,0 v1 h-15 z" />
+    <!-- bouclier ambre « administrateur » -->
+    <path android:fillColor="#FFFFFF" android:pathData="M76,62 l13,5 v8 c0,8 -6,13 -13,16 c-7,-3 -13,-8 -13,-16 v-8 z" />
+    <path android:fillColor="#EF9F27" android:pathData="M76,65.2 l10,3.8 v6 c0,6.2 -4.6,10.2 -10,12.6 c-5.4,-2.4 -10,-6.4 -10,-12.6 v-6 z" />
+    <path android:strokeColor="#412402" android:strokeWidth="2.6"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M71.5,76 l3,3 l6,-6.5" />
+</vector>

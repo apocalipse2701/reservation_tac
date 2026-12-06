@@ -49,7 +49,7 @@ Les identifiants et mots de passe restent sur le téléphone, chiffrés par Andr
 ### Accueil
 - Un résumé du jour : cantine, bus confirmés des 3 prochains jours, retour (qui va chercher les enfants), heures de cours.
 - Des tuiles pour aller à la Cantine, au Bus, au Covoiturage et à l'Emploi du temps.
-- Couleurs par rubrique, plusieurs thèmes au choix (clair ou sombre).
+- Couleurs par rubrique, plusieurs thèmes au choix (clair ou sombre), dont « Moderne » et « Moderne sombre ». L'APK administrateur a ses propres couleurs (ardoise et ambre), un bandeau « Mode administrateur » et une icône à bouclier.
 
 ### Bus
 - Le formulaire envoie exactement la même demande que le site officiel. Il se remplit tout seul avec le trajet habituel, et un écran de vérification s'affiche avant chaque envoi.

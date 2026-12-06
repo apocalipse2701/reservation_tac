@@ -32,8 +32,25 @@
     --brand:#46C99D; --brand-ink:#0B1A15; --soft:#1F3A31; --brand2:#F2B14E; --soft2:#3A2F1C; --brand3:#7FA6F5; --soft3:#22304A;
     --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px -14px rgba(0,0,0,.6);
   }
+  /* ---- Thème « Moderne » : plat, bleu nuit, bordures fines (clair ou sombre) ---- */
+  [data-theme="moderne"]{
+    --bg:#F4F6FA; --card:#FFFFFF; --field:#F1F4F8; --ink:#0E1B2C; --muted:#5B6778; --line:#E1E6EE;
+    --brand:#12355B; --brand-ink:#FFFFFF; --soft:#E4ECF6; --brand2:#B86E0E; --soft2:#FBEFD9; --brand3:#2F6FD0; --soft3:#E1EBFA;
+    --shadow:0 1px 2px rgba(14,27,44,.05);
+  }
+  [data-theme="moderne-sombre"]{
+    --bg:#0F141B; --card:#171E27; --field:#1D2530; --ink:#E8EDF3; --muted:#93A0B0; --line:#273140;
+    --brand:#7FB0F0; --brand-ink:#0B1626; --soft:#1C2B40; --brand2:#F2B14E; --soft2:#3A2F1C; --brand3:#7FB0F0; --soft3:#1C2B40;
+    --shadow:none;
+  }
+  /* ---- APK administrateur : ardoise et ambre, toujours ---- */
+  [data-theme="admin"]{
+    --bg:#1E1E1C; --card:#2C2C2A; --field:#343432; --ink:#F1EFE8; --muted:#B4B2A9; --line:#444441;
+    --brand:#EF9F27; --brand-ink:#2A1A04; --soft:#3E3423; --brand2:#FAC775; --soft2:#3E3423; --brand3:#85B7EB; --soft3:#24364A;
+    --shadow:none;
+  }
   :root{--danger:#C2283C;--danger-bg:#FBE3E6;--ok:#2E9D5B;--wait:#E9A23B;--disp:"Bricolage",system-ui,sans-serif}
-  [data-theme="ardoise"]{--danger:#FF7A8A;--danger-bg:#3A1F25}
+  [data-theme="ardoise"],[data-theme="moderne-sombre"],[data-theme="admin"]{--danger:#FF7A8A;--danger-bg:#3A1F25}
 
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -319,6 +336,34 @@
   .myph .av{box-shadow:none}
   .kday .pl{font-size:12.5px;color:var(--brand3);margin-top:5px;font-weight:600}
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  .msgp{padding:12px 0;border-bottom:1px solid var(--line)}
+  .msgp:last-child{border-bottom:0}
+  .msgp .mh{font-size:13px;color:var(--muted);margin-bottom:8px}
+  .msgp .mh b{color:var(--ink)}
+  .msgp .mc{font-size:15px;line-height:1.55;overflow-wrap:anywhere}
+  .msgp .mc p{margin:0 0 10px}
+  .msgp .pj{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+  button.mrow{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 0;color:inherit;font:inherit;cursor:pointer}
+  /* ---- Mise en page des thèmes Moderne et Admin : en-tête sobre, cartes plates à bordure fine ---- */
+  [data-theme^="moderne"] header,[data-theme="admin"] header{background:var(--bg);color:var(--ink);border-radius:0;box-shadow:0 1px 0 var(--line);padding:14px 16px 14px}
+  [data-theme^="moderne"] header .back,[data-theme="admin"] header .back{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px}
+  [data-theme^="moderne"] header p,[data-theme="admin"] header p{color:var(--muted);opacity:1}
+  [data-theme^="moderne"] .card,[data-theme="admin"] .card{border-radius:16px;border:1px solid var(--line);box-shadow:none}
+  [data-theme^="moderne"] .card.cat,[data-theme="admin"] .card.cat{background:var(--card);border:1px solid var(--line)}
+  [data-theme^="moderne"] .tile,[data-theme="admin"] .tile{background:var(--card)!important;border:1px solid var(--line)!important;border-radius:18px;box-shadow:none;min-height:116px}
+  [data-theme^="moderne"] .tile b,[data-theme="admin"] .tile b{color:var(--ink)!important}
+  [data-theme^="moderne"] .tile.wide,[data-theme="admin"] .tile.wide{min-height:0}
+  [data-theme^="moderne"] .tile[data-bg]::after,[data-theme="admin"] .tile[data-bg]::after{font-size:30px;opacity:1;top:14px;left:16px;right:auto}
+  [data-theme^="moderne"] .tile .ico,[data-theme="admin"] .tile .ico{background:var(--soft);font-size:24px;width:46px;height:46px;border-radius:12px}
+  [data-theme^="moderne"] .today,[data-theme="admin"] .today{border-radius:20px;box-shadow:none;border:1px solid var(--line)}
+  [data-theme="moderne"] .today{background:#12355B;border-color:#12355B;--ink:#FFFFFF;--muted:#B5C9E2;--line:rgba(255,255,255,.16);--card:#1A4270;--soft:rgba(255,255,255,.12);--field:rgba(255,255,255,.08);color:#fff}
+  [data-theme^="moderne"] .btn-primary,[data-theme="admin"] .btn-primary{border-radius:14px}
+  [data-theme^="moderne"] .popc,[data-theme^="moderne"] .sheet,[data-theme="admin"] .popc,[data-theme="admin"] .sheet{border:1px solid var(--line)}
+  [data-theme^="moderne"] .ctabs button,[data-theme="admin"] .ctabs button{background:var(--soft);color:var(--brand)}
+  [data-theme^="moderne"] .ctabs button.on,[data-theme="admin"] .ctabs button.on{background:var(--brand);color:var(--brand-ink)}
+  [data-theme^="moderne"] .helpcta,[data-theme="admin"] .helpcta{box-shadow:none;border:1px solid var(--line)}
+  .adminband{display:none}
+  [data-theme="admin"] .adminband{display:flex;align-items:center;gap:6px;margin:-14px -16px 12px;padding:6px 16px;background:#EF9F27;color:#412402;font-weight:700;font-size:13px}
 </style>
 <script>
 /* « LIGNE14 » → « Ligne 14 » (affichage seulement) */
@@ -369,12 +414,14 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
 (function(){
   var t = null;
   try{ t = window.Android ? window.Android.getPref("theme") : localStorage.getItem("theme"); t = t ? JSON.parse(t) : null; }catch(e){}
+  try{ if(window.Android && window.Android.isAdmin && window.Android.isAdmin()) t = "admin"; }catch(e){}
   document.documentElement.setAttribute("data-theme", t || "menthe");
 })();
 </script>
 </head>
 <body>
 <header>
+  <div class="adminband" role="status">🛡️ Mode administrateur</div>
   <div class="hrow">
     <button id="back" class="back hidden" type="button" aria-label="Retour">‹</button>
     <div style="flex:1;min-width:0"><h1 id="title">Gestion administrative enfants</h1>
@@ -386,6 +433,10 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
 <main id="home">
   <section class="today" id="today" aria-live="polite"></section>
   <div class="tiles">
+    <button class="tile wide hidden" type="button" data-go="admin" id="tileAdmin">
+      <span class="ico">🛡️</span>
+      <span><b>Administration</b><small>Personnes du covoiturage, réglages communs, dépannage</small></span>
+    </button>
     <button class="tile c-cantine" type="button" data-go="cantine" data-bg="🍽️">
       <span><b>Cantine</b><small id="tileCantine">Réserver les repas</small></span>
     </button>
@@ -408,7 +459,7 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
   <button class="helpcta" type="button" data-go="aide"><span>❓</span><span><b>Aide</b><small>Comment tout régler, étape par étape</small></span><span>›</span></button>
   <button class="helpcta" type="button" data-go="etat"><span>🩺</span><span><b>État de l'appli</b><small id="etatSum">Ce qui marche, ce qui coince</small></span><span>›</span></button>
   <section class="card cat cat-violet">
-    <h2>🎨 Couleurs de l'appli</h2>
+    <h2>🎨 Apparence de l'appli</h2>
     <div class="swatches" id="swatches"></div>
   </section>
   <section class="card cat cat-vert" id="busSetCard">
@@ -698,6 +749,10 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
   <button class="btn btn-ghost" id="kPickNew" type="button" style="margin-top:10px">➕ Ajouter une personne</button>
 </div></div>
 
+<div class="overlay" id="msgView"><div class="sheet">
+  <div class="shead"><button class="sback" type="button" data-back="msgView">‹ Retour</button><h3 id="msgSubj">Message</h3></div>
+  <div id="msgBody"></div>
+</div></div>
 <div class="overlay" id="edtEdit"><div class="sheet">
   <div class="shead"><button class="sback" type="button" data-back="edtEdit">‹ Retour</button><h3>Emploi du temps</h3></div>
   <p class="muted" style="margin:0 0 6px">Une ligne par cours, sous le nom du jour. Ajoute <b>[A]</b> ou <b>[B]</b> pour un cours d'une seule semaine.</p>
@@ -807,7 +862,7 @@ Mardi
   <section class="card cat cat-bleu" id="skoMsgCard">
     <h2 style="margin-bottom:6px">✉️ Messages du collège </h2>
     <div id="skoMsgs"></div>
-    <p class="muted" style="margin:8px 0 0;font-size:12px">Pour lire un message en entier ou répondre, ouvre l'appli Skolengo.</p>
+    <p class="muted" style="margin:8px 0 0;font-size:12px">Touche un message pour le lire en entier, avec ses pièces jointes. Pour répondre, ouvre l'appli Skolengo.</p>
   </section>
   </div>
   <section class="card" id="colSko" style="margin-top:4px">
@@ -1995,10 +2050,76 @@ function skoRenderMsgs(sk){
   $("skoMsgCard").classList.toggle("hidden", !m.length);
   $("skoMsgs").innerHTML = m.slice(0, 6).map(function(x){
     var when = x.quand ? new Date(x.quand).toLocaleDateString("fr-FR", {day: "numeric", month: "short"}) : "";
-    return '<div style="padding:6px 0;border-bottom:1px solid rgba(0,0,0,.06)">' + (x.lu ? "" : "🔵 ") + (x.lu ? esc(x.sujet || "(sans objet)") : "<b>" + esc(x.sujet || "(sans objet)") + "</b>")
-      + '<div class="muted" style="font-size:12px">' + esc([x.de, when].filter(Boolean).join(" · ")) + '</div></div>';
+    return '<button type="button" class="mrow" data-msg="' + esc(x.id) + '">' + (x.lu ? "" : "🔵 ") + (x.lu ? esc(x.sujet || "(sans objet)") : "<b>" + esc(x.sujet || "(sans objet)") + "</b>")
+      + '<div class="muted" style="font-size:12px">' + esc([x.de, when].filter(Boolean).join(" · ")) + ' · <span style="color:var(--brand)">Lire ›</span></div></button>';
   }).join("");
+  $("skoMsgs").querySelectorAll("[data-msg]").forEach(function(b){
+    b.addEventListener("click", function(){ msgOpen(b.dataset.msg, m.filter(function(x){ return x.id === b.dataset.msg; })[0] || {}); });
+  });
 }
+/* ---------- Lecture d'un message Skolengo ---------- */
+var msgCur = null;
+function msgOpen(id, meta){
+  msgCur = id;
+  $("msgSubj").textContent = meta.sujet || "Message";
+  $("msgBody").innerHTML = '<div class="spinner" style="margin:24px auto"></div>';
+  $("msgView").classList.add("show");
+  if(window.Android && window.Android.skoRead) window.Android.skoRead(id);
+  else $("msgBody").innerHTML = '<p class="muted">Lecture possible seulement dans l\'appli.</p>';
+}
+/* Le texte vient de l'extérieur : on ne garde que la mise en forme simple, sans attribut, sans script ni image distante. */
+function msgClean(html){
+  var doc = new DOMParser().parseFromString("<div>" + String(html || "") + "</div>", "text/html");
+  var KEEP = {P:1, BR:1, B:1, STRONG:1, I:1, EM:1, U:1, UL:1, OL:1, LI:1, DIV:1, SPAN:1, BLOCKQUOTE:1, H1:1, H2:1, H3:1, H4:1, TABLE:1, TBODY:1, TR:1, TD:1, TH:1};
+  function walk(n, out){
+    n.childNodes.forEach(function(c){
+      if(c.nodeType === 3){ out.appendChild(document.createTextNode(c.textContent)); return; }
+      if(c.nodeType !== 1) return;
+      var t = c.tagName;
+      if(/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|HEAD|TITLE|META|LINK|SVG|MATH|FORM|INPUT|BUTTON|TEXTAREA|SELECT|NOSCRIPT|TEMPLATE)$/.test(t)) return;
+      if(t === "A"){
+        var href = c.getAttribute("href") || "";
+        if(/^https?:\/\//i.test(href)){
+          var a = document.createElement("a"); a.href = href; a.textContent = c.textContent || href; a.rel = "noopener"; out.appendChild(a);
+        } else out.appendChild(document.createTextNode(c.textContent));
+        return;
+      }
+      if(t === "IMG"){ out.appendChild(document.createTextNode(c.getAttribute("alt") ? "[" + c.getAttribute("alt") + "]" : "")); return; }
+      var e = KEEP[t] ? document.createElement(t === "H1" || t === "H2" ? "H4" : t) : document.createDocumentFragment();
+      walk(c, e); out.appendChild(e);
+    });
+  }
+  var box = document.createElement("div"); walk(doc.body.firstChild || doc.body, box);
+  return box;
+}
+function msgSize(n){ return !n ? "" : n > 1048576 ? (Math.round(n / 104857.6) / 10).toString().replace(".", ",") + " Mo" : Math.max(1, Math.round(n / 1024)) + " ko"; }
+window.__skoRead = function(raw){
+  var r; try{ r = JSON.parse(raw); }catch(e){ r = {ok: false, err: "réponse illisible"}; }
+  if(!r || r.id !== msgCur) return;
+  var body = $("msgBody"); body.innerHTML = "";
+  if(!r.ok){ body.innerHTML = '<p class="alert alert-err">Message impossible à ouvrir : ' + esc(r.err || "erreur inconnue") + '</p>'; return; }
+  if(!(r.parts || []).length){ body.innerHTML = '<p class="muted">Ce message est vide.</p>'; return; }
+  r.parts.forEach(function(p){
+    var d = document.createElement("div"); d.className = "msgp";
+    var when = p.quand ? new Date(p.quand).toLocaleString("fr-FR", {weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"}) : "";
+    d.innerHTML = '<div class="mh"><b>' + esc(p.de || "Collège") + '</b>' + (when ? " · " + esc(when) : "") + '</div>';
+    var c = document.createElement("div"); c.className = "mc"; c.appendChild(msgClean(p.html)); d.appendChild(c);
+    if((p.pj || []).length){
+      var pj = document.createElement("div"); pj.className = "pj";
+      p.pj.forEach(function(f){
+        var b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost btn-small"; b.style.justifyContent = "flex-start";
+        b.textContent = "📎 " + f.nom + (f.taille ? " (" + msgSize(f.taille) + ")" : "");
+        b.addEventListener("click", function(){
+          var err = window.Android && window.Android.skoDownload ? window.Android.skoDownload(f.url, f.nom) : "indisponible ici";
+          alert(err ? "Pièce jointe impossible à télécharger : " + err : "Téléchargement lancé : « " + f.nom + " ». Tu la retrouveras dans les notifications et dans le dossier Téléchargements.");
+        });
+        pj.appendChild(b);
+      });
+      d.appendChild(pj);
+    }
+    body.appendChild(d);
+  });
+};
 function edtEditOpen(){
   var o = edtGet() || {};
   $("edtTxt").value = o.list && o.list.length ? edtText(o.list) : "";
@@ -2319,6 +2440,7 @@ window.__synoInspect = function(json){
 };
 
 try{ if(!(window.Android && window.Android.isAdmin && window.Android.isAdmin())) $("hlpAdmin").classList.add("hidden"); }catch(e){}
+try{ if(window.Android && window.Android.isAdmin && window.Android.isAdmin()) $("tileAdmin").classList.remove("hidden"); }catch(e){}
 if(window.Android && window.Android.isAdmin && window.Android.isAdmin()){
   $("adminCta").classList.remove("hidden");
   adCfgLoad();
@@ -2599,13 +2721,18 @@ var THEMES = [
   {id: "ocean", nom: "Océan", a: "#1C67B0", b: "#E9A23B", bar: "#1C67B0"},
   {id: "prune", nom: "Prune", a: "#7B3FA0", b: "#E0873A", bar: "#7B3FA0"},
   {id: "corail", nom: "Corail", a: "#D8465F", b: "#2E77C9", bar: "#D8465F"},
-  {id: "ardoise", nom: "Ardoise", a: "#1C2229", b: "#46C99D", bar: "#46C99D"}
+  {id: "ardoise", nom: "Ardoise", a: "#1C2229", b: "#46C99D", bar: "#46C99D"},
+  {id: "moderne", nom: "Moderne", a: "#12355B", b: "#F4F6FA", bar: "#F4F6FA", light: true},
+  {id: "moderne-sombre", nom: "Moderne sombre", a: "#0F141B", b: "#7FB0F0", bar: "#0F141B"}
 ];
+var ADMIN_THEME = {id: "admin", nom: "Admin", a: "#2C2C2A", b: "#EF9F27", bar: "#EF9F27"};
+function isAdminApp(){ try{ return !!(window.Android && window.Android.isAdmin && window.Android.isAdmin()); }catch(e){ return false; } }
 function applyTheme(id){
-  var t = THEMES.filter(function(x){ return x.id === id; })[0] || THEMES[0];
+  var t = isAdminApp() ? ADMIN_THEME : THEMES.filter(function(x){ return x.id === id; })[0] || THEMES[0];
   document.documentElement.setAttribute("data-theme", t.id);
   try{ if(window.Android && window.Android.setBarColor) window.Android.setBarColor(t.bar); }catch(e){}
   var box = $("swatches"); box.innerHTML = "";
+  if(isAdminApp()){ box.innerHTML = '<p class="muted" style="margin:0">L\'appli administrateur garde toujours ses couleurs ardoise et ambre, pour ne pas la confondre avec l\'appli normale.</p>'; return; }
   THEMES.forEach(function(x){
     var b = document.createElement("button");
     b.type = "button"; b.className = "swatch" + (x.id === t.id ? " on" : "");

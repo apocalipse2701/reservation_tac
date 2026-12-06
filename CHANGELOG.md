@@ -10,6 +10,12 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.21.0 — 06/12/2026
+
+- Apparence : deux nouveaux thèmes, **Moderne** (clair, bleu nuit, cartes plates) et **Moderne sombre**, à choisir dans Réglages › Apparence de l'appli. Les thèmes actuels restent disponibles et Menthe reste le thème par défaut.
+- APK administrateur reconnaissable au premier coup d'œil : couleurs ardoise et ambre, bandeau « 🛡️ Mode administrateur » sur toutes les pages, tuile « Administration » sur l'accueil, nom « Gestion enfants — Admin » et icône à bouclier ambre.
+- Collège › Messages : touche un message pour le lire en entier (tous les échanges de la conversation). Les pièces jointes se téléchargent dans « Téléchargements ».
+
 ## 3.20.2 — 06/12/2026
 
 - Vie scolaire : correction de l'erreur 500 de Skolengo. L'appli demandait 30 absences d'un coup alors que Skolengo en accepte 20 au maximum ; elle réessaie aussi sous d'autres formes. Même limite de 20 appliquée aux notes (3.20.1).

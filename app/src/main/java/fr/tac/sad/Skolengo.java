@@ -804,6 +804,69 @@ public class Skolengo extends JobService {
         if (tell && !news.isEmpty()) post(c, NOTIF_ID + 3, news.size() == 1 ? "Nouveau message du collège" : news.size() + " nouveaux messages du collège", news, "edt", null);
     }
 
+    /** Contenu complet d'une conversation : messages (HTML brut, nettoyé côté page), expéditeurs et pièces jointes. */
+    static synchronized String readMessage(Context c, String id) {
+        try {
+            JSONObject st = state(c);
+            if (st == null) throw new IOException("Skolengo n'est pas connecté");
+            JSONObject r = api(c, st, "/communications/" + enc(id) + "/participations?include=sender,sender.person,sender.technicalUser,attachments");
+            Map<String, JSONObject> inc = included(r);
+            JSONArray data = r.optJSONArray("data"), parts = new JSONArray();
+            if (data != null) for (int i = 0; i < data.length(); i++) {
+                JSONObject p = data.getJSONObject(i), a = p.optJSONObject("attributes");
+                if (a == null) continue;
+                String from = "";
+                JSONObject snd = rel1(p, "sender", inc);
+                if (snd != null) {
+                    JSONObject per = rel1(snd, "person", inc);
+                    JSONObject pe = per == null ? null : per.optJSONObject("attributes");
+                    if (pe != null) from = (pe.optString("title", "") + " " + pe.optString("firstName", "") + " " + pe.optString("lastName", "")).replace("null", "").trim().replaceAll("\\s+", " ");
+                    if (from.isEmpty() && snd.optJSONObject("attributes") != null) from = snd.getJSONObject("attributes").optString("label", "");
+                }
+                JSONArray pj = new JSONArray();
+                JSONObject rels = p.optJSONObject("relationships");
+                JSONArray at = rels == null || rels.optJSONObject("attachments") == null ? null : rels.getJSONObject("attachments").optJSONArray("data");
+                if (at != null) for (int j = 0; j < at.length(); j++) {
+                    JSONObject f = inc.get(at.getJSONObject(j).optString("type") + "/" + at.getJSONObject(j).optString("id"));
+                    JSONObject fa = f == null ? null : f.optJSONObject("attributes");
+                    if (fa == null || fa.optString("url", "").isEmpty()) continue;
+                    pj.put(new JSONObject().put("nom", fa.optString("name", "pièce jointe")).put("url", fa.optString("url")).put("taille", fa.optLong("size", 0)).put("type", fa.optString("mimeType", "")));
+                }
+                parts.put(new JSONObject().put("de", from).put("quand", a.optString("dateTime", "")).put("html", a.optString("content", "")).put("pj", pj));
+            }
+            return new JSONObject().put("ok", true).put("id", id).put("parts", parts).toString();
+        } catch (Exception e) {
+            try {
+                return new JSONObject().put("ok", false).put("id", id).put("err", "RECONNEXION".equals(e.getMessage()) ? "reconnecte Skolengo dans les réglages" : String.valueOf(e.getMessage())).toString();
+            } catch (Exception ignored) {
+                return "{\"ok\":false}";
+            }
+        }
+    }
+
+    /** Télécharge une pièce jointe dans « Téléchargements » (avec le jeton Skolengo), via le gestionnaire de téléchargements d'Android. */
+    static synchronized String download(Context c, String url, String name) {
+        try {
+            if (!url.startsWith("https://")) throw new IOException("adresse refusée");
+            JSONObject st = state(c);
+            if (st == null) throw new IOException("Skolengo n'est pas connecté");
+            String tok = access(c, st);
+            String safe = name.replaceAll("[\\\\/:*?\"<>|]", "_");
+            if (safe.isEmpty()) safe = "piece-jointe";
+            android.app.DownloadManager dm = (android.app.DownloadManager) c.getSystemService(Context.DOWNLOAD_SERVICE);
+            android.app.DownloadManager.Request rq = new android.app.DownloadManager.Request(android.net.Uri.parse(url))
+                    .addRequestHeader("Authorization", "Bearer " + tok)
+                    .addRequestHeader("X-Skolengo-School-Id", st.getJSONObject("school").optString("id"))
+                    .addRequestHeader("X-Skolengo-Ems-Code", st.getJSONObject("school").optString("emsCode"))
+                    .setTitle(safe).setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, safe);
+            dm.enqueue(rq);
+            return "";
+        } catch (Exception e) {
+            return String.valueOf(e.getMessage());
+        }
+    }
+
     private static void post(Context c, int id, String title, List<String> lines, String page, String extra) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;

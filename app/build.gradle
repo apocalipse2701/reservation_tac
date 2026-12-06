@@ -46,7 +46,7 @@ android {
         admin {
             dimension "version"
             applicationIdSuffix ".admin"
-            resValue "string", "app_name", "Gestion enfants (admin)"
+            resValue "string", "app_name", "Gestion enfants — Admin"
             buildConfigField "boolean", "PLANNING", "true"
             buildConfigField "boolean", "ADMIN", "true"
             buildConfigField "String", "APK_NAME", "\"GestionEnfants-admin.apk\""

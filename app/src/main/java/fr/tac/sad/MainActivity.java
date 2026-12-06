@@ -451,7 +451,20 @@ public class MainActivity extends Activity {
         public void setBarColor(final String hex) {
             runOnUiThread(() -> {
                 try {
-                    getWindow().setStatusBarColor(android.graphics.Color.parseColor(hex));
+                    int col = android.graphics.Color.parseColor(hex);
+                    getWindow().setStatusBarColor(col);
+                    // barre claire (thème Moderne) : icônes sombres pour rester lisibles
+                    double lum = (0.299 * android.graphics.Color.red(col) + 0.587 * android.graphics.Color.green(col) + 0.114 * android.graphics.Color.blue(col)) / 255;
+                    boolean light = lum > 0.7;
+                    if (android.os.Build.VERSION.SDK_INT >= 30) {
+                        android.view.WindowInsetsController wic = getWindow().getInsetsController();
+                        if (wic != null) wic.setSystemBarsAppearance(light ? android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS : 0,
+                                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
+                    } else {
+                        android.view.View dv = getWindow().getDecorView();
+                        int f = dv.getSystemUiVisibility();
+                        dv.setSystemUiVisibility(light ? f | android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : f & ~android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+                    }
                 } catch (Exception ignored) {
                 }
             });
@@ -911,6 +924,20 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "{}";
             }
+        }
+
+        @JavascriptInterface
+        public void skoRead(final String id) {
+            new Thread(() -> {
+                final String js = "window.__skoRead && window.__skoRead(" + JSONObject.quote(Skolengo.readMessage(MainActivity.this, id)) + ")";
+                web.post(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
+        /** Pièce jointe d'un message Skolengo → Téléchargements. Renvoie "" si lancé, sinon l'erreur. */
+        @JavascriptInterface
+        public String skoDownload(String url, String name) {
+            return Skolengo.download(MainActivity.this, url, name);
         }
 
         @JavascriptInterface
