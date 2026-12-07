@@ -1289,6 +1289,13 @@ public class MainActivity extends Activity {
             CalendarWidget.refreshAll(getApplicationContext());
         }
 
+        /** Reconnexion au portail famille sans rien afficher, avec l'identifiant et le mot de passe enregistrés. */
+        @JavascriptInterface
+        public void portalQuickLogin() {
+            runOnUiThread(() -> CantineWatch.headlessLogin(MainActivity.this, ok ->
+                    web.evaluateJavascript("window.__portalQuick && window.__portalQuick(" + ok + ")", null)));
+        }
+
         /** Ouvre l'écran de connexion au portail famille (cantine). */
         @JavascriptInterface
         public void portalLogin() {

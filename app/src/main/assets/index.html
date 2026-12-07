@@ -658,8 +658,9 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
   <div data-cp="resa">
   <section class="card hidden" id="cLogin">
     <h2>Connexion</h2>
-    <p class="muted">Connecte-toi une fois au portail famille. L'appli reprend la main dès que c'est fait.</p>
-    <button class="btn btn-primary" id="cLoginBtn" type="button">Se connecter</button>
+    <p class="muted" id="cLoginTxt">Connecte-toi une fois au portail famille. L'appli reprend la main dès que c'est fait.</p>
+    <button class="btn btn-primary hidden" id="cQuickBtn" type="button">🔄 Se reconnecter</button>
+    <button class="btn btn-ghost" id="cLoginBtn" type="button" style="margin-top:8px">Se connecter sur le portail</button>
   </section>
 
   <section id="cMain" class="hidden">
@@ -694,7 +695,6 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
         <button class="btn btn-primary btn-small" id="cbNext" type="button">⭐ Préparer le mois prochain</button>
       </div>
     </details>
-    <button class="btn btn-ghost hidden" id="cMenu" type="button" style="margin-bottom:10px">🍴 Voir les menus de la cantine</button>
     <p class="muted" style="text-align:center"><span id="cCount"></span> · <a href="#" id="cRefresh">Actualiser</a></p>
   </section>
   <div id="cErr" class="alert alert-err hidden"></div>
@@ -3299,7 +3299,7 @@ window.__portalDone = function(id, status, url, body){ var f = pend[id]; delete 
 /* --- menus de la cantine : lien trouvé dans les pages du portail (s'il en publie) --- */
 function prefGet(k){ try{ var v = window.Android && window.Android.getPref(k); return v ? JSON.parse(v) : ""; }catch(e){ return ""; } }
 function prefSet(k, v){ try{ window.Android && window.Android.setPref(k, JSON.stringify(v)); }catch(e){} }
-var menuUrl = prefGet("menu_url"), menuTried = false;
+var menuUrl = prefGet("menu_url"), menuTried = true;   // menus du portail : plus affichés (onglets Menu collège / primaire)
 function scanMenu(html, base){
   try{
     var re = /<a\b[^>]*href\s*=\s*["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi, m, best = "";
@@ -3317,7 +3317,7 @@ function scanMenu(html, base){
     if(!menuUrl && !menuTried){ menuTried = true; portal("GET", "").then(function(r){ if(r.status === 200) scanMenu(r.body, r.url); }).catch(function(){}); }
   }catch(e){}
 }
-function showMenuLink(){ $("cMenu").classList.toggle("hidden", !menuUrl); }
+function showMenuLink(){}
 function portal(method, path, body, ctype, csrf){
   return new Promise(function(resolve){
     if(window.Android && window.Android.portal){
@@ -3389,13 +3389,30 @@ function status(e){
 
 /* --- Chargement (le portail renvoie ~6 semaines à partir de la date demandée) --- */
 var autoTried = false;
+function hasSaved(){ return !!(window.Android && window.Android.hasSavedLogin && window.Android.hasSavedLogin()); }
 function needLogin(){
-  // Identifiants retenus : reconnexion automatique (une seule tentative d'affilée)
-  if(window.Android && window.Android.hasSavedLogin && window.Android.hasSavedLogin() && !autoTried){
-    autoTried = true; window.Android.portalLogin(); return;
-  }
+  // Identifiants retenus : reconnexion en arrière-plan, sans afficher le portail (une tentative automatique d'affilée)
+  if(hasSaved() && window.Android.portalQuickLogin && !autoTried){ autoTried = true; quickLogin(); return; }
+  var saved = hasSaved();
+  $("cQuickBtn").classList.toggle("hidden", !saved);
+  $("cLoginBtn").classList.toggle("btn-primary", !saved); $("cLoginBtn").classList.toggle("btn-ghost", saved);
+  $("cLoginTxt").textContent = saved ? "La session du portail famille a expiré. Touche « Se reconnecter » : l'appli se reconnecte toute seule avec ton identifiant enregistré, sans afficher le site."
+    : "Connecte-toi une fois au portail famille. L'appli retient ton identifiant et se reconnectera ensuite toute seule.";
   $("cLogin").classList.remove("hidden"); $("cMain").classList.add("hidden"); $("cSaveBar").classList.add("hidden");
 }
+function quickLogin(){
+  $("cLogin").classList.add("hidden");
+  if($("loading")){ $("loading").classList.add("show"); }
+  $("cQuickBtn").disabled = true; $("cQuickBtn").textContent = "Reconnexion…";
+  window.__portalQuick = function(ok){
+    $("cQuickBtn").disabled = false; $("cQuickBtn").textContent = "🔄 Se reconnecter";
+    if($("loading")) $("loading").classList.remove("show");
+    if(ok){ csrf = null; autoTried = false; forgetVis(); show(true); }
+    else { needLogin(); alert("Reconnexion impossible : le portail n'a pas accepté l'identifiant enregistré ou ne répond pas. Réessaie, ou touche « Se connecter sur le portail »."); }
+  };
+  window.Android.portalQuickLogin();
+}
+$("cQuickBtn").addEventListener("click", quickLogin);
 function loadFrom(mon){
   var go = csrf ? Promise.resolve() : portal("GET", "activites/planning").then(function(r){
     if(!r.status) throw "net";
@@ -3525,9 +3542,6 @@ function batch(kind){
   alert(n ? n + " jour" + (n > 1 ? "s" : "") + " sélectionné" + (n > 1 ? "s" : "") + ". Vérifie le calendrier, puis touche « Valider » en bas pour envoyer."
           : (kind === "book" ? "Aucun jour à réserver pour ces jours-là ce mois-ci (déjà réservés, passés ou fermés)." : "Aucun repas à annuler pour ces jours-là ce mois-ci."));
 }
-$("cMenu").addEventListener("click", function(){
-  if(window.Android && window.Android.openPortalPage) window.Android.openPortalPage(menuUrl);
-});
 showMenuLink();
 $("cbBook").addEventListener("click", function(){ batch("book"); });
 $("cbNext").addEventListener("click", batchNext);

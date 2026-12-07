@@ -247,7 +247,7 @@ public class CantineWatch extends JobService {
 
     /** Connexion sans rien afficher : la vraie page du portail, remplie avec les identifiants enregistrés. */
     @SuppressLint("SetJavaScriptEnabled")
-    private static void headlessLogin(final Context c, final Done done) {
+    static void headlessLogin(final Context c, final Done done) {
         final String[] saved = Vault.load(c);
         if (saved == null) {
             done.run(false);

@@ -10,6 +10,11 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.34.1 — 07/12/2026
+
+- Cantine › Réservation : le bouton « Voir les menus de la cantine » est retiré. Les menus sont dans les onglets Menu collège et Menu primaire.
+- Portail famille : quand la session expire, l'appli **se reconnecte toute seule en arrière-plan** avec l'identifiant et le mot de passe enregistrés, **sans afficher le site**. Si cela échoue, un bouton **« 🔄 Se reconnecter »** relance la reconnexion d'une touche. « Se connecter sur le portail » reste disponible en secours.
+
 ## 3.34.0 — 07/12/2026
 
 - Page **Cantine** en trois onglets : **📅 Réservation** (inchangée), **🎒 Menu collège** (Skolengo) et **🏫 Menu primaire** (ONE).
