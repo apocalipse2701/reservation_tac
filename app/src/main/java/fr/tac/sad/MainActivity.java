@@ -991,6 +991,14 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void oneImage(final String url) {
+            new Thread(() -> {
+                final String js = "window.__oneImg && window.__oneImg(" + JSONObject.quote(url) + "," + JSONObject.quote(One.image(MainActivity.this, url)) + ")";
+                web.post(() -> web.evaluateJavascript(js, null));
+            }).start();
+        }
+
+        @JavascriptInterface
         public void oneSign(final String wordId, final String childId) {
             oneAsync("__oneSigned", () -> One.sign(MainActivity.this, wordId, childId));
         }

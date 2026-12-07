@@ -10,6 +10,12 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.29.1 — 07/12/2026
+
+- Menus de l'école (ONE) : quand un billet de blog parle de menu (par exemple « MENU Novembre » du blog périscolaire), l'appli ouvre le billet complet. Elle affiche son titre, son texte et **la photo du menu**. Touche la photo pour l'ouvrir en grand, puis « ➕ Agrandir » pour zoomer et la parcourir.
+- Les images des nouveautés de l'école s'affichent aussi dans l'onglet Nouveautés.
+- Les images sont gardées en cache sur le téléphone pour s'afficher tout de suite la fois suivante.
+
 ## 3.29.0 — 06/12/2026
 
 - Cahier de textes et devoirs : la matière s'affiche dans une **pastille de couleur pleine avec texte blanc**, et chaque devoir a un liseré de sa couleur sur la gauche. Le texte du devoir garde la couleur normale. C'est lisible sur tous les thèmes, clairs comme sombres.

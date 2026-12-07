@@ -793,6 +793,11 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
   <button class="btn btn-ghost" id="kPickNew" type="button" style="margin-top:10px">➕ Ajouter une personne</button>
 </div></div>
 
+<div class="overlay" id="imgView"><div class="sheet">
+  <div class="shead"><button class="sback" type="button" data-back="imgView">‹ Retour</button><h3>Image</h3></div>
+  <div class="row" style="margin-bottom:8px"><button class="btn btn-ghost btn-small" type="button" id="imgLess">➖ Réduire</button><button class="btn btn-ghost btn-small" type="button" id="imgMore">➕ Agrandir</button></div>
+  <div id="imgBox" style="overflow:auto;max-height:75vh;border-radius:12px;background:#fff"><img id="imgBig" alt="" style="display:block;width:100%"></div>
+</div></div>
 <div class="overlay" id="wordView"><div class="sheet">
   <div class="shead"><button class="sback" type="button" data-back="wordView">‹ Retour</button><h3 id="wordTitle">Carnet de liaison</h3></div>
   <div id="wordBody"></div>
@@ -2237,12 +2242,14 @@ function ecRender(){
       var box = document.createElement("div"); box.appendChild(msgClean(x.html));
       return '<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="muted" style="font-size:12px">' + esc(ecWhen(x.quand)) + '</div>'
         + '<div>' + box.innerHTML + '</div>' + (x.apercu ? '<div class="muted" style="font-size:13px;margin-top:4px">' + esc(x.apercu.length > 300 ? x.apercu.slice(0, 300) + "…" : x.apercu) + '</div>' : '')
+        + (x.imgs || []).slice(0, 3).map(function(u){ return oneImgTag((/^https?:/.test(u) ? "" : (o.url || "")) + u.replace(/[?&]thumbnail=[^&]*/, "")); }).join("")
         + (x.uri && ecTab === "fil" && ecKind(x.type) === "autre" ? '<button type="button" class="btn btn-ghost btn-small" data-oneuri="' + esc(x.uri) + '" style="margin-top:6px">Ouvrir ›</button>' : '') + '</div>';
     }).join("") : '<p class="muted" style="margin:0">' + (o.feedErr ? "⚠️ Nouveautés indisponibles : " + esc(o.feedErr) : ecTab === "carnet" ? "Aucun mot dans le carnet de liaison." + (o.wordErr ? " (lecture directe impossible : " + esc(o.wordErr) + ")" : "") : ecTab === "devoirs" ? "Rien de nouveau dans le cahier de textes." + (o.hwErr ? " (lecture directe impossible : " + esc(o.hwErr) + ")" : "") : "Rien de nouveau.") + '</p>'
 ;
   }
   $("ecList").innerHTML = html;
   $("ecList").querySelectorAll("a").forEach(function(a){ a.addEventListener("click", function(ev){ ev.preventDefault(); }); });
+  oneImgLoad($("ecList"));
   $("ecList").querySelectorAll("[data-word]").forEach(function(b){ b.addEventListener("click", function(){ wordOpen(o.words[+b.dataset.word]); }); });
   $("ecList").querySelectorAll("[data-onemsg]").forEach(function(b){ b.addEventListener("click", function(){ msgOpen(b.dataset.onemsg, (o.msgs || []).filter(function(x){ return x.id === b.dataset.onemsg; })[0] || {}, "one"); }); });
   $("ecList").querySelectorAll("[data-oneuri]").forEach(function(b){ b.addEventListener("click", function(){ window.Android.oneOpen(b.dataset.oneuri); }); });
@@ -2251,13 +2258,35 @@ function ecRender(){
   $("ecCheck").classList.toggle("hidden", !o.on);
 }
 $("ecTabs").querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){ ecTab = b.dataset.et; ecRender(); }); });
+/* ---------- Images de ONE (chargées par l'appli avec la session, puis agrandissables) ---------- */
+var oneImgCache = {};
+function oneImgTag(u){ return '<img class="oneimg" data-src="' + esc(u) + '" alt="Image" style="display:block;width:100%;min-height:60px;margin-top:8px;border-radius:12px;background:rgba(0,0,0,.05);cursor:zoom-in">'; }
+function oneImgLoad(root){
+  (root || document).querySelectorAll("img.oneimg[data-src]").forEach(function(im){
+    var u = im.dataset.src;
+    if(oneImgCache[u]){ im.src = oneImgCache[u]; return; }
+    if(oneImgCache[u] === undefined && window.Android && window.Android.oneImage){ oneImgCache[u] = null; window.Android.oneImage(u); }
+  });
+  (root || document).querySelectorAll("img.oneimg").forEach(function(im){
+    if(im.dataset.z) return; im.dataset.z = 1;
+    im.addEventListener("click", function(){ if(!im.src) return; imgZoom = 100; $("imgBig").src = im.src; $("imgBig").style.width = "100%"; $("imgView").classList.add("show"); });
+  });
+}
+window.__oneImg = function(u, data){
+  oneImgCache[u] = data || "";
+  document.querySelectorAll("img.oneimg").forEach(function(im){ if(im.dataset.src === u){ if(data) im.src = data; else im.replaceWith(Object.assign(document.createElement("p"), {className: "muted", textContent: "Image indisponible."})); } });
+};
+var imgZoom = 100;
+$("imgMore").addEventListener("click", function(){ imgZoom = Math.min(400, imgZoom + 50); $("imgBig").style.width = imgZoom + "%"; });
+$("imgLess").addEventListener("click", function(){ imgZoom = Math.max(100, imgZoom - 50); $("imgBig").style.width = imgZoom + "%"; });
+
 /* ---------- Menus de la cantine (Skolengo + ONE) ---------- */
 function menuRender(){
   if(!$("menuList")) return;
   var sk = {}, on = {}; try{ sk = skoGet(); }catch(e){} try{ on = oneGet(); }catch(e){}
   var items = [];
   ((sk.on && sk.menus) || []).forEach(function(m){ items.push({src: "sko", lieu: "🎒 Collège", titre: m.titre, t: m.d ? Date.parse(m.d) : 0, html: m.html, pj: m.pj || []}); });
-  ((on.on && on.menus) || []).forEach(function(m){ items.push({src: "one", lieu: "🏫 École · " + (m.source || ""), titre: m.titre, t: m.quand || (m.d ? Date.parse(m.d.replace(" ", "T")) : 0), html: m.html, pj: []}); });
+  ((on.on && on.menus) || []).forEach(function(m){ items.push({src: "one", lieu: "🏫 École · " + (m.source || ""), titre: m.titre, t: m.quand || (m.d ? Date.parse(m.d.replace(" ", "T")) : 0), html: m.html, pj: [], imgs: m.imgs || []}); });
   items.sort(function(a, b){ return (b.t || 0) - (a.t || 0); });
   if(!items.length){
     $("menuList").innerHTML = '<p class="muted" style="margin:0">' + (!sk.on && !on.on ? "Connecte Skolengo (collège) ou ONE (école) dans les Réglages pour retrouver ici les menus qu'ils publient."
@@ -2268,8 +2297,10 @@ function menuRender(){
     var box = document.createElement("div"); box.appendChild(msgClean(m.html || ""));
     return '<details style="padding:8px 0;border-bottom:1px solid var(--line)"' + (i === 0 ? " open" : "") + '><summary style="cursor:pointer"><b>' + esc(m.titre || "Menu") + '</b><div class="muted" style="font-size:12px">' + esc([m.lieu, m.t ? new Date(m.t).toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"}) : ""].filter(Boolean).join(" · ")) + '</div></summary>'
       + '<div class="mc" style="font-size:14px;margin-top:6px">' + box.innerHTML + '</div>'
+      + (m.imgs || []).map(oneImgTag).join("") + ((m.imgs || []).length ? '<p class="muted" style="font-size:12px;margin:4px 0 0">Touche l\'image pour l\'agrandir.</p>' : '')
       + m.pj.map(function(f, k){ return '<button type="button" class="btn btn-ghost btn-small" data-menupj="' + i + ':' + k + '" style="margin-top:6px">📎 ' + esc(f.nom) + '</button>'; }).join(" ") + '</details>';
   }).join("");
+  oneImgLoad($("menuList"));
   $("menuList").querySelectorAll("[data-menupj]").forEach(function(b){ b.addEventListener("click", function(){
     var ix = b.dataset.menupj.split(":"), m = items[+ix[0]], f = m.pj[+ix[1]];
     var err = window.Android && window.Android.skoDownload ? window.Android.skoDownload(f.url, f.nom) : "indisponible ici";

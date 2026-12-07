@@ -352,6 +352,8 @@ public class One extends JobService {
             String uri = prm == null ? "" : (str(prm, "resourceUri").isEmpty() ? str(prm, "uri") : str(prm, "resourceUri"));
             out.put(new JSONObject().put("id", str(n, "_id").isEmpty() ? str(n, "id") : str(n, "_id")).put("type", str(n, "type")).put("etype", str(n, "event-type"))
                     .put("quand", when).put("html", str(n, "message")).put("apercu", pv == null ? "" : str(pv, "text"))
+                    .put("imgs", pv == null || pv.optJSONArray("images") == null ? new JSONArray() : pv.getJSONArray("images"))
+                    .put("post", prm == null ? "" : (str(prm, "postUri").isEmpty() ? uri : str(prm, "postUri")))
                     .put("de", prm == null ? "" : str(prm, "username")).put("uri", uri));
         }
         SharedPreferences p = prefs(c);
@@ -445,11 +447,86 @@ public class One extends JobService {
         for (int i = 0; i < fd.length() && out.length() < 8; i++) {
             JSONObject f = fd.getJSONObject(i);
             String txt = Notif.html(f.optString("html")) + " " + f.optString("apercu");
-            if (!f.optString("type").toUpperCase().contains("SCHOOLBOOK") && menu.matcher(txt).find())
-                out.put(new JSONObject().put("titre", Notif.html(f.optString("html")).replaceAll("\\s+", " ").trim()).put("quand", f.optLong("quand"))
-                        .put("html", f.optString("apercu")).put("source", f.optString("type").toUpperCase().contains("BLOG") ? "Blog de l'école" : "Actualités"));
+            if (f.optString("type").toUpperCase().contains("SCHOOLBOOK") || !menu.matcher(txt).find()) continue;
+            JSONObject m = new JSONObject().put("titre", Notif.html(f.optString("html")).replaceAll("\\s+", " ").trim()).put("quand", f.optLong("quand"))
+                    .put("html", f.optString("apercu")).put("source", f.optString("type").toUpperCase().contains("BLOG") ? "Blog de l'école" : "Actualités");
+            java.util.LinkedHashSet<String> imgs = new java.util.LinkedHashSet<>();
+            JSONArray pi = f.optJSONArray("imgs");
+            if (pi != null) for (int k = 0; k < pi.length(); k++) imgs.add(full(c, pi.optString(k).replaceAll("[?&]thumbnail=[^&]*", "")));
+            // billet de blog complet : titre, texte et toutes les images (« MENU Novembre » + photo du menu)
+            java.util.regex.Matcher bm = java.util.regex.Pattern.compile("/blog[^\\s\"]*?/([0-9a-fA-F-]{20,})/([0-9a-fA-F-]{20,})").matcher(f.optString("post") + " " + f.optString("uri"));
+            if (bm.find()) try {
+                Object po = api(c, "GET", "/blog/post/" + enc(bm.group(1)) + "/" + enc(bm.group(2)), null);
+                if (po instanceof JSONObject) {
+                    JSONObject post = (JSONObject) po;
+                    if (!str(post, "title").isEmpty()) m.put("titre", str(post, "title"));
+                    String content = str(post, "content");
+                    if (!content.isEmpty()) {
+                        m.put("html", content.replaceAll("(?is)<img[^>]*>", ""));
+                        java.util.regex.Matcher im = java.util.regex.Pattern.compile("(?i)<img[^>]+src=\"([^\"]+)\"").matcher(content);
+                        while (im.find()) imgs.add(full(c, im.group(1).replace("&amp;", "&").replaceAll("[?&]thumbnail=[^&]*", "")));
+                    }
+                }
+            } catch (Exception e) {
+                if (String.valueOf(e.getMessage()).startsWith("session")) throw e;
+            }
+            m.put("imgs", new JSONArray(imgs));
+            out.put(m);
         }
         prefs(c).edit().putString("menus", out.toString()).apply();
+    }
+
+    private static String full(Context c, String u) {
+        return u.startsWith("http") ? u : base(c) + (u.startsWith("/") ? "" : "/") + u;
+    }
+
+    /** Image de ONE (avec la session) → « data:… » pour l'afficher dans l'appli ; gardée en cache. "" si impossible. */
+    static String image(Context c, String url) {
+        try {
+            if (!url.startsWith(base(c) + "/")) return "";
+            java.io.File dir = new java.io.File(c.getCacheDir(), "one_img");
+            if (!dir.exists()) dir.mkdirs();
+            java.io.File f = new java.io.File(dir, Integer.toHexString(url.hashCode()) + ".b64");
+            if (f.exists() && f.length() > 0) {
+                byte[] b = new byte[(int) f.length()];
+                try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+                    int off = 0, n;
+                    while (off < b.length && (n = in.read(b, off, b.length - off)) > 0) off += n;
+                }
+                return new String(b, StandardCharsets.UTF_8);
+            }
+            for (int attempt = 0; attempt < 2; attempt++) {
+                if (cookie(c, "oneSessionId").isEmpty()) login(c);
+                HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+                h.setInstanceFollowRedirects(false);
+                h.setConnectTimeout(20000);
+                h.setReadTimeout(30000);
+                h.setRequestProperty("Cookie", cookieHeader(c));
+                int code = h.getResponseCode();
+                if ((code / 100 == 3 || code == 401) && attempt == 0) {
+                    h.disconnect();
+                    prefs(c).edit().remove("cookies").apply();
+                    continue;
+                }
+                if (code != 200) return "";
+                String type = h.getContentType() == null ? "image/jpeg" : h.getContentType().split(";")[0];
+                if (!type.startsWith("image/")) return "";
+                ByteArrayOutputStream o = new ByteArrayOutputStream();
+                try (InputStream in = h.getInputStream()) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) > 0 && o.size() < 8 * 1024 * 1024) o.write(buf, 0, n);
+                }
+                String data = "data:" + type + ";base64," + android.util.Base64.encodeToString(o.toByteArray(), android.util.Base64.NO_WRAP);
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+                    out.write(data.getBytes(StandardCharsets.UTF_8));
+                }
+                return data;
+            }
+            return "";
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     /** Signe un mot du carnet de liaison (« J'ai lu »). "" si c'est fait, sinon l'erreur. */
