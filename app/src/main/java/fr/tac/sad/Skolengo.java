@@ -72,7 +72,7 @@ public class Skolengo extends JobService {
         Vault.removeSecret(c, SECRET);
         prefs(c).edit().remove("sko_lessons").remove("sko_seen").remove("sko_at").remove("sko_err").remove("sko_hw").remove("sko_hw_err")
                 .remove("sko_msgs").remove("sko_msg_seen").remove("sko_msg_err").remove("sko_inbox").remove("sko_early").remove("sko_hw_told")
-                .remove("sko_notes").remove("sko_moys").remove("sko_note_seen").remove("sko_note_err").remove("sko_abs").remove("sko_abs_seen").remove("sko_abs_err").remove("sko_period_fallback").remove("sko_note_period").remove("sko_hist").remove("sko_hist_day").remove("sko_hist_cur").remove("sko_evts").remove("sko_evt_seen").remove("sko_evt_err").remove("sko_menus").remove("sko_menu_err").apply();
+                .remove("sko_notes").remove("sko_moys").remove("sko_note_seen").remove("sko_note_err").remove("sko_abs").remove("sko_abs_seen").remove("sko_abs_err").remove("sko_period_fallback").remove("sko_note_period").remove("sko_hist").remove("sko_hist_day").remove("sko_hist_cur").remove("sko_evts").remove("sko_evt_seen").remove("sko_evt_err").remove("sko_menus").remove("sko_menu_err").remove("sko_ocr").apply();
         try {
             ((JobScheduler) c.getSystemService(JOB_SCHEDULER_SERVICE)).cancel(JOB_ID);
         } catch (Exception ignored) {
@@ -404,8 +404,6 @@ public class Skolengo extends JobService {
         } catch (Exception e) {
             prefs(c).edit().putString("sko_abs_err", String.valueOf(e.getMessage())).apply();
         }
-        // menus publiés sur le site public du collège (toutes les 3 h au plus)
-        if (System.currentTimeMillis() - CollegeSite.prefs(c).getLong("at", 0) > 3 * 3600_000L) CollegeSite.refresh(c);
         // menus de la cantine (publiés dans les actualités de l'établissement)
         try {
             menus(c, st);
@@ -656,12 +654,97 @@ public class Skolengo extends JobService {
                 JSONObject f = inc.get(at.getJSONObject(j).optString("type") + "/" + at.getJSONObject(j).optString("id"));
                 JSONObject fa = f == null ? null : f.optJSONObject("attributes");
                 if (fa != null && !str(fa, "url").isEmpty())
-                    pj.put(new JSONObject().put("nom", str(fa, "name").isEmpty() ? "menu" : str(fa, "name")).put("url", str(fa, "url")).put("taille", fa.optLong("size", 0)));
+                    pj.put(new JSONObject().put("nom", str(fa, "name").isEmpty() ? "menu" : str(fa, "name")).put("url", str(fa, "url")).put("taille", fa.optLong("size", 0)).put("type", str(fa, "mimeType")));
             }
-            out.put(new JSONObject().put("titre", title).put("d", str(a, "publicationDateTime")).put("html", body).put("pj", pj)
+            // photos du menu : illustration de l'actualité et pièces jointes en image ; la première lisible devient un tableau
+            JSONArray imgs = new JSONArray();
+            JSONObject ill = rel1(n, "illustration", inc), ila = ill == null ? null : ill.optJSONObject("attributes");
+            if (ila != null && !str(ila, "url").isEmpty()) imgs.put(str(ila, "url"));
+            for (int j = 0; j < pj.length(); j++) {
+                String nm = pj.getJSONObject(j).optString("nom").toLowerCase(Locale.ROOT), u = pj.getJSONObject(j).optString("url");
+                if (nm.matches(".*\\.(jpe?g|png|webp|heic)$") || pj.getJSONObject(j).optString("type").startsWith("image/")) imgs.put(u);
+            }
+            JSONArray tab = new JSONArray();
+            JSONObject cache;
+            try {
+                cache = new JSONObject(prefs(c).getString("sko_ocr", "{}"));
+            } catch (Exception e) {
+                cache = new JSONObject();
+            }
+            for (int j = imgs.length() - 1; j >= 0 && tab.length() == 0; j--) {   // pièces jointes d'abord (souvent l'affiche), puis l'illustration
+                String u = imgs.getString(j);
+                if (cache.has(u)) {
+                    tab = cache.getJSONArray(u);
+                    continue;
+                }
+                byte[] b = bytes(c, st, u);
+                if (b != null) tab = MenuOcr.read(c, b);
+                if (tab.length() > 0) cache.put(u, tab);
+            }
+            java.util.Iterator<String> it = cache.keys();
+            while (cache.length() > 20 && it.hasNext()) {
+                it.next();
+                it.remove();
+            }
+            prefs(c).edit().putString("sko_ocr", cache.toString()).apply();
+            out.put(new JSONObject().put("titre", title).put("d", str(a, "publicationDateTime")).put("html", body).put("pj", pj).put("imgs", imgs).put("table", tab).put("ocr", tab.length() > 0)
                     .put("lien", str(a, "linkedWebSiteUrl").isEmpty() ? str(a, "url") : str(a, "linkedWebSiteUrl")));
         }
         prefs(c).edit().putString("sko_menus", out.toString()).remove("sko_menu_err").apply();
+    }
+
+    /** Fichier Skolengo (photo de menu…) avec le jeton ; null si impossible. */
+    private static byte[] bytes(Context c, JSONObject st, String url) {
+        try {
+            if (!url.startsWith("https://")) return null;
+            HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+            h.setConnectTimeout(15000);
+            h.setReadTimeout(30000);
+            JSONObject school = st.getJSONObject("school");
+            h.setRequestProperty("Authorization", "Bearer " + access(c, st));
+            h.setRequestProperty("X-Skolengo-School-Id", school.optString("id"));
+            h.setRequestProperty("X-Skolengo-Ems-Code", school.optString("emsCode"));
+            if (h.getResponseCode() != 200) return null;
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            try (java.io.InputStream in = h.getInputStream()) {
+                byte[] b = new byte[16384];
+                int n;
+                while ((n = in.read(b)) > 0 && o.size() < 15_000_000) o.write(b, 0, n);
+            }
+            return o.toByteArray();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Photo Skolengo → « data:… » pour l'afficher dans l'appli (gardée en cache). "" si impossible. */
+    static synchronized String image(Context c, String url) {
+        try {
+            java.io.File dir = new java.io.File(c.getCacheDir(), "sko_img");
+            if (!dir.exists()) dir.mkdirs();
+            java.io.File f = new java.io.File(dir, Integer.toHexString(url.hashCode()) + ".b64");
+            if (f.exists() && f.length() > 0) {
+                byte[] b = new byte[(int) f.length()];
+                try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+                    int off = 0, n;
+                    while (off < b.length && (n = in.read(b, off, b.length - off)) > 0) off += n;
+                }
+                return new String(b, "UTF-8");
+            }
+            JSONObject st = state(c);
+            if (st == null) return "";
+            byte[] b = bytes(c, st, url);
+            save(c, st);
+            if (b == null) return "";
+            String type = url.toLowerCase(Locale.ROOT).contains(".png") ? "image/png" : "image/jpeg";
+            String data = "data:" + type + ";base64," + android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP);
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+                out.write(data.getBytes("UTF-8"));
+            }
+            return data;
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     /** Observations (positives ou non) et punitions de la vie scolaire → sko_evts ; prévient des nouvelles. */

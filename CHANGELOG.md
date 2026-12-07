@@ -10,6 +10,12 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.32.0 — 07/12/2026
+
+- Menus de la cantine : seules sources, **Skolengo** (collège) et **ONE** (école). La source « site du collège » est retirée.
+- Menus du collège publiés en photo dans Skolengo (illustration ou pièce jointe) : l'appli **lit la photo** et affiche le menu **en tableau jour par jour**, directement visible. La photo d'origine reste consultable sous le tableau. Si la lecture échoue, la photo s'affiche à la place.
+- Correction : une fonction de date de la carte Menus portait le même nom qu'une autre de l'appli, ce qui pouvait casser l'affichage des menus.
+
 ## 3.31.2 — 07/12/2026
 
 - Lecture des photos de menus : un échec n'est plus mémorisé, par exemple si le modèle de lecture n'était pas encore téléchargé. L'appli réessaie au passage suivant.
