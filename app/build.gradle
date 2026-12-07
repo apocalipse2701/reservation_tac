@@ -89,4 +89,6 @@ android {
 
 dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.2'
+    // lecture du texte des photos de menus, sur le téléphone, sans connexion (modèle intégré à l'appli)
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
 }

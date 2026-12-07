@@ -10,6 +10,12 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.31.0 — 07/12/2026
+
+- Menus du collège en **tableau directement visible**. Quand le menu n'est publié qu'en photo, l'appli **lit la photo sur le téléphone** (reconnaissance de texte ML Kit, hors ligne). Elle essaie la photo dans les 4 sens, retrouve les jours (lundi… vendredi) et range chaque plat sous son jour. Le résultat s'affiche en tableau, le menu le plus récent déplié, avec un bouton pour voir la photo d'origine.
+- Chaque photo n'est lue qu'une fois, puis le résultat est gardé. Si la lecture échoue, la photo s'affiche comme avant.
+- L'appli grossit de quelques Mo à cause du modèle de lecture intégré.
+
 ## 3.30.0 — 07/12/2026
 
 - Menus de la cantine : nouvelle source, le **site public du collège**, à régler une fois dans la carte Menus › « Site du collège ». L'appli repère les actualités « Menu … » (les 4 plus récentes) et les vérifie toutes les 3 heures avec Skolengo.

@@ -69,6 +69,23 @@ final class CollegeSite {
         throw new IOException("trop de redirections");
     }
 
+    private static byte[] bytes(String url) throws IOException {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        h.setConnectTimeout(15000);
+        h.setReadTimeout(30000);
+        h.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) GestionEnfants");
+        if (h.getResponseCode() != 200) return null;
+        String type = h.getContentType() == null ? "" : h.getContentType();
+        if (!type.startsWith("image/")) return null;
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        try (InputStream in = h.getInputStream()) {
+            byte[] b = new byte[16384];
+            int n;
+            while ((n = in.read(b)) > 0 && o.size() < 15_000_000) o.write(b, 0, n);
+        }
+        return o.toByteArray();
+    }
+
     private static String text(String html) {
         return Notif.html(html.replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>", "")).replace(' ', ' ').replaceAll("[ \\t]+", " ").trim();
     }
@@ -107,7 +124,7 @@ final class CollegeSite {
             JSONArray out = new JSONArray();
             for (int i = 0; i < list.size() && out.length() < 4; i++) {
                 try {
-                    out.put(article(list.get(i).getKey(), list.get(i).getValue()));
+                    out.put(article(c, list.get(i).getKey(), list.get(i).getValue()));
                 } catch (Exception ignored) {
                 }
             }
@@ -126,7 +143,7 @@ final class CollegeSite {
     }
 
     /** Une actualité : titre, date, texte, photos (et PDF), plus un tableau si le texte donne les plats par jour. */
-    private static JSONObject article(String url, String label) throws Exception {
+    private static JSONObject article(Context c, String url, String label) throws Exception {
         String html = get(url);
         Matcher t = Pattern.compile("(?is)<h1[^>]*>(.*?)</h1>").matcher(html);
         String title = t.find() ? text(t.group(1)) : label;
@@ -157,7 +174,35 @@ final class CollegeSite {
         JSONArray jp = new JSONArray();
         for (String s : pdfs) if (jp.length() < 4) jp.put(s);
         String plain = text(body.replaceAll("(?i)<br\\s*/?>", "\n").replaceAll("(?i)</(p|div|li|h\\d|tr)>", "\n"));
-        return new JSONObject().put("titre", title).put("d", date).put("url", url).put("imgs", ji).put("pdfs", jp).put("table", table(plain));
+        JSONArray tab = table(plain);
+        boolean ocr = false;
+        // menu en photo : lu sur le téléphone (une seule fois par photo, résultat gardé)
+        if (tab.length() == 0) for (int i = 0; i < ji.length() && i < 3 && tab.length() == 0; i++) {
+            String u = ji.getString(i);
+            JSONObject cache;
+            try {
+                cache = new JSONObject(prefs(c).getString("ocr", "{}"));
+            } catch (Exception e) {
+                cache = new JSONObject();
+            }
+            if (cache.has(u)) tab = cache.getJSONArray(u);
+            else {
+                try {
+                    byte[] b = bytes(u);
+                    if (b != null) tab = MenuOcr.read(c, b);
+                } catch (Exception ignored) {
+                }
+                cache.put(u, tab);
+                java.util.Iterator<String> it = cache.keys();
+                while (cache.length() > 20 && it.hasNext()) {   // on n'en garde qu'une vingtaine
+                    it.next();
+                    it.remove();
+                }
+                prefs(c).edit().putString("ocr", cache.toString()).apply();
+            }
+            ocr = tab.length() > 0;
+        }
+        return new JSONObject().put("titre", title).put("d", date).put("url", url).put("imgs", ji).put("pdfs", jp).put("table", tab).put("ocr", ocr);
     }
 
     private static final String[] DAYS = {"lundi", "mardi", "mercredi", "jeudi", "vendredi"};
