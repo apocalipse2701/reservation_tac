@@ -10,6 +10,10 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.32.1 — 07/12/2026
+
+- Menus du collège publiés en **PDF** dans Skolengo : l'appli dessine la 1re page du PDF, la lit et en fait le **tableau jour par jour**, avec l'image de la page juste en dessous. Avant, seul un bouton pour télécharger le PDF apparaissait. Le bouton reste disponible.
+
 ## 3.32.0 — 07/12/2026
 
 - Menus de la cantine : seules sources, **Skolengo** (collège) et **ONE** (école). La source « site du collège » est retirée.

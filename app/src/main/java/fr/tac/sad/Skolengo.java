@@ -662,7 +662,8 @@ public class Skolengo extends JobService {
             if (ila != null && !str(ila, "url").isEmpty()) imgs.put(str(ila, "url"));
             for (int j = 0; j < pj.length(); j++) {
                 String nm = pj.getJSONObject(j).optString("nom").toLowerCase(Locale.ROOT), u = pj.getJSONObject(j).optString("url");
-                if (nm.matches(".*\\.(jpe?g|png|webp|heic)$") || pj.getJSONObject(j).optString("type").startsWith("image/")) imgs.put(u);
+                String ty = pj.getJSONObject(j).optString("type");
+                if (nm.matches(".*\\.(jpe?g|png|webp|heic|pdf)$") || ty.startsWith("image/") || ty.contains("pdf")) imgs.put(u);   // PDF : 1re page convertie en image
             }
             JSONArray tab = new JSONArray();
             JSONObject cache;
@@ -677,7 +678,7 @@ public class Skolengo extends JobService {
                     tab = cache.getJSONArray(u);
                     continue;
                 }
-                byte[] b = bytes(c, st, u);
+                byte[] b = pictureOf(c, bytes(c, st, u));
                 if (b != null) tab = MenuOcr.read(c, b);
                 if (tab.length() > 0) cache.put(u, tab);
             }
@@ -717,6 +718,37 @@ public class Skolengo extends JobService {
         }
     }
 
+    /** Image telle quelle, ou 1re page d'un PDF dessinée en JPEG (menus souvent publiés en PDF). null si ni l'un ni l'autre. */
+    static byte[] pictureOf(Context c, byte[] b) {
+        if (b == null || b.length < 8) return null;
+        if (!(b[0] == '%' && b[1] == 'P' && b[2] == 'D' && b[3] == 'F')) return b;
+        java.io.File tmp = null;
+        try {
+            tmp = java.io.File.createTempFile("menu", ".pdf", c.getCacheDir());
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
+                o.write(b);
+            }
+            try (android.os.ParcelFileDescriptor fd = android.os.ParcelFileDescriptor.open(tmp, android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+                 android.graphics.pdf.PdfRenderer r = new android.graphics.pdf.PdfRenderer(fd)) {
+                if (r.getPageCount() == 0) return null;
+                try (android.graphics.pdf.PdfRenderer.Page pg = r.openPage(0)) {
+                    float scale = 2000f / Math.max(pg.getWidth(), pg.getHeight());
+                    android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(Math.max(1, (int) (pg.getWidth() * scale)), Math.max(1, (int) (pg.getHeight() * scale)), android.graphics.Bitmap.Config.ARGB_8888);
+                    bm.eraseColor(android.graphics.Color.WHITE);
+                    pg.render(bm, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                    bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, out);
+                    bm.recycle();
+                    return out.toByteArray();
+                }
+            }
+        } catch (Throwable e) {
+            return null;
+        } finally {
+            if (tmp != null) tmp.delete();
+        }
+    }
+
     /** Photo Skolengo → « data:… » pour l'afficher dans l'appli (gardée en cache). "" si impossible. */
     static synchronized String image(Context c, String url) {
         try {
@@ -733,10 +765,11 @@ public class Skolengo extends JobService {
             }
             JSONObject st = state(c);
             if (st == null) return "";
-            byte[] b = bytes(c, st, url);
+            byte[] raw = bytes(c, st, url);
             save(c, st);
+            byte[] b = pictureOf(c, raw);
             if (b == null) return "";
-            String type = url.toLowerCase(Locale.ROOT).contains(".png") ? "image/png" : "image/jpeg";
+            String type = b != raw ? "image/jpeg" : url.toLowerCase(Locale.ROOT).contains(".png") ? "image/png" : "image/jpeg";
             String data = "data:" + type + ";base64," + android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP);
             try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
                 out.write(data.getBytes("UTF-8"));

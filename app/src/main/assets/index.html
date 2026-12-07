@@ -2293,7 +2293,7 @@ function menuRender(){
   if(!$("menuList")) return;
   var sk = {}, on = {}; try{ sk = skoGet(); }catch(e){} try{ on = oneGet(); }catch(e){}
   var items = [];
-  ((sk.on && sk.menus) || []).forEach(function(m){ items.push({src: "sko", lieu: "🎒 Collège", titre: m.titre, t: m.d ? Date.parse(m.d) : 0, html: m.html, pj: (m.pj || []).filter(function(f){ return (m.imgs || []).indexOf(f.url) < 0; }), kimgs: m.imgs || [], table: m.table || [], ocr: m.ocr}); });
+  ((sk.on && sk.menus) || []).forEach(function(m){ items.push({src: "sko", lieu: "🎒 Collège", titre: m.titre, t: m.d ? Date.parse(m.d) : 0, html: m.html, pj: (m.pj || []).filter(function(f){ return (m.imgs || []).indexOf(f.url) < 0 || /pdf/i.test((f.type || "") + f.nom); }), kimgs: m.imgs || [], table: m.table || [], ocr: m.ocr}); });
   ((on.on && on.menus) || []).forEach(function(m){ items.push({src: "one", lieu: "🏫 École · " + (m.source || ""), titre: m.titre, t: m.quand || (m.d ? Date.parse(m.d.replace(" ", "T")) : 0), html: m.html, pj: [], imgs: m.imgs || []}); });
   items.sort(function(a, b){ return (b.t || 0) - (a.t || 0); });
   if(!items.length){
