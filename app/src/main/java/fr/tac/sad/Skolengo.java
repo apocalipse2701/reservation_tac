@@ -757,6 +757,37 @@ public class Skolengo extends JobService {
         }
     }
 
+    /** Image telle quelle, ou 1re page d'un PDF dessinée en JPEG (menus souvent publiés en PDF). null si ni l'un ni l'autre. */
+    static byte[] pictureOf(Context c, byte[] b) {
+        if (b == null || b.length < 8) return null;
+        if (!(b[0] == '%' && b[1] == 'P' && b[2] == 'D' && b[3] == 'F')) return b;
+        java.io.File tmp = null;
+        try {
+            tmp = java.io.File.createTempFile("menu", ".pdf", c.getCacheDir());
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
+                o.write(b);
+            }
+            try (android.os.ParcelFileDescriptor fd = android.os.ParcelFileDescriptor.open(tmp, android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+                 android.graphics.pdf.PdfRenderer r = new android.graphics.pdf.PdfRenderer(fd)) {
+                if (r.getPageCount() == 0) return null;
+                try (android.graphics.pdf.PdfRenderer.Page pg = r.openPage(0)) {
+                    float scale = 2000f / Math.max(pg.getWidth(), pg.getHeight());
+                    android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(Math.max(1, (int) (pg.getWidth() * scale)), Math.max(1, (int) (pg.getHeight() * scale)), android.graphics.Bitmap.Config.ARGB_8888);
+                    bm.eraseColor(android.graphics.Color.WHITE);
+                    pg.render(bm, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                    bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, out);
+                    bm.recycle();
+                    return out.toByteArray();
+                }
+            }
+        } catch (Throwable e) {
+            return null;
+        } finally {
+            if (tmp != null) tmp.delete();
+        }
+    }
+
     /** Photo Skolengo → « data:… » pour l'afficher dans l'appli (gardée en cache). "" si impossible. */
     static synchronized String image(Context c, String url) {
         try {
