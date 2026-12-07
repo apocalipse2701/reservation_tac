@@ -663,9 +663,11 @@ public class Skolengo extends JobService {
             for (int j = 0; j < pj.length(); j++) {
                 String nm = pj.getJSONObject(j).optString("nom").toLowerCase(Locale.ROOT), u = pj.getJSONObject(j).optString("url");
                 String ty = pj.getJSONObject(j).optString("type");
-                if (nm.matches(".*\\.(jpe?g|png|webp|heic|pdf)$") || ty.startsWith("image/") || ty.contains("pdf")) imgs.put(u);   // PDF : 1re page convertie en image
+                if (!nm.matches(".*\\.(docx?|xlsx?|odt|ods|pptx?|zip|txt|csv)$") && !ty.contains("word") && !ty.contains("sheet") && !ty.contains("zip")) imgs.put(u);   // photo ou PDF : reconnu au contenu
             }
             JSONArray tab = new JSONArray();
+            StringBuilder diag = new StringBuilder();
+            if (imgs.length() == 0) diag.append("aucune image ni PDF joint à cette actualité. ");
             JSONObject cache;
             try {
                 cache = new JSONObject(prefs(c).getString("sko_ocr", "{}"));
@@ -678,8 +680,14 @@ public class Skolengo extends JobService {
                     tab = cache.getJSONArray(u);
                     continue;
                 }
-                byte[] b = pictureOf(c, bytes(c, st, u));
-                if (b != null) tab = MenuOcr.read(c, b);
+                byte[] raw = bytes(c, st, u);
+                byte[] b = pictureOf(c, raw);
+                if (raw == null) diag.append("fichier non téléchargé : ").append(LAST_DL.get()).append(". ");
+                else if (b == null) diag.append("fichier ni image ni PDF lisible. ");
+                else {
+                    tab = MenuOcr.read(c, b);
+                    if (tab.length() == 0) diag.append("menu non reconnu sur l'image (").append(MenuOcr.LAST.get()).append("). ");
+                }
                 if (tab.length() > 0) cache.put(u, tab);
             }
             java.util.Iterator<String> it = cache.keys();
@@ -688,64 +696,64 @@ public class Skolengo extends JobService {
                 it.remove();
             }
             prefs(c).edit().putString("sko_ocr", cache.toString()).apply();
-            out.put(new JSONObject().put("titre", title).put("d", str(a, "publicationDateTime")).put("html", body).put("pj", pj).put("imgs", imgs).put("table", tab).put("ocr", tab.length() > 0)
+            out.put(new JSONObject().put("titre", title).put("d", str(a, "publicationDateTime")).put("html", body).put("pj", pj).put("imgs", imgs).put("table", tab).put("ocr", tab.length() > 0).put("diag", tab.length() > 0 ? "" : diag.toString().trim())
                     .put("lien", str(a, "linkedWebSiteUrl").isEmpty() ? str(a, "url") : str(a, "linkedWebSiteUrl")));
         }
         prefs(c).edit().putString("sko_menus", out.toString()).remove("sko_menu_err").apply();
     }
 
     /** Fichier Skolengo (photo de menu…) avec le jeton ; null si impossible. */
-    private static byte[] bytes(Context c, JSONObject st, String url) {
-        try {
-            if (!url.startsWith("https://")) return null;
-            HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-            h.setConnectTimeout(15000);
-            h.setReadTimeout(30000);
-            JSONObject school = st.getJSONObject("school");
-            h.setRequestProperty("Authorization", "Bearer " + access(c, st));
-            h.setRequestProperty("X-Skolengo-School-Id", school.optString("id"));
-            h.setRequestProperty("X-Skolengo-Ems-Code", school.optString("emsCode"));
-            if (h.getResponseCode() != 200) return null;
-            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
-            try (java.io.InputStream in = h.getInputStream()) {
-                byte[] b = new byte[16384];
-                int n;
-                while ((n = in.read(b)) > 0 && o.size() < 15_000_000) o.write(b, 0, n);
-            }
-            return o.toByteArray();
-        } catch (Exception e) {
-            return null;
-        }
-    }
+    static final ThreadLocal<String> LAST_DL = new ThreadLocal<>();
 
-    /** Image telle quelle, ou 1re page d'un PDF dessinée en JPEG (menus souvent publiés en PDF). null si ni l'un ni l'autre. */
-    static byte[] pictureOf(Context c, byte[] b) {
-        if (b == null || b.length < 8) return null;
-        if (!(b[0] == '%' && b[1] == 'P' && b[2] == 'D' && b[3] == 'F')) return b;
-        java.io.File tmp = null;
+    /** Fichier Skolengo (photo, PDF du menu…) avec le jeton ; suit les redirections SANS le jeton
+     *  (les fichiers sont souvent servis par un stockage externe qui refuse un en-tête Authorization). null si impossible. */
+    private static byte[] bytes(Context c, JSONObject st, String url) {
+        LAST_DL.set("");
         try {
-            tmp = java.io.File.createTempFile("menu", ".pdf", c.getCacheDir());
-            try (java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
-                o.write(b);
+            if (!url.startsWith("https://")) {
+                LAST_DL.set("adresse non sécurisée");
+                return null;
             }
-            try (android.os.ParcelFileDescriptor fd = android.os.ParcelFileDescriptor.open(tmp, android.os.ParcelFileDescriptor.MODE_READ_ONLY);
-                 android.graphics.pdf.PdfRenderer r = new android.graphics.pdf.PdfRenderer(fd)) {
-                if (r.getPageCount() == 0) return null;
-                try (android.graphics.pdf.PdfRenderer.Page pg = r.openPage(0)) {
-                    float scale = 2000f / Math.max(pg.getWidth(), pg.getHeight());
-                    android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(Math.max(1, (int) (pg.getWidth() * scale)), Math.max(1, (int) (pg.getHeight() * scale)), android.graphics.Bitmap.Config.ARGB_8888);
-                    bm.eraseColor(android.graphics.Color.WHITE);
-                    pg.render(bm, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-                    bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, out);
-                    bm.recycle();
-                    return out.toByteArray();
+            String u = url;
+            boolean auth = true;
+            for (int hop = 0; hop < 5; hop++) {
+                HttpURLConnection h = (HttpURLConnection) new URL(u).openConnection();
+                h.setInstanceFollowRedirects(false);
+                h.setConnectTimeout(15000);
+                h.setReadTimeout(30000);
+                h.setRequestProperty("User-Agent", "Skolengo/Android");
+                if (auth) {
+                    JSONObject school = st.getJSONObject("school");
+                    h.setRequestProperty("Authorization", "Bearer " + access(c, st));
+                    h.setRequestProperty("X-Skolengo-Date-Format", "utc");
+                    h.setRequestProperty("X-Skolengo-School-Id", school.optString("id"));
+                    h.setRequestProperty("X-Skolengo-Ems-Code", school.optString("emsCode"));
                 }
+                int code = h.getResponseCode();
+                if (code / 100 == 3 && h.getHeaderField("Location") != null) {
+                    String next = new URL(new URL(u), h.getHeaderField("Location")).toString();
+                    if (!new URL(next).getHost().equals(new URL(u).getHost())) auth = false;
+                    u = next;
+                    h.disconnect();
+                    continue;
+                }
+                if (code != 200) {
+                    LAST_DL.set("téléchargement refusé (" + code + ")");
+                    return null;
+                }
+                java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+                try (java.io.InputStream in = h.getInputStream()) {
+                    byte[] b = new byte[16384];
+                    int n;
+                    while ((n = in.read(b)) > 0 && o.size() < 20_000_000) o.write(b, 0, n);
+                }
+                return o.toByteArray();
             }
-        } catch (Throwable e) {
+            LAST_DL.set("trop de redirections");
             return null;
-        } finally {
-            if (tmp != null) tmp.delete();
+        } catch (Exception e) {
+            LAST_DL.set(String.valueOf(e.getMessage()));
+            return null;
         }
     }
 

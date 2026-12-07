@@ -34,6 +34,9 @@ final class MenuOcr {
     private static final Pattern DAY = Pattern.compile("^(lundi|mardi|mercredi|jeudi|vendredi)\\b\\s*(\\d{1,2})?", Pattern.CASE_INSENSITIVE);
     private static final Pattern NOISE = Pattern.compile("(?i)coll[eè]ge|menu|semaine|principal|gestionnaire|ann[ée]e|dragon|charleville|signature|^\\W*$|^\\d+$|repas chinois|r[ée]publique|acad[ée]mie");
 
+    /** Raison du dernier échec, pour l'afficher (modèle absent, aucun jour lu…). */
+    static final ThreadLocal<String> LAST = new ThreadLocal<>();
+
     private static final class Line {
         String t;
         Rect r;
@@ -50,7 +53,10 @@ final class MenuOcr {
             o = new BitmapFactory.Options();
             o.inSampleSize = s;
             Bitmap src = BitmapFactory.decodeByteArray(img, 0, img.length, o);
-            if (src == null) return new JSONArray();
+            if (src == null) {
+                LAST.set("image illisible");
+                return new JSONArray();
+            }
             TextRecognizer rec = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
             List<Line> best = null;
             int bestDays = 0;
@@ -86,9 +92,16 @@ final class MenuOcr {
             }
             rec.close();
             src.recycle();
-            if (best == null || bestDays < 2) return new JSONArray();
-            return table(best, bestHeader);
+            if (best == null || bestDays < 2) {
+                LAST.set("jours de la semaine non trouvés : " + bestDays);
+                return new JSONArray();
+            }
+            JSONArray t = table(best, bestHeader);
+            if (t.length() == 0) LAST.set("plats non rattachés aux jours");
+            return t;
         } catch (Throwable e) {
+            String m = String.valueOf(e.getMessage());
+            LAST.set(m.toLowerCase(Locale.ROOT).contains("download") || m.toLowerCase(Locale.ROOT).contains("model") ? "modèle de lecture en cours de téléchargement par les services Google, nouvel essai plus tard" : "lecture impossible : " + m);
             return new JSONArray();
         }
     }

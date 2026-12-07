@@ -10,6 +10,14 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.33.0 — 07/12/2026
+
+- Menus du collège : correction probable du téléchargement du fichier du menu. Skolengo sert ses fichiers depuis un autre serveur, qui refusait la demande quand l'appli y joignait sa clé de connexion. L'appli suit maintenant ce renvoi sans la clé, comme le fait le téléchargement manuel.
+- Toutes les pièces jointes d'un menu sont essayées, quel que soit leur nom : photo ou PDF, reconnu à son contenu.
+- La carte **🍽️ Menus** passe **en haut de la page Cantine**, avec le dernier menu de chaque source déplié.
+- **Accueil** : nouvelle ligne **« 🍴 Menu du collège »** dans le résumé du jour, avec les plats du jour.
+- Si un menu ne peut pas être mis en tableau, une ligne « ℹ️ » en donne la raison : fichier non téléchargé, modèle de lecture pas encore prêt, jours non trouvés…
+
 ## 3.32.1 — 07/12/2026
 
 - Menus du collège publiés en **PDF** dans Skolengo : l'appli dessine la 1re page du PDF, la lit et en fait le **tableau jour par jour**, avec l'image de la page juste en dessous. Avant, seul un bouton pour télécharger le PDF apparaissait. Le bouton reste disponible.

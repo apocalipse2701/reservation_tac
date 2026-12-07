@@ -647,6 +647,11 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
 </main>
 
 <main id="cantine" class="hidden">
+  <section class="card cat cat-orange" id="menuCard">
+    <h2>🍽️ Menus de la cantine</h2>
+    <div id="menuList"></div>
+    <p class="muted" style="margin:8px 0 0;font-size:12px">Repris des actualités du collège (Skolengo) et du carnet de liaison, du blog ou des actualités de l'école (ONE), quand ils parlent de menu ou de cantine. Un menu publié en photo est lu par l'appli et mis en tableau quand c'est possible.</p>
+  </section>
   <section class="card hidden" id="cLogin">
     <h2>Connexion</h2>
     <p class="muted">Connecte-toi une fois au portail famille. L'appli reprend la main dès que c'est fait.</p>
@@ -687,11 +692,6 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
     </details>
     <button class="btn btn-ghost hidden" id="cMenu" type="button" style="margin-bottom:10px">🍴 Voir les menus de la cantine</button>
     <p class="muted" style="text-align:center"><span id="cCount"></span> · <a href="#" id="cRefresh">Actualiser</a></p>
-  </section>
-  <section class="card cat cat-orange" id="menuCard">
-    <h2>🍽️ Menus de la cantine</h2>
-    <div id="menuList"></div>
-    <p class="muted" style="margin:8px 0 0;font-size:12px">Repris des actualités du collège (Skolengo) et du carnet de liaison, du blog ou des actualités de l'école (ONE), quand ils parlent de menu ou de cantine. Un menu publié en photo est lu par l'appli et mis en tableau quand c'est possible.</p>
   </section>
   <div id="cErr" class="alert alert-err hidden"></div>
   <div class="footer hidden" id="cSaveBar"><div class="inner">
@@ -2293,7 +2293,7 @@ function menuRender(){
   if(!$("menuList")) return;
   var sk = {}, on = {}; try{ sk = skoGet(); }catch(e){} try{ on = oneGet(); }catch(e){}
   var items = [];
-  ((sk.on && sk.menus) || []).forEach(function(m){ items.push({src: "sko", lieu: "🎒 Collège", titre: m.titre, t: m.d ? Date.parse(m.d) : 0, html: m.html, pj: (m.pj || []).filter(function(f){ return (m.imgs || []).indexOf(f.url) < 0 || /pdf/i.test((f.type || "") + f.nom); }), kimgs: m.imgs || [], table: m.table || [], ocr: m.ocr}); });
+  ((sk.on && sk.menus) || []).forEach(function(m){ items.push({src: "sko", lieu: "🎒 Collège", titre: m.titre, t: m.d ? Date.parse(m.d) : 0, html: m.html, pj: (m.pj || []).filter(function(f){ return (m.imgs || []).indexOf(f.url) < 0 || /pdf/i.test((f.type || "") + f.nom); }), kimgs: m.imgs || [], table: m.table || [], ocr: m.ocr, diag: m.diag || ""}); });
   ((on.on && on.menus) || []).forEach(function(m){ items.push({src: "one", lieu: "🏫 École · " + (m.source || ""), titre: m.titre, t: m.quand || (m.d ? Date.parse(m.d.replace(" ", "T")) : 0), html: m.html, pj: [], imgs: m.imgs || []}); });
   items.sort(function(a, b){ return (b.t || 0) - (a.t || 0); });
   if(!items.length){
@@ -2303,12 +2303,13 @@ function menuRender(){
   }
   $("menuList").innerHTML = items.slice(0, 8).map(function(m, i){
     var box = document.createElement("div"); box.appendChild(msgClean(m.html || ""));
-    var openIt = i === 0 || (m.table && m.table.length && items.slice(0, i).filter(function(x){ return x.src === m.src; }).length === 0);
+    var openIt = items.slice(0, i).filter(function(x){ return x.src === m.src; }).length === 0;   // le plus récent de chaque source, déplié
     return '<details style="padding:8px 0;border-bottom:1px solid var(--line)"' + (openIt ? " open" : "") + '><summary style="cursor:pointer"><b>' + esc(m.titre || "Menu") + '</b><div class="muted" style="font-size:12px">' + esc([m.lieu, m.t ? new Date(m.t).toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"}) : ""].filter(Boolean).join(" · ")) + '</div></summary>'
       + '<div class="mc" style="font-size:14px;margin-top:6px">' + box.innerHTML + '</div>'
       + (m.table && m.table.length ? '<table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:14px">' + m.table.map(function(r){ return '<tr><th style="text-align:left;vertical-align:top;padding:6px 8px 6px 0;border-bottom:1px solid var(--line);white-space:nowrap;color:var(--brand)">' + esc(r.jour) + '</th><td style="padding:6px 0;border-bottom:1px solid var(--line)">' + r.plats.map(esc).join("<br>") + '</td></tr>'; }).join("") + '</table>' + (m.ocr ? '<p class="muted" style="font-size:12px;margin:4px 0 0">Lu automatiquement sur la photo du menu : en cas de doute, vérifie sur la photo.</p>' : '') : '')
       + (m.table && m.table.length ? ((m.kimgs || []).length ? '<details style="margin-top:6px"><summary class="muted" style="cursor:pointer;font-size:13px">🖼️ Voir la photo du menu</summary>' + m.kimgs.map(function(u){ return oneImgTag(u, "sko"); }).join("") + '</details>' : '')
           : (m.kimgs || []).map(function(u){ return oneImgTag(u, "sko"); }).join(""))
+      + (m.diag ? '<p class="muted" style="font-size:12px;margin:6px 0 0">ℹ️ ' + esc(m.diag) + '</p>' : '')
       + (m.imgs || []).map(function(u){ return oneImgTag(u); }).join("") + ((m.imgs || []).length || ((m.kimgs || []).length && !(m.table || []).length) ? '<p class="muted" style="font-size:12px;margin:4px 0 0">Touche l\'image pour l\'agrandir et la pivoter.</p>' : '')
       + m.pj.map(function(f, k){ return '<button type="button" class="btn btn-ghost btn-small" data-menupj="' + i + ':' + k + '" style="margin-top:6px">📎 ' + esc(f.nom) + '</button>'; }).join(" ") + '</details>';
   }).join("");
@@ -3100,6 +3101,14 @@ function renderToday(){
   if(c){ var v = c[Object.keys(c)[0]]; cs = v === "ok" ? "Réservée" : v === "wait" ? "En attente" : v === "abs" ? "Absente" : "Non réservée"; cc = v === "ok" ? "ok" : v === "no" ? "warn" : "no"; }
   var cantKid = c ? Object.keys(c)[0] : "";
   lines += line("cantine", "c-cantine", "🍽️", "Cantine", cantKid, cs, cc);
+  // menu du collège du jour (tableau lu dans Skolengo)
+  try{
+    var wd = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"][d.getDay()], mrow = null;
+    ((skoGet().menus) || []).some(function(m){ return (m.table || []).some(function(r){
+      var j = (r.jour || "").toLowerCase(), num = (/\d+/.exec(j) || [""])[0];
+      if(j.indexOf(wd) === 0 && (!num || +num === d.getDate())){ mrow = r; return true; } return false; }); });
+    if(mrow) lines += '<div class="tline c-cantine" style="align-items:flex-start"><span class="dot c-cantine">🍴</span><span class="what"><b>Menu du collège</b><span>' + mrow.plats.map(esc).join(" · ") + '</span></span></div>';
+  }catch(e){}
   // bus : seulement les jours confirmés (prise en compte) parmi les 3 prochains jours de classe
   var bd = new Date(d), rows = "";
   for(var n = 0; n < 3; n++){
