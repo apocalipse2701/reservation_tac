@@ -404,6 +404,8 @@ public class Skolengo extends JobService {
         } catch (Exception e) {
             prefs(c).edit().putString("sko_abs_err", String.valueOf(e.getMessage())).apply();
         }
+        // menus publiés sur le site public du collège (toutes les 3 h au plus)
+        if (System.currentTimeMillis() - CollegeSite.prefs(c).getLong("at", 0) > 3 * 3600_000L) CollegeSite.refresh(c);
         // menus de la cantine (publiés dans les actualités de l'établissement)
         try {
             menus(c, st);

@@ -990,6 +990,36 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /* ---------- Site public du collège (menus) ---------- */
+        @JavascriptInterface
+        public String siteState() {
+            return CollegeSite.state(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void siteSet(final String url) {
+            CollegeSite.setUrl(MainActivity.this, url);
+            oneAsync("__siteDone", () -> CollegeSite.refresh(MainActivity.this));
+        }
+
+        /** PDF du menu sur le site du collège : ouvert dans l'appli de lecture du téléphone. */
+        @JavascriptInterface
+        public void siteOpen(String url) {
+            String b = CollegeSite.base(MainActivity.this);
+            if (url == null || b.isEmpty() || !url.startsWith(b + "/")) return;
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void siteRefresh() {
+            oneAsync("__siteDone", () -> CollegeSite.refresh(MainActivity.this));
+        }
+
         @JavascriptInterface
         public void oneImage(final String url) {
             new Thread(() -> {

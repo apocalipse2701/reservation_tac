@@ -691,6 +691,12 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
   <section class="card cat cat-orange" id="menuCard">
     <h2>🍽️ Menus de la cantine</h2>
     <div id="menuList"></div>
+    <details id="siteBox" style="margin-top:10px"><summary class="muted" style="cursor:pointer;font-size:13px">🌐 Site du collège (menus publiés en photo)</summary>
+      <label for="siteUrl" style="margin-top:6px">Adresse du site du collège</label>
+      <input id="siteUrl" type="url" placeholder="https://clg-xxx.monbureaunumerique.fr">
+      <div class="row" style="margin-top:8px"><button class="btn btn-ghost btn-small" type="button" id="siteSave">Enregistrer et chercher les menus</button><button class="btn btn-ghost btn-small" type="button" id="siteNow">🔄 Actualiser</button></div>
+      <p class="muted" id="siteState" style="font-size:12px;margin:6px 0 0"></p>
+    </details>
     <p class="muted" style="margin:8px 0 0;font-size:12px">Repris des actualités du collège (Skolengo) et du carnet de liaison, du blog ou des actualités de l'école (ONE), quand ils parlent de menu ou de cantine.</p>
   </section>
   <div id="cErr" class="alert alert-err hidden"></div>
@@ -795,7 +801,7 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
 
 <div class="overlay" id="imgView"><div class="sheet">
   <div class="shead"><button class="sback" type="button" data-back="imgView">‹ Retour</button><h3>Image</h3></div>
-  <div class="row" style="margin-bottom:8px"><button class="btn btn-ghost btn-small" type="button" id="imgLess">➖ Réduire</button><button class="btn btn-ghost btn-small" type="button" id="imgMore">➕ Agrandir</button></div>
+  <div class="row" style="margin-bottom:8px"><button class="btn btn-ghost btn-small" type="button" id="imgLess">➖ Réduire</button><button class="btn btn-ghost btn-small" type="button" id="imgMore">➕ Agrandir</button><button class="btn btn-ghost btn-small" type="button" id="imgRot">↻ Pivoter</button></div>
   <div id="imgBox" style="overflow:auto;max-height:75vh;border-radius:12px;background:#fff"><img id="imgBig" alt="" style="display:block;width:100%"></div>
 </div></div>
 <div class="overlay" id="wordView"><div class="sheet">
@@ -2269,7 +2275,7 @@ function oneImgLoad(root){
   });
   (root || document).querySelectorAll("img.oneimg").forEach(function(im){
     if(im.dataset.z) return; im.dataset.z = 1;
-    im.addEventListener("click", function(){ if(!im.src) return; imgZoom = 100; $("imgBig").src = im.src; $("imgBig").style.width = "100%"; $("imgView").classList.add("show"); });
+    im.addEventListener("click", function(){ if(!im.src) return; imgOpen(im.src); });
   });
 }
 window.__oneImg = function(u, data){
@@ -2279,6 +2285,14 @@ window.__oneImg = function(u, data){
 var imgZoom = 100;
 $("imgMore").addEventListener("click", function(){ imgZoom = Math.min(400, imgZoom + 50); $("imgBig").style.width = imgZoom + "%"; });
 $("imgLess").addEventListener("click", function(){ imgZoom = Math.max(100, imgZoom - 50); $("imgBig").style.width = imgZoom + "%"; });
+/* pivoter : l'image est redessinée tournée d'un quart de tour (les affiches sont souvent photographiées de côté) */
+$("imgRot").addEventListener("click", function(){
+  var im = $("imgBig"); if(!im.naturalWidth) return;
+  var cv = document.createElement("canvas"); cv.width = im.naturalHeight; cv.height = im.naturalWidth;
+  var cx = cv.getContext("2d"); cx.translate(cv.width, 0); cx.rotate(Math.PI / 2); cx.drawImage(im, 0, 0);
+  try{ im.src = cv.toDataURL("image/jpeg", 0.92); }catch(e){ im.style.transform = (im.style.transform ? "" : "rotate(90deg)"); }
+});
+function imgOpen(src){ imgZoom = 100; $("imgBig").src = src; $("imgBig").style.width = "100%"; $("imgView").classList.add("show"); }
 
 /* ---------- Menus de la cantine (Skolengo + ONE) ---------- */
 function menuRender(){
@@ -2287,6 +2301,10 @@ function menuRender(){
   var items = [];
   ((sk.on && sk.menus) || []).forEach(function(m){ items.push({src: "sko", lieu: "🎒 Collège", titre: m.titre, t: m.d ? Date.parse(m.d) : 0, html: m.html, pj: m.pj || []}); });
   ((on.on && on.menus) || []).forEach(function(m){ items.push({src: "one", lieu: "🏫 École · " + (m.source || ""), titre: m.titre, t: m.quand || (m.d ? Date.parse(m.d.replace(" ", "T")) : 0), html: m.html, pj: [], imgs: m.imgs || []}); });
+  var site = {}; try{ site = JSON.parse(window.Android && window.Android.siteState ? window.Android.siteState() : "{}"); }catch(e){}
+  (site.menus || []).forEach(function(m, k){ items.push({src: "site", lieu: "🎒 Collège · site", titre: m.titre, t: frDate(m.d) || (Date.now() - 1000 - k), html: "", pj: [], simgs: m.imgs || [], pdfs: m.pdfs || [], table: m.table || []}); });
+  if($("siteUrl") && !$("siteUrl").value) $("siteUrl").value = site.url || "";
+  if($("siteState")) $("siteState").textContent = !site.url ? "Colle l'adresse du site du collège pour y prendre les menus (en photo ou en texte)." : site.err ? "⚠️ " + site.err : site.at ? (site.menus || []).length + " menu(s) trouvé(s), vérifié " + new Date(site.at).toLocaleString("fr-FR", {weekday: "long", hour: "2-digit", minute: "2-digit"}) : "";
   items.sort(function(a, b){ return (b.t || 0) - (a.t || 0); });
   if(!items.length){
     $("menuList").innerHTML = '<p class="muted" style="margin:0">' + (!sk.on && !on.on ? "Connecte Skolengo (collège) ou ONE (école) dans les Réglages pour retrouver ici les menus qu'ils publient."
@@ -2297,16 +2315,41 @@ function menuRender(){
     var box = document.createElement("div"); box.appendChild(msgClean(m.html || ""));
     return '<details style="padding:8px 0;border-bottom:1px solid var(--line)"' + (i === 0 ? " open" : "") + '><summary style="cursor:pointer"><b>' + esc(m.titre || "Menu") + '</b><div class="muted" style="font-size:12px">' + esc([m.lieu, m.t ? new Date(m.t).toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"}) : ""].filter(Boolean).join(" · ")) + '</div></summary>'
       + '<div class="mc" style="font-size:14px;margin-top:6px">' + box.innerHTML + '</div>'
-      + (m.imgs || []).map(oneImgTag).join("") + ((m.imgs || []).length ? '<p class="muted" style="font-size:12px;margin:4px 0 0">Touche l\'image pour l\'agrandir.</p>' : '')
+      + (m.table && m.table.length ? '<table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:14px">' + m.table.map(function(r){ return '<tr><th style="text-align:left;vertical-align:top;padding:6px 8px 6px 0;border-bottom:1px solid var(--line);white-space:nowrap;color:var(--brand)">' + esc(r.jour) + '</th><td style="padding:6px 0;border-bottom:1px solid var(--line)">' + r.plats.map(esc).join("<br>") + '</td></tr>'; }).join("") + '</table>' : '')
+      + (m.table && m.table.length ? "" : (m.simgs || []).map(function(u){ return '<img class="siteimg" src="' + esc(u) + '" alt="Menu" style="display:block;width:100%;margin-top:8px;border-radius:12px;background:rgba(0,0,0,.05);cursor:zoom-in">'; }).join(""))
+      + (m.table && m.table.length && (m.simgs || []).length ? '<button type="button" class="btn btn-ghost btn-small" data-sitephoto="' + esc(m.simgs[0]) + '" style="margin-top:6px">🖼️ Voir la photo du menu</button>' : '')
+      + (m.pdfs || []).map(function(u){ return '<button type="button" class="btn btn-ghost btn-small" data-sitepdf="' + esc(u) + '" style="margin-top:6px">📄 Menu en PDF</button>'; }).join(" ")
+      + (m.imgs || []).map(oneImgTag).join("") + ((m.imgs || []).length || ((m.simgs || []).length && !(m.table || []).length) ? '<p class="muted" style="font-size:12px;margin:4px 0 0">Touche l\'image pour l\'agrandir et la pivoter.</p>' : '')
       + m.pj.map(function(f, k){ return '<button type="button" class="btn btn-ghost btn-small" data-menupj="' + i + ':' + k + '" style="margin-top:6px">📎 ' + esc(f.nom) + '</button>'; }).join(" ") + '</details>';
   }).join("");
   oneImgLoad($("menuList"));
+  $("menuList").querySelectorAll("img.siteimg").forEach(function(im){ im.addEventListener("click", function(){ imgOpen(im.src); }); im.addEventListener("error", function(){ im.replaceWith(Object.assign(document.createElement("p"), {className: "muted", textContent: "Photo du menu indisponible."})); }); });
+  $("menuList").querySelectorAll("[data-sitephoto]").forEach(function(b){ b.addEventListener("click", function(){ imgOpen(b.dataset.sitephoto); }); });
+  $("menuList").querySelectorAll("[data-sitepdf]").forEach(function(b){ b.addEventListener("click", function(){ window.Android.siteOpen(b.dataset.sitepdf); }); });
   $("menuList").querySelectorAll("[data-menupj]").forEach(function(b){ b.addEventListener("click", function(){
     var ix = b.dataset.menupj.split(":"), m = items[+ix[0]], f = m.pj[+ix[1]];
     var err = window.Android && window.Android.skoDownload ? window.Android.skoDownload(f.url, f.nom) : "indisponible ici";
     alert(err ? "Téléchargement impossible : " + err : "Téléchargement lancé : « " + f.nom + " » (dossier Téléchargements).");
   }); });
 }
+function frDate(d){
+  var m = /(\d{1,2})\s+(janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)\s+(\d{4})(?:\D+(\d{1,2}):(\d{2}))?/i.exec(d || "");
+  if(!m) return 0;
+  var mo = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"], k = m[2].toLowerCase().replace("fevrier", "février").replace("aout", "août").replace("decembre", "décembre");
+  return new Date(+m[3], mo.indexOf(k), +m[1], +(m[4] || 12), +(m[5] || 0)).getTime();
+}
+$("siteSave").addEventListener("click", function(){
+  var u = $("siteUrl").value.trim();
+  if(u && !/^https?:\/\//.test(u)) u = "https://" + u;
+  $("siteSave").disabled = true; $("siteState").textContent = "Recherche des menus…";
+  window.__siteDone = function(err){ $("siteSave").disabled = false; $("siteNow").disabled = false; menuRender(); if(err) alert("Menus du site : " + err); };
+  window.Android.siteSet(u);
+});
+$("siteNow").addEventListener("click", function(){
+  $("siteNow").disabled = true; $("siteState").textContent = "Recherche des menus…";
+  window.__siteDone = function(err){ $("siteSave").disabled = false; $("siteNow").disabled = false; menuRender(); if(err) alert("Menus du site : " + err); };
+  window.Android.siteRefresh();
+});
 var wordCur = null;
 function wordOpen(w){
   if(!w) return; wordCur = w;
