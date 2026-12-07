@@ -192,7 +192,7 @@ final class CollegeSite {
                     if (b != null) tab = MenuOcr.read(c, b);
                 } catch (Exception ignored) {
                 }
-                cache.put(u, tab);
+                if (tab.length() > 0) cache.put(u, tab);   // échec (modèle pas encore prêt…) : nouvel essai au prochain passage
                 java.util.Iterator<String> it = cache.keys();
                 while (cache.length() > 20 && it.hasNext()) {   // on n'en garde qu'une vingtaine
                     it.next();
