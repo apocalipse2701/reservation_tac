@@ -36,6 +36,8 @@ final class MenuOcr {
 
     /** Raison du dernier échec, pour l'afficher (modèle absent, aucun jour lu…). */
     static final ThreadLocal<String> LAST = new ThreadLocal<>();
+    /** Sens de lecture trouvé (0, 90, 180, 270 : rotation à appliquer pour remettre l'image droite) ; -1 si inconnu. */
+    static final ThreadLocal<Integer> DEG = new ThreadLocal<>();
 
     private static final class Line {
         String t;
@@ -58,8 +60,10 @@ final class MenuOcr {
                 return new JSONArray();
             }
             TextRecognizer rec = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+            DEG.set(-1);
             List<Line> best = null;
-            int bestDays = 0;
+            int bestDays = 0, bestDeg = -1;
+            int[] words = new int[4];
             String bestHeader = "";
             for (int deg : new int[]{0, 90, 270, 180}) {
                 Bitmap b = src;
@@ -82,9 +86,13 @@ final class MenuOcr {
                         if (DAY.matcher(l.t).find()) days++;
                         if (l.t.toLowerCase(Locale.FRANCE).contains("semaine")) header.append(l.t);
                     }
-                if (days > bestDays) {
+                int wcount = 0;   // mots lisibles : sert à trouver le bon sens même sans jours de la semaine
+                for (Line l : lines) if (l.t.matches(".*[A-Za-zÀ-ÿ]{4,}.*")) wcount++;
+                if (days > bestDays || (days == bestDays && bestDays == 0 && wcount > words[0])) {
+                    if (days == 0) words[0] = wcount;
                     bestDays = days;
                     best = lines;
+                    bestDeg = deg;
                     bestHeader = header.toString();
                 }
                 if (b != src) b.recycle();
@@ -92,6 +100,7 @@ final class MenuOcr {
             }
             rec.close();
             src.recycle();
+            DEG.set(bestDeg);
             if (best == null || bestDays < 2) {
                 LAST.set("jours de la semaine non trouvés : " + bestDays);
                 return new JSONArray();
@@ -156,7 +165,35 @@ final class MenuOcr {
             if (!extra.isEmpty()) row.put("note", extra);
             out.put(row);
         }
+        for (int i = 0; i < out.length(); i++)
+            if (out.getJSONObject(i).getJSONArray("plats").length() > 8) return new JSONArray();   // grille d'un mois entier : pas fiable
         return out.length() >= 2 ? out : new JSONArray();
+    }
+
+    /** Image tournée de « deg » degrés (JPEG) ; l'original si deg vaut 0 ou -1. */
+    static byte[] rotate(byte[] img, int deg) {
+        if (deg <= 0 || img == null) return img;
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(img, 0, img.length, o);
+            int s = 1;
+            while (Math.max(o.outWidth, o.outHeight) / s > 2600) s *= 2;
+            o = new BitmapFactory.Options();
+            o.inSampleSize = s;
+            Bitmap b = BitmapFactory.decodeByteArray(img, 0, img.length, o);
+            if (b == null) return img;
+            Matrix m = new Matrix();
+            m.postRotate(deg);
+            Bitmap r = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            r.compress(Bitmap.CompressFormat.JPEG, 88, out);
+            if (r != b) r.recycle();
+            b.recycle();
+            return out.toByteArray();
+        } catch (Throwable e) {
+            return img;
+        }
     }
 
     private static int idx(String[] week, String t) {

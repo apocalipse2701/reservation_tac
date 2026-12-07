@@ -72,7 +72,7 @@ public class Skolengo extends JobService {
         Vault.removeSecret(c, SECRET);
         prefs(c).edit().remove("sko_lessons").remove("sko_seen").remove("sko_at").remove("sko_err").remove("sko_hw").remove("sko_hw_err")
                 .remove("sko_msgs").remove("sko_msg_seen").remove("sko_msg_err").remove("sko_inbox").remove("sko_early").remove("sko_hw_told")
-                .remove("sko_notes").remove("sko_moys").remove("sko_note_seen").remove("sko_note_err").remove("sko_abs").remove("sko_abs_seen").remove("sko_abs_err").remove("sko_period_fallback").remove("sko_note_period").remove("sko_hist").remove("sko_hist_day").remove("sko_hist_cur").remove("sko_evts").remove("sko_evt_seen").remove("sko_evt_err").remove("sko_menus").remove("sko_menu_err").remove("sko_ocr").apply();
+                .remove("sko_notes").remove("sko_moys").remove("sko_note_seen").remove("sko_note_err").remove("sko_abs").remove("sko_abs_seen").remove("sko_abs_err").remove("sko_period_fallback").remove("sko_note_period").remove("sko_hist").remove("sko_hist_day").remove("sko_hist_cur").remove("sko_evts").remove("sko_evt_seen").remove("sko_evt_err").remove("sko_menus").remove("sko_menu_err").remove("sko_ocr").remove("sko_rot").apply();
         try {
             ((JobScheduler) c.getSystemService(JOB_SCHEDULER_SERVICE)).cancel(JOB_ID);
         } catch (Exception ignored) {
@@ -686,7 +686,16 @@ public class Skolengo extends JobService {
                 else if (b == null) diag.append("fichier ni image ni PDF lisible. ");
                 else {
                     tab = MenuOcr.read(c, b);
-                    if (tab.length() == 0) diag.append("menu non reconnu sur l'image (").append(MenuOcr.LAST.get()).append("). ");
+                    Integer dg = MenuOcr.DEG.get();
+                    if (dg != null && dg >= 0) {
+                        try {
+                            JSONObject rot = new JSONObject(prefs(c).getString("sko_rot", "{}"));
+                            rot.put(u, dg);
+                            prefs(c).edit().putString("sko_rot", rot.toString()).apply();
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    if (tab.length() == 0) diag.append("menu non reconnu sur l'image (").append(MenuOcr.LAST.get()).append("), photo remise droite. ");
                 }
                 if (tab.length() > 0) cache.put(u, tab);
             }
@@ -793,7 +802,12 @@ public class Skolengo extends JobService {
         try {
             java.io.File dir = new java.io.File(c.getCacheDir(), "sko_img");
             if (!dir.exists()) dir.mkdirs();
-            java.io.File f = new java.io.File(dir, Integer.toHexString(url.hashCode()) + ".b64");
+            int deg = -1;
+            try {
+                deg = new JSONObject(prefs(c).getString("sko_rot", "{}")).optInt(url, -1);
+            } catch (Exception ignored) {
+            }
+            java.io.File f = new java.io.File(dir, Integer.toHexString(url.hashCode()) + "_" + deg + ".b64");
             if (f.exists() && f.length() > 0) {
                 byte[] b = new byte[(int) f.length()];
                 try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
@@ -806,8 +820,9 @@ public class Skolengo extends JobService {
             if (st == null) return "";
             byte[] raw = bytes(c, st, url);
             save(c, st);
-            byte[] b = pictureOf(c, raw);
-            if (b == null) return "";
+            byte[] b0 = pictureOf(c, raw);
+            if (b0 == null) return "";
+            byte[] b = MenuOcr.rotate(b0, deg);   // remise droite (sens trouvé à la lecture)
             String type = b != raw ? "image/jpeg" : url.toLowerCase(Locale.ROOT).contains(".png") ? "image/png" : "image/jpeg";
             String data = "data:" + type + ";base64," + android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP);
             try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {

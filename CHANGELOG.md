@@ -10,6 +10,12 @@ la page « Version … (dernière) » sert aux mises à jour automatiques de l'a
 
 Pour publier une nouvelle version : augmenter `version.txt`, ajouter sa section ci-dessous (même numéro), puis envoyer.
 
+## 3.34.0 — 07/12/2026
+
+- Page **Cantine** en trois onglets : **📅 Réservation** (inchangée), **🎒 Menu collège** (Skolengo) et **🏫 Menu primaire** (ONE).
+- Menus présentés **comme l'emploi du temps** : un onglet par jour (ouvert sur aujourd'hui), puis un bloc de couleur par plat avec son icône et sa catégorie (🥗 Entrée, 🍽️ Plat, 🥔 Accompagnement, 🧀 Laitage, 🍰 Dessert). Quand plusieurs menus sont publiés, un bouton par semaine permet de passer de l'un à l'autre.
+- Photos de menus **remises droites automatiquement** : l'appli trouve le bon sens pendant la lecture, au collège comme au primaire. Quand le menu ne peut pas être mis en tableau, par exemple la grille mensuelle du primaire, c'est la photo droite qui s'affiche.
+
 ## 3.33.0 — 07/12/2026
 
 - Menus du collège : correction probable du téléchargement du fichier du menu. Skolengo sert ses fichiers depuis un autre serveur, qui refusait la demande quand l'appli y joignait sa clé de connexion. L'appli suit maintenant ce renvoi sans la clé, comme le fait le téléchargement manuel.

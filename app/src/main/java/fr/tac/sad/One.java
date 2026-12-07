@@ -471,6 +471,29 @@ public class One extends JobService {
                 if (String.valueOf(e.getMessage()).startsWith("session")) throw e;
             }
             m.put("imgs", new JSONArray(imgs));
+            // lecture de la photo : sens (pour l'afficher droite) et, si c'est un menu de la semaine, le tableau
+            if (!imgs.isEmpty()) {
+                String u0 = imgs.iterator().next();
+                JSONObject cache = ocrCache(c), e0 = cache.optJSONObject(u0);
+                if (e0 == null) {
+                    byte[] raw = fetch(c, u0);
+                    if (raw != null) {
+                        JSONArray tab = MenuOcr.read(c, raw);
+                        Integer dg = MenuOcr.DEG.get();
+                        if (tab.length() > 0 || (dg != null && dg >= 0)) {
+                            e0 = new JSONObject().put("rot", dg == null ? -1 : dg).put("table", tab);
+                            cache.put(u0, e0);
+                            java.util.Iterator<String> it = cache.keys();
+                            while (cache.length() > 20 && it.hasNext()) {
+                                it.next();
+                                it.remove();
+                            }
+                            prefs(c).edit().putString("ocr", cache.toString()).apply();
+                        }
+                    }
+                }
+                if (e0 != null && e0.optJSONArray("table") != null && e0.getJSONArray("table").length() > 0) m.put("table", e0.getJSONArray("table")).put("ocr", true);
+            }
             out.put(m);
         }
         prefs(c).edit().putString("menus", out.toString()).apply();
@@ -480,21 +503,10 @@ public class One extends JobService {
         return u.startsWith("http") ? u : base(c) + (u.startsWith("/") ? "" : "/") + u;
     }
 
-    /** Image de ONE (avec la session) → « data:… » pour l'afficher dans l'appli ; gardée en cache. "" si impossible. */
-    static String image(Context c, String url) {
+    /** Fichier image de ONE (avec la session) ; null si impossible. */
+    static byte[] fetch(Context c, String url) {
         try {
-            if (!url.startsWith(base(c) + "/")) return "";
-            java.io.File dir = new java.io.File(c.getCacheDir(), "one_img");
-            if (!dir.exists()) dir.mkdirs();
-            java.io.File f = new java.io.File(dir, Integer.toHexString(url.hashCode()) + ".b64");
-            if (f.exists() && f.length() > 0) {
-                byte[] b = new byte[(int) f.length()];
-                try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
-                    int off = 0, n;
-                    while (off < b.length && (n = in.read(b, off, b.length - off)) > 0) off += n;
-                }
-                return new String(b, StandardCharsets.UTF_8);
-            }
+            if (!url.startsWith(base(c) + "/")) return null;
             for (int attempt = 0; attempt < 2; attempt++) {
                 if (cookie(c, "oneSessionId").isEmpty()) login(c);
                 HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
@@ -508,22 +520,54 @@ public class One extends JobService {
                     prefs(c).edit().remove("cookies").apply();
                     continue;
                 }
-                if (code != 200) return "";
-                String type = h.getContentType() == null ? "image/jpeg" : h.getContentType().split(";")[0];
-                if (!type.startsWith("image/")) return "";
+                if (code != 200) return null;
+                String type = h.getContentType() == null ? "" : h.getContentType();
+                if (!type.startsWith("image/")) return null;
                 ByteArrayOutputStream o = new ByteArrayOutputStream();
                 try (InputStream in = h.getInputStream()) {
                     byte[] buf = new byte[16384];
                     int n;
-                    while ((n = in.read(buf)) > 0 && o.size() < 8 * 1024 * 1024) o.write(buf, 0, n);
+                    while ((n = in.read(buf)) > 0 && o.size() < 12 * 1024 * 1024) o.write(buf, 0, n);
                 }
-                String data = "data:" + type + ";base64," + android.util.Base64.encodeToString(o.toByteArray(), android.util.Base64.NO_WRAP);
-                try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
-                    out.write(data.getBytes(StandardCharsets.UTF_8));
-                }
-                return data;
+                return o.toByteArray();
             }
-            return "";
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private static JSONObject ocrCache(Context c) {
+        try {
+            return new JSONObject(prefs(c).getString("ocr", "{}"));
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+
+    /** Image de ONE → « data:… », remise droite si son sens est connu ; gardée en cache. "" si impossible. */
+    static String image(Context c, String url) {
+        try {
+            JSONObject oc = ocrCache(c).optJSONObject(url);
+            int deg = oc == null ? -1 : oc.optInt("rot", -1);
+            java.io.File dir = new java.io.File(c.getCacheDir(), "one_img");
+            if (!dir.exists()) dir.mkdirs();
+            java.io.File f = new java.io.File(dir, Integer.toHexString(url.hashCode()) + "_" + deg + ".b64");
+            if (f.exists() && f.length() > 0) {
+                byte[] b = new byte[(int) f.length()];
+                try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+                    int off = 0, n;
+                    while (off < b.length && (n = in.read(b, off, b.length - off)) > 0) off += n;
+                }
+                return new String(b, StandardCharsets.UTF_8);
+            }
+            byte[] raw = fetch(c, url);
+            if (raw == null) return "";
+            byte[] b = MenuOcr.rotate(raw, deg);
+            String data = "data:image/jpeg;base64," + android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP);
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+                out.write(data.getBytes(StandardCharsets.UTF_8));
+            }
+            return data;
         } catch (Exception e) {
             return "";
         }

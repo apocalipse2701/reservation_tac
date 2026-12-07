@@ -145,6 +145,7 @@
   .tline .st{font-weight:700;font-size:14px;white-space:nowrap}
   /* mêmes couleurs que les catégories des réglages : cantine bleu, bus vert, covoiturage rose */
   .c-cantine{--cat:47,127,216} .c-bus{--cat:31,169,113} .c-covoit{--cat:222,80,122} .c-edt{--cat:132,84,214}
+  #cantine.menutab #cSaveBar{display:none!important}
   .c-ecole{--cat:230,140,30}
   .ico.c-ecole{background:rgba(var(--cat),.20);color:rgb(var(--cat))}
   .tile.c-ecole{background:linear-gradient(rgba(var(--cat),.15), rgba(var(--cat),.07)), var(--card);border:1.5px solid rgba(var(--cat),.38)}
@@ -647,11 +648,14 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
 </main>
 
 <main id="cantine" class="hidden">
-  <section class="card cat cat-orange" id="menuCard">
-    <h2>🍽️ Menus de la cantine</h2>
-    <div id="menuList"></div>
-    <p class="muted" style="margin:8px 0 0;font-size:12px">Repris des actualités du collège (Skolengo) et du carnet de liaison, du blog ou des actualités de l'école (ONE), quand ils parlent de menu ou de cantine. Un menu publié en photo est lu par l'appli et mis en tableau quand c'est possible.</p>
-  </section>
+  <div class="ctabs" id="cTabs">
+    <button type="button" data-cn="resa" class="on">📅 Réservation</button>
+    <button type="button" data-cn="mcol">🎒 Menu collège</button>
+    <button type="button" data-cn="mpri">🏫 Menu primaire</button>
+  </div>
+  <div data-cp="mcol" class="hidden"><section class="card cat cat-bleu"><div id="menuCol"></div></section></div>
+  <div data-cp="mpri" class="hidden"><section class="card cat cat-orange"><div id="menuPri"></div></section></div>
+  <div data-cp="resa">
   <section class="card hidden" id="cLogin">
     <h2>Connexion</h2>
     <p class="muted">Connecte-toi une fois au portail famille. L'appli reprend la main dès que c'est fait.</p>
@@ -694,6 +698,7 @@ window.prettyLine = function(t){ return String(t || "").replace(/\bligne\s*(\w+)
     <p class="muted" style="text-align:center"><span id="cCount"></span> · <a href="#" id="cRefresh">Actualiser</a></p>
   </section>
   <div id="cErr" class="alert alert-err hidden"></div>
+  </div>
   <div class="footer hidden" id="cSaveBar"><div class="inner">
     <button class="btn btn-primary" id="cSave" type="button">Valider</button>
   </div></div>
@@ -1681,7 +1686,7 @@ render();
 var VIEWS = {
   "": {title: "Gestion administrative enfants", sub: "Cantine, bus et covoiturage", show: ["home"]},
   "bus": {title: "Bus", sub: "Demande de transport", show: ["form", "footer"]},
-  "cantine": {title: "Cantine", sub: "Réservations des repas", show: ["cantine"]},
+  "cantine": {title: "Cantine", sub: "Réservation et menus", show: ["cantine"]},
   "covoit": {title: "Covoiturage", sub: "Qui va les chercher ?", show: ["covoit"]},
   "reglages": {title: "Réglages", sub: "Tous les réglages de l'appli", show: ["reglages"]},
   "aide": {title: "Aide", sub: "Comment régler l'appli", show: ["aide"]},
@@ -1706,7 +1711,7 @@ function route_(){
   if(key === "") renderToday();
   if(key === "aide") helpRender();
   if(key === "ecole") ecRender();
-  if(key === "cantine") menuRender();
+  if(key === "cantine") cTabsRender();
   if(key === "reglages") oneSetRender();
   window.scrollTo(0, 0);
 }
@@ -2289,35 +2294,80 @@ $("imgRot").addEventListener("click", function(){
 function imgOpen(src){ imgZoom = 100; $("imgBig").src = src; $("imgBig").style.width = "100%"; $("imgView").classList.add("show"); }
 
 /* ---------- Menus de la cantine (Skolengo + ONE) ---------- */
-function menuRender(){
-  if(!$("menuList")) return;
-  var sk = {}, on = {}; try{ sk = skoGet(); }catch(e){} try{ on = oneGet(); }catch(e){}
-  var items = [];
-  ((sk.on && sk.menus) || []).forEach(function(m){ items.push({src: "sko", lieu: "🎒 Collège", titre: m.titre, t: m.d ? Date.parse(m.d) : 0, html: m.html, pj: (m.pj || []).filter(function(f){ return (m.imgs || []).indexOf(f.url) < 0 || /pdf/i.test((f.type || "") + f.nom); }), kimgs: m.imgs || [], table: m.table || [], ocr: m.ocr, diag: m.diag || ""}); });
-  ((on.on && on.menus) || []).forEach(function(m){ items.push({src: "one", lieu: "🏫 École · " + (m.source || ""), titre: m.titre, t: m.quand || (m.d ? Date.parse(m.d.replace(" ", "T")) : 0), html: m.html, pj: [], imgs: m.imgs || []}); });
-  items.sort(function(a, b){ return (b.t || 0) - (a.t || 0); });
-  if(!items.length){
-    $("menuList").innerHTML = '<p class="muted" style="margin:0">' + (!sk.on && !on.on ? "Connecte Skolengo (collège) ou ONE (école) dans les Réglages pour retrouver ici les menus qu'ils publient."
-      : "Aucun menu publié récemment" + (sk.menuErr ? " (collège : " + esc(sk.menuErr) + ")" : "") + ". Les menus apparaîtront ici dès que le collège ou l'école en publie un.") + '</p>';
-    return;
+var cTab = "resa", menuSel = {sko: null, one: null}, menuDay = {sko: null, one: null};
+$("cTabs").querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){ cTab = b.dataset.cn; cTabsRender(); }); });
+function cTabsRender(){
+  $("cTabs").querySelectorAll("button").forEach(function(b){ b.classList.toggle("on", b.dataset.cn === cTab); });
+  document.querySelectorAll("#cantine [data-cp]").forEach(function(p){ p.classList.toggle("hidden", p.dataset.cp !== cTab); });
+  $("cantine").classList.toggle("menutab", cTab !== "resa");
+  if(cTab !== "resa") menuRender();
+}
+/* catégorie d'un plat, pour la couleur et l'icône (comme les matières de l'emploi du temps) */
+function dishCat(d, i, list){
+  var t = (d || "").toLowerCase();
+  if(/fromage|yaourt|yogourt|laitage|petit suisse|camembert|emmental|comt[ée]|brie|vache qui rit|kiri|fromage blanc/.test(t)) return {n: "Laitage", e: "🧀", h: 200};
+  if(/fruit|compote|g[aâ]teau|cr[eè]me|beignet|tarte|mousse|flan|glace|cookie|brownie|clafoutis|cake|madeleine|pomme|poire|banane|orange|cl[ée]mentine|kiwi|ananas|riz au lait|liégeois|ile flottante|dessert|crumble|far |p[aâ]tisserie|chou|[ée]clair/.test(t)) return {n: "Dessert", e: "🍰", h: 320};
+  if(/salade|crudit|soupe|potage|velout[ée]|nems|carottes? r[aâ]p|betterave|taboul|concombre|tomate|radis|p[aâ]t[ée]|terrine|rillettes|surimi|macédoine|c[ée]leri|oeuf|œuf|avocat|melon|pamplemousse|entr[ée]e|friand|feuillet[ée]|quiche|pizza|samoussa/.test(t) && i === 0) return {n: "Entrée", e: "🥗", h: 120};
+  var platBefore = list.slice(0, i).some(function(x, k){ return k > 0 && dishCat0(x, k, list) === "Plat"; });
+  if(i > 0 && !platBefore && !/^(fromage|yaourt|fruit|compote)/.test(t)) return {n: "Plat", e: "🍽️", h: 15};
+  if(/riz|p[aâ]tes|frites|pur[ée]e|haricots|petits? pois|carottes|l[ée]gumes|pommes de terre|potatoes|semoule|lentilles|ratatouille|gratin|brocoli|chou-fleur|courgettes|[ée]pinards|boulgour|quinoa|\bbl[ée]\b|polenta|flageolets|navets|endives|chips/.test(t) && i > 0) return {n: "Accompagnement", e: "🥔", h: 40};
+  return i === 0 && list.length >= 4 ? {n: "Entrée", e: "🥗", h: 120} : {n: "Plat", e: "🍽️", h: 15};
+}
+function dishCat0(d, i, list){   // version simple (sans contexte) pour savoir si un plat principal précède
+  var t = (d || "").toLowerCase();
+  if(/fromage|yaourt|fruit|compote|g[aâ]teau|cr[eè]me|beignet|tarte|mousse|flan/.test(t)) return "Fin";
+  if(i > 0 && /riz|p[aâ]tes|frites|pur[ée]e|haricots|petits? pois|l[ée]gumes|pommes de terre|semoule|lentilles|ratatouille|gratin/.test(t)) return "Acc";
+  return i === 0 ? "Entrée" : "Plat";
+}
+function menuItems(src){
+  var out = [];
+  if(src === "sko"){ var sk = {}; try{ sk = skoGet(); }catch(e){}
+    ((sk.on && sk.menus) || []).forEach(function(m){ out.push({titre: m.titre, t: m.d ? Date.parse(m.d) : 0, html: m.html, pj: (m.pj || []).filter(function(f){ return (m.imgs || []).indexOf(f.url) < 0 || /pdf/i.test((f.type || "") + f.nom); }), imgs: m.imgs || [], kind: "sko", table: m.table || [], ocr: m.ocr, diag: m.diag || ""}); });
+    return {on: !!sk.on, err: sk.menuErr || "", list: out.sort(function(a, b){ return b.t - a.t; })};
   }
-  $("menuList").innerHTML = items.slice(0, 8).map(function(m, i){
-    var box = document.createElement("div"); box.appendChild(msgClean(m.html || ""));
-    var openIt = items.slice(0, i).filter(function(x){ return x.src === m.src; }).length === 0;   // le plus récent de chaque source, déplié
-    return '<details style="padding:8px 0;border-bottom:1px solid var(--line)"' + (openIt ? " open" : "") + '><summary style="cursor:pointer"><b>' + esc(m.titre || "Menu") + '</b><div class="muted" style="font-size:12px">' + esc([m.lieu, m.t ? new Date(m.t).toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"}) : ""].filter(Boolean).join(" · ")) + '</div></summary>'
-      + '<div class="mc" style="font-size:14px;margin-top:6px">' + box.innerHTML + '</div>'
-      + (m.table && m.table.length ? '<table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:14px">' + m.table.map(function(r){ return '<tr><th style="text-align:left;vertical-align:top;padding:6px 8px 6px 0;border-bottom:1px solid var(--line);white-space:nowrap;color:var(--brand)">' + esc(r.jour) + '</th><td style="padding:6px 0;border-bottom:1px solid var(--line)">' + r.plats.map(esc).join("<br>") + '</td></tr>'; }).join("") + '</table>' + (m.ocr ? '<p class="muted" style="font-size:12px;margin:4px 0 0">Lu automatiquement sur la photo du menu : en cas de doute, vérifie sur la photo.</p>' : '') : '')
-      + (m.table && m.table.length ? ((m.kimgs || []).length ? '<details style="margin-top:6px"><summary class="muted" style="cursor:pointer;font-size:13px">🖼️ Voir la photo du menu</summary>' + m.kimgs.map(function(u){ return oneImgTag(u, "sko"); }).join("") + '</details>' : '')
-          : (m.kimgs || []).map(function(u){ return oneImgTag(u, "sko"); }).join(""))
-      + (m.diag ? '<p class="muted" style="font-size:12px;margin:6px 0 0">ℹ️ ' + esc(m.diag) + '</p>' : '')
-      + (m.imgs || []).map(function(u){ return oneImgTag(u); }).join("") + ((m.imgs || []).length || ((m.kimgs || []).length && !(m.table || []).length) ? '<p class="muted" style="font-size:12px;margin:4px 0 0">Touche l\'image pour l\'agrandir et la pivoter.</p>' : '')
-      + m.pj.map(function(f, k){ return '<button type="button" class="btn btn-ghost btn-small" data-menupj="' + i + ':' + k + '" style="margin-top:6px">📎 ' + esc(f.nom) + '</button>'; }).join(" ") + '</details>';
-  }).join("");
-  oneImgLoad($("menuList"));
-
-  $("menuList").querySelectorAll("[data-menupj]").forEach(function(b){ b.addEventListener("click", function(){
-    var ix = b.dataset.menupj.split(":"), m = items[+ix[0]], f = m.pj[+ix[1]];
-    var err = window.Android && window.Android.skoDownload ? window.Android.skoDownload(f.url, f.nom) : "indisponible ici";
+  var on = {}; try{ on = oneGet(); }catch(e){}
+  ((on.on && on.menus) || []).forEach(function(m){ out.push({titre: m.titre, t: m.quand || (m.d ? Date.parse(String(m.d).replace(" ", "T")) : 0), html: m.html, pj: [], imgs: m.imgs || [], kind: "one", table: m.table || [], ocr: m.ocr, diag: "", source: m.source}); });
+  return {on: !!on.on, err: "", list: out.sort(function(a, b){ return b.t - a.t; })};
+}
+function menuRender(){ menuRenderSrc("sko", "menuCol"); menuRenderSrc("one", "menuPri"); }
+function menuRenderSrc(src, box){
+  if(!$(box)) return;
+  var mi = menuItems(src), L = mi.list, name = src === "sko" ? "Menu collège" : "Menu primaire";
+  if(!mi.on){ $(box).innerHTML = '<h2>' + (src === "sko" ? "🎒 " : "🏫 ") + name + '</h2><p class="muted" style="margin:0">Connecte ' + (src === "sko" ? "Skolengo (collège)" : "ONE (école)") + ' dans les Réglages pour voir les menus ici.</p>'; return; }
+  if(!L.length){ $(box).innerHTML = '<h2>' + (src === "sko" ? "🎒 " : "🏫 ") + name + '</h2><p class="muted" style="margin:0">Aucun menu publié récemment' + (mi.err ? " (" + esc(mi.err) + ")" : "") + '. Il apparaîtra ici dès sa publication.</p>'; return; }
+  // menu affiché : celui choisi, sinon le plus récent
+  if(menuSel[src] === null || menuSel[src] >= L.length) menuSel[src] = 0;
+  var m = L[menuSel[src]], html = '<h2 style="margin-bottom:4px">' + (src === "sko" ? "🎒 " : "🏫 ") + name + '</h2>';
+  if(L.length > 1) html += '<div class="ctabs" style="margin:6px 0 10px">' + L.slice(0, 6).map(function(x, i){ return '<button type="button" data-msel="' + i + '" class="' + (i === menuSel[src] ? "on" : "") + '">' + esc((x.titre || "Menu").replace(/^menu\s*(de la cantine|cantine)?\s*/i, "").slice(0, 28) || "Menu") + '</button>'; }).join("") + '</div>';
+  html += '<p class="muted" style="margin:0 0 10px;font-size:13px">' + esc([m.titre, m.t ? "publié le " + new Date(m.t).toLocaleDateString("fr-FR", {day: "numeric", month: "long"}) : "", m.source || ""].filter(Boolean).join(" · ")) + '</p>';
+  var T = m.table || [];
+  if(T.length){
+    // comme l'emploi du temps : un onglet par jour, puis les plats du jour
+    if(menuDay[src] === null || menuDay[src] >= T.length){
+      var wd = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"][new Date().getDay()];
+      menuDay[src] = Math.max(0, T.findIndex(function(r){ return (r.jour || "").toLowerCase().indexOf(wd) === 0; }));
+    }
+    html += '<div class="etabs">' + T.map(function(r, i){ var p = (r.jour || "").split(" "); return '<button type="button" data-mday="' + i + '" class="' + (i === menuDay[src] ? "on" : "") + '">' + esc(p[0].slice(0, 3) + (p[1] ? " " + p[1] : "")) + '</button>'; }).join("") + '</div>';
+    var r = T[menuDay[src]];
+    html += '<p class="muted" style="margin:0 0 8px;font-size:13px">🍽️ ' + esc(r.jour) + (r.note ? " · " + esc(r.note) : "") + '</p>';
+    r.plats.forEach(function(d, i){ var c = dishCat(d, i, r.plats);
+      html += '<div class="ecours" style="--h:' + c.h + '"><span class="eh" style="font-size:22px;min-width:36px;text-align:center">' + c.e + '</span><span class="et"><b>' + esc(d) + '</b><small>' + c.n + '</small></span></div>'; });
+    if(m.ocr) html += '<p class="muted" style="font-size:12px;margin:6px 0 0">Lu automatiquement sur la photo du menu : en cas de doute, vérifie sur la photo.</p>';
+    if(m.imgs.length) html += '<details style="margin-top:8px"><summary class="muted" style="cursor:pointer;font-size:13px">🖼️ Voir la photo du menu</summary>' + m.imgs.map(function(u){ return oneImgTag(u, m.kind); }).join("") + '</details>';
+  } else {
+    var box2 = document.createElement("div"); box2.appendChild(msgClean(m.html || ""));
+    if(m.html) html += '<div class="mc" style="font-size:14px">' + box2.innerHTML + '</div>';
+    html += m.imgs.map(function(u){ return oneImgTag(u, m.kind); }).join("");
+    if(m.imgs.length) html += '<p class="muted" style="font-size:12px;margin:4px 0 0">Touche la photo pour l\'agrandir.</p>';
+  }
+  html += m.pj.map(function(f, k){ return '<button type="button" class="btn btn-ghost btn-small" data-mpj="' + k + '" style="margin-top:8px">📎 ' + esc(f.nom) + '</button>'; }).join(" ");
+  if(m.diag && !T.length) html += '<p class="muted" style="font-size:12px;margin:6px 0 0">ℹ️ ' + esc(m.diag) + '</p>';
+  $(box).innerHTML = html;
+  oneImgLoad($(box));
+  $(box).querySelectorAll("[data-msel]").forEach(function(b){ b.addEventListener("click", function(){ menuSel[src] = +b.dataset.msel; menuDay[src] = null; menuRenderSrc(src, box); }); });
+  $(box).querySelectorAll("[data-mday]").forEach(function(b){ b.addEventListener("click", function(){ menuDay[src] = +b.dataset.mday; menuRenderSrc(src, box); }); });
+  $(box).querySelectorAll("[data-mpj]").forEach(function(b){ b.addEventListener("click", function(){
+    var f = m.pj[+b.dataset.mpj], err = window.Android && window.Android.skoDownload ? window.Android.skoDownload(f.url, f.nom) : "indisponible ici";
     alert(err ? "Téléchargement impossible : " + err : "Téléchargement lancé : « " + f.nom + " » (dossier Téléchargements).");
   }); });
 }
