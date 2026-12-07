@@ -52,6 +52,10 @@
             android:name=".BusMailWatch"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- modèle de lecture de texte (menus en photo) téléchargé par les services Google dès l'installation -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr" />
         <service
             android:name=".One"
             android:exported="false"
